@@ -221,20 +221,30 @@ export default function StudentRagChat({
 
         if (targetEvent) {
           setInternalScopeEvent(targetEvent);
+        } else if (events.length === 1) {
+          targetEvent = events[0];
+          setInternalScopeEvent(targetEvent);
         }
       }
 
-      // 1. Attempt backend RAG endpoint if event has an ID
+      // 1. Attempt backend RAG endpoint (scoped to matched event or 'all' active campus events)
       const resolvedEventId = targetEvent?.id || targetEvent?._id;
-      if (resolvedEventId && typeof resolvedEventId === 'string' && resolvedEventId.length === 24) {
+      const ragTargetId =
+        resolvedEventId && typeof resolvedEventId === 'string' && resolvedEventId.length === 24
+          ? resolvedEventId
+          : Array.isArray(events) && events.length > 0
+            ? 'all'
+            : null;
+
+      if (ragTargetId) {
         try {
-          const res = await queryStudentRagApi(resolvedEventId, queryText);
+          const res = await queryStudentRagApi(ragTargetId, queryText);
           const ans = res?.data?.answer || res?.answer;
           if (ans) {
             botResponse = {
               text: ans,
               source: 'Event Knowledge & Live Updates',
-              relatedEvent: targetEvent,
+              relatedEvent: targetEvent || (events.length === 1 ? events[0] : null),
             };
           }
         } catch {
