@@ -84,7 +84,7 @@ export default function Auth({
   // Smooth scroll trigger to login/create account section (100% full screen scroll)
   const triggerSmoothScroll = () => {
     if (!loginSectionRef.current || !scrollContainerRef.current) return;
-    const targetTop = loginSectionRef.current.offsetTop || scrollContainerRef.current.clientHeight;
+    const targetTop = Math.ceil(loginSectionRef.current.offsetTop || scrollContainerRef.current.clientHeight);
     scrollContainerRef.current.scrollTo({
       top: targetTop,
       behavior: 'smooth',
@@ -554,7 +554,7 @@ export default function Auth({
   };
 
   return (
-    <div className="w-full h-screen min-h-screen overflow-hidden flex flex-col lg:flex-row bg-[#FF6B00] lg:bg-white relative">
+    <div className="w-full h-[100dvh] min-h-[100dvh] overflow-hidden flex flex-col lg:flex-row bg-white relative">
       {/* Outer Scroll Container for Mobile / Full Screen Viewport */}
       <div
         ref={scrollContainerRef}
@@ -563,16 +563,16 @@ export default function Auth({
         onMouseDown={handleUserInteraction}
         onWheel={handleUserInteraction}
         className={`w-full h-full flex flex-col lg:flex-row transition-all duration-500 ease-in-out relative ${
-          isMobileLayout ? 'overflow-y-auto scroll-smooth no-scrollbar' : 'overflow-hidden'
+          isMobileLayout ? 'overflow-y-auto scroll-smooth no-scrollbar overscroll-none' : 'overflow-hidden'
         }`}
       >
         {/* ========================================================
-            LEFT PANEL: 100dvh ON MOBILE / 50% WIDTH ON DESKTOP
+            LEFT PANEL: 100% VIEWPORT HEIGHT ON MOBILE / 50% WIDTH ON DESKTOP
            ======================================================== */}
         <div
           className={`bg-gradient-to-b from-[#FF7A1A] via-[#FF6B00] to-[#E65100] relative px-2 xs:px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-3 sm:pb-6 text-white overflow-hidden transition-all duration-500 flex flex-col justify-between border-r border-orange-600/30 ${
             isMobileLayout
-              ? 'w-full h-[100dvh] min-h-[100dvh] max-h-[100dvh] flex-shrink-0'
+              ? 'w-full h-full min-h-full max-h-full flex-shrink-0'
               : 'w-full lg:w-1/2 h-full flex-shrink-0 shadow-lg'
           }`}
         >
@@ -664,9 +664,9 @@ export default function Auth({
              ======================================================== */}
           <div
             ref={loginSectionRef}
-            className={`bg-white flex flex-col justify-between overflow-y-auto transition-all duration-350 ease-out border-l border-gray-100 ${
+            className={`bg-white flex flex-col justify-between transition-all duration-350 ease-out border-l border-gray-100 ${
               isMobileLayout
-                ? 'w-full min-h-[100dvh] relative z-20 flex-shrink-0 p-6 sm:p-8'
+                ? 'w-full min-h-full relative z-20 flex-shrink-0 p-6 sm:p-8'
                 : 'w-full lg:w-1/2 flex-1 h-full bg-white px-8 sm:px-12 lg:px-14 xl:px-18 py-8 lg:py-10 overflow-y-auto'
             }`}
           >

@@ -400,7 +400,7 @@ export default function App() {
     // Auth View (Sign In / Create Account)
     if (viewMode === 'auth' && !user) {
       return (
-        <div className="w-full h-screen min-h-screen overflow-hidden bg-[#FF6B00] lg:bg-white selection:bg-[#FF6B00] selection:text-white">
+        <div className="w-full h-[100dvh] min-h-[100dvh] overflow-hidden bg-white selection:bg-[#FF6B00] selection:text-white">
           <Auth
             initialMode={authMode}
             pendingEventTitle={pendingRegisterEvent?.title || ''}

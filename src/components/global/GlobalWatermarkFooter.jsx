@@ -36,12 +36,12 @@ export function MadeWithTeamAttribution({ compact = false }) {
   return (
     <div
       ref={teamRef}
-      className={`relative inline-flex flex-wrap items-center justify-center gap-1.5 font-semibold ${
-        compact ? 'text-xs text-gray-500' : 'text-sm text-gray-600'
-      }`}
+      className={`relative inline-flex flex-wrap items-center justify-center ${
+        compact ? 'gap-1 text-[11px] text-gray-500' : 'gap-1.5 text-xs text-gray-600'
+      } font-semibold`}
     >
       <span>Made with</span>
-      <Heart size={compact ? 13 : 15} className="text-[#FF6B00] fill-[#FF6B00]" />
+      <Heart size={compact ? 11 : 13} className="text-[#FF6B00] fill-[#FF6B00]" />
       <span>by</span>
 
       <a
