@@ -24,6 +24,166 @@ import { queryStudentRagApi } from '../../api/ai';
 
 const CAMPUS_KNOWLEDGE_BASE = {};
 
+const renderInlineSegments = (text, isUser) =>
+  String(text || '')
+    .split(/(\*\*.*?\*\*|\`.*?\`)/)
+    .map((segment, sIdx) => {
+      if (segment.startsWith('**') && segment.endsWith('**')) {
+        return (
+          <strong key={sIdx} className={`font-semibold ${isUser ? 'text-white' : 'text-slate-900'}`}>
+            {segment.slice(2, -2)}
+          </strong>
+        );
+      }
+      if (segment.startsWith('`') && segment.endsWith('`')) {
+        return (
+          <code
+            key={sIdx}
+            className={`px-1 py-0.5 rounded font-mono text-[11px] ${
+              isUser ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-900'
+            }`}
+          >
+            {segment.slice(1, -1)}
+          </code>
+        );
+      }
+      return segment;
+    });
+
+const renderStructuredMessage = (text, isUser) => {
+  const lines = String(text || '').split('\n');
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    if (trimmed === '---' || trimmed === '***') {
+      blocks.push(<hr key={`hr-${i}`} className="border-slate-200 my-1.5" />);
+      i += 1;
+      continue;
+    }
+
+    if (/^#{1,4}\s+/.test(trimmed)) {
+      const heading = trimmed.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, '');
+      blocks.push(
+        <div key={`h-${i}`} className="pt-0.5 pb-1 border-b border-orange-200/70">
+          <h4 className={`text-[12.5px] font-bold tracking-tight ${isUser ? 'text-white' : 'text-slate-900'}`}>
+            {heading}
+          </h4>
+        </div>
+      );
+      i += 1;
+      continue;
+    }
+
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const tableLines = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        tableLines.push(lines[i].trim());
+        i += 1;
+      }
+      const rows = tableLines
+        .filter((row) => !/^\|[\s:-]+\|$/.test(row.replace(/\|[\s:-]+/g, '|---')))
+        .map((row) => row.slice(1, -1).split('|').map((c) => c.trim()));
+      if (rows.length > 0) {
+        const [header, ...body] = rows;
+        blocks.push(
+          <div key={`tbl-${i}`} className="overflow-x-auto rounded-xl border border-slate-200 bg-white my-1">
+            <table className="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr className="bg-orange-50/70 border-b border-slate-200">
+                  {header.map((cell, cIdx) => (
+                    <th key={cIdx} className="px-2.5 py-1.5 font-bold text-slate-900">
+                      {renderInlineSegments(cell, false)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {body.map((row, rIdx) => (
+                  <tr key={rIdx} className="border-b last:border-b-0 border-slate-100">
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx} className="px-2.5 py-1.5 text-slate-700">
+                        {renderInlineSegments(cell, false)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+        continue;
+      }
+    }
+
+    if (/^(?:•|-|\*)\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^(?:•|-|\*)\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^(?:•|-|\*)\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="space-y-1 pl-0.5">
+          {items.map((item, idx) => (
+            <li key={idx} className="flex items-start gap-2 leading-relaxed">
+              <span className={`mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${isUser ? 'bg-white' : 'bg-[#FF6B00]'}`} />
+              <span className="flex-1 min-w-0">{renderInlineSegments(item, isUser)}</span>
+            </li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ol key={`ol-${i}`} className="space-y-1 pl-0.5">
+          {items.map((item, idx) => (
+            <li key={idx} className="flex items-start gap-2 leading-relaxed">
+              <span className={`text-[10px] font-bold mt-0.5 flex-shrink-0 ${isUser ? 'text-white' : 'text-[#FF6B00]'}`}>
+                {idx + 1}.
+              </span>
+              <span className="flex-1 min-w-0">{renderInlineSegments(item, isUser)}</span>
+            </li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    if (trimmed.startsWith('**') && trimmed.endsWith('**') && trimmed.indexOf('**', 2) === trimmed.length - 2) {
+      blocks.push(
+        <p key={`b-${i}`} className={`font-bold ${isUser ? 'text-white' : 'text-slate-900'}`}>
+          {trimmed.slice(2, -2)}
+        </p>
+      );
+      i += 1;
+      continue;
+    }
+
+    blocks.push(
+      <p key={`p-${i}`} className="leading-relaxed">
+        {renderInlineSegments(trimmed, isUser)}
+      </p>
+    );
+    i += 1;
+  }
+
+  return blocks;
+};
+
 export default function StudentRagChat({
   isOpen,
   onToggle,
@@ -227,29 +387,25 @@ export default function StudentRagChat({
         }
       }
 
-      // 1. Attempt backend RAG endpoint (scoped to matched event or 'all' active campus events)
+      // 1. Always query live backend RAG (scoped to matched event or 'all' active campus events)
       const resolvedEventId = targetEvent?.id || targetEvent?._id;
       const ragTargetId =
         resolvedEventId && typeof resolvedEventId === 'string' && resolvedEventId.length === 24
           ? resolvedEventId
-          : Array.isArray(events) && events.length > 0
-            ? 'all'
-            : null;
+          : 'all';
 
-      if (ragTargetId) {
-        try {
-          const res = await queryStudentRagApi(ragTargetId, queryText);
-          const ans = res?.data?.answer || res?.answer;
-          if (ans) {
-            botResponse = {
-              text: ans,
-              source: 'Event Knowledge & Live Updates',
-              relatedEvent: targetEvent || (events.length === 1 ? events[0] : null),
-            };
-          }
-        } catch {
-          // Backend offline or error, continue to local engine
+      try {
+        const res = await queryStudentRagApi(ragTargetId, queryText);
+        const ans = res?.data?.answer || res?.answer;
+        if (ans) {
+          botResponse = {
+            text: ans,
+            source: res?.data?.source || 'EventHub Live RAG',
+            relatedEvent: targetEvent || (events.length === 1 ? events[0] : null),
+          };
         }
+      } catch {
+        // Backend offline or error, continue to local fallback engine
       }
 
       // 2. Intelligent Local Event Knowledge Engine
@@ -312,20 +468,18 @@ export default function StudentRagChat({
         }
       }
 
-      // Simulate human-like responsive delay
-      setTimeout(() => {
-        setMessages((prev) => [
-          ...prev,
-          {
-            id: `bot-${Date.now()}`,
-            sender: 'bot',
-            text: botResponse.text,
-            relatedEvent: botResponse.relatedEvent,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          },
-        ]);
-        setIsTyping(false);
-      }, 350);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `bot-${Date.now()}`,
+          sender: 'bot',
+          text: botResponse.text,
+          source: botResponse.source || '',
+          relatedEvent: botResponse.relatedEvent,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+      setIsTyping(false);
     } catch {
       setIsTyping(false);
       setMessages((prev) => [
@@ -533,42 +687,17 @@ export default function StudentRagChat({
                             : 'bg-slate-50 text-slate-800 border border-slate-200 rounded-bl-xs'
                         }`}
                       >
-                        {/* Markdown-like simple renderer */}
-                        <div className="whitespace-pre-line space-y-1.5 font-normal">
-                          {msg.text.split('\n').map((line, lIdx) => {
-                            if (line.startsWith('**') && line.endsWith('**')) {
-                              return (
-                                <p key={lIdx} className="font-bold text-slate-900">
-                                  {line.replace(/\*\*/g, '')}
-                                </p>
-                              );
-                            }
-                            return (
-                              <p key={lIdx} className="leading-relaxed">
-                                {line.split(/(\*\*.*?\*\*|\`.*?\`)/).map((segment, sIdx) => {
-                                  if (segment.startsWith('**') && segment.endsWith('**')) {
-                                    return (
-                                      <strong key={sIdx} className="font-semibold text-slate-900">
-                                        {segment.slice(2, -2)}
-                                      </strong>
-                                    );
-                                  }
-                                  if (segment.startsWith('`') && segment.endsWith('`')) {
-                                    return (
-                                      <code
-                                        key={sIdx}
-                                        className="px-1 py-0.5 rounded font-mono text-[11px] bg-slate-200 text-slate-900"
-                                      >
-                                        {segment.slice(1, -1)}
-                                      </code>
-                                    );
-                                  }
-                                  return segment;
-                                })}
-                              </p>
-                            );
-                          })}
+                        {/* Structured Markdown Renderer */}
+                        <div className="space-y-2 font-normal">
+                          {renderStructuredMessage(msg.text, isUser)}
                         </div>
+
+                        {!isUser && msg.source && (
+                          <div className="mt-2.5 pt-2 border-t border-slate-200/70 flex items-center gap-1.5 text-[10px] font-semibold text-slate-500">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                            <span>{msg.source}</span>
+                          </div>
+                        )}
 
                         {/* Interactive Action: Open Entry Pass if event is associated */}
                         {msg.relatedEvent && onOpenPassModal && (
