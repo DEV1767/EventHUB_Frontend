@@ -148,14 +148,47 @@ export async function loginUser(credentials) {
   return res;
 }
 
+let refreshPromise = null;
+
 /**
- * Fetch current authenticated user session (/api/v1/users/me)
+ * Silently refreshes accessToken cookie using the httpOnly refreshToken cookie.
+ */
+export async function refreshAuthSession() {
+  if (!refreshPromise) {
+    refreshPromise = safeFetch(`${BASE_URL}/refresh-token`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+      body: JSON.stringify({}),
+    }).finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+/**
+ * Fetch current authenticated user session (/api/v1/users/me),
+ * automatically refreshing an expired short-lived access token before failing.
  */
 export async function getCurrentUser() {
-  return safeFetch(`${BASE_URL}/me`, {
-    method: 'GET',
-    credentials: 'include',
-  });
+  try {
+    return await safeFetch(`${BASE_URL}/me`, {
+      method: 'GET',
+      credentials: 'include',
+    });
+  } catch (err) {
+    if (err?.statusCode === 401) {
+      await refreshAuthSession();
+      return safeFetch(`${BASE_URL}/me`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+    }
+    throw err;
+  }
 }
 
 /**

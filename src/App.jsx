@@ -11,7 +11,7 @@ import StudentDashboard from './components/dashboard/StudentDashboard';
 import FacultyDashboard from './components/dashboard/FacultyDashboard';
 import { fetchAllEvents, fetchEventById } from './api/events';
 import { fetchMyRegistrations } from './api/teams';
-import { getCurrentUser, logoutUser, setAuthToken } from './api/auth';
+import { getCurrentUser, logoutUser, setAuthToken, refreshAuthSession } from './api/auth';
 
 function getRouteContext() {
   if (typeof window === 'undefined') {
@@ -211,10 +211,12 @@ export default function App() {
               setTeams(regRes.value.data);
             }
 
-            if (isMounted && meRes.status === 'fulfilled' && meRes.value?.data?.user) {
-              const freshUser = meRes.value.data.user;
-              localStorage.setItem('eventhub_user', JSON.stringify(freshUser));
-              setUser(freshUser);
+            const resolvedUser = meRes.status === 'fulfilled'
+              ? (meRes.value?.data?.user || (meRes.value?.data?._id ? meRes.value.data : null))
+              : null;
+            if (isMounted && resolvedUser) {
+              localStorage.setItem('eventhub_user', JSON.stringify(resolvedUser));
+              setUser(resolvedUser);
             }
           }
         } catch (err) {
@@ -228,6 +230,15 @@ export default function App() {
     return () => {
       isMounted = false;
     };
+  }, [user?._id || user?.email]);
+
+  // Keep active user session refreshed before short-lived accessToken expires
+  useEffect(() => {
+    if (!user) return;
+    const intervalId = setInterval(() => {
+      refreshAuthSession().catch(() => {});
+    }, 10 * 60 * 1000);
+    return () => clearInterval(intervalId);
   }, [user?._id || user?.email]);
 
   // Resolve shared event link (/events/:id or ?event=:id)
