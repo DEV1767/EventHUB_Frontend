@@ -2771,9 +2771,11 @@ export default function FacultyDashboard({
 
       {/* Floating Toast Notification */}
       {toastNotice && (
-        <div className="fixed bottom-6 right-6 z-50 p-3.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-2xl flex items-center gap-2.5 animate-view-fade border border-slate-700">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-          <span>{toastNotice}</span>
+        <div className="fixed bottom-5 inset-x-4 sm:inset-x-auto sm:right-6 z-50 flex justify-center pointer-events-none">
+          <div className="pointer-events-auto max-w-full sm:max-w-md p-3.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-2xl flex items-center gap-2.5 animate-view-fade border border-slate-700">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+            <span className="leading-snug break-words">{toastNotice}</span>
+          </div>
         </div>
       )}
 

@@ -123,22 +123,24 @@ export function ToastAlert({ alert, onClose }) {
   const current = styles[type] || styles.info;
 
   return (
-    <div
-      role="alert"
-      className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-full border shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-bold animate-view-fade ${current.wrap}`}
-    >
-      {current.icon}
-      <span className="truncate">{alert.message}</span>
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Dismiss alert"
-          className="p-0.5 rounded-full hover:bg-white/15 text-white/70 hover:text-white transition-colors cursor-pointer flex-shrink-0"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      )}
+    <div className="fixed bottom-5 inset-x-4 z-[80] flex justify-center pointer-events-none">
+      <div
+        role="alert"
+        className={`pointer-events-auto w-auto max-w-full sm:max-w-md px-4 py-2.5 rounded-2xl sm:rounded-full border shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-bold animate-view-fade ${current.wrap}`}
+      >
+        {current.icon}
+        <span className="leading-snug break-words">{alert.message}</span>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Dismiss alert"
+            className="p-0.5 rounded-full hover:bg-white/15 text-white/70 hover:text-white transition-colors cursor-pointer flex-shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -159,15 +161,17 @@ export function BackendActivityIndicator() {
       </div>
 
       {/* Subtle floating animated status pill */}
-      <div className="fixed top-3.5 left-1/2 -translate-x-1/2 z-[95] pointer-events-none px-4 py-2 rounded-full bg-[#111827]/95 text-white border border-orange-500/40 shadow-xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-view-fade">
-        <span className="relative flex h-2.5 w-2.5 flex-shrink-0">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6B00] opacity-75" />
-          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF6B00]" />
-        </span>
-        <Loader2 className="w-3.5 h-3.5 text-[#FF8A33] animate-spin flex-shrink-0" />
-        <span className="whitespace-nowrap">
-          {isMutating ? 'Processing request...' : 'Syncing with server...'}
-        </span>
+      <div className="fixed top-3.5 inset-x-4 z-[95] flex justify-center pointer-events-none">
+        <div className="max-w-full px-4 py-2 rounded-full bg-[#111827]/95 text-white border border-orange-500/40 shadow-xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-view-fade">
+          <span className="relative flex h-2.5 w-2.5 flex-shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6B00] opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF6B00]" />
+          </span>
+          <Loader2 className="w-3.5 h-3.5 text-[#FF8A33] animate-spin flex-shrink-0" />
+          <span className="whitespace-nowrap">
+            {isMutating ? 'Processing request...' : 'Syncing with server...'}
+          </span>
+        </div>
       </div>
     </div>
   );
