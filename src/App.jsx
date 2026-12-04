@@ -1,10 +1,566 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import Auth from './Auth';
+import GlobalHomePage from './components/global/GlobalHomePage';
+import EventDetailPage from './components/global/EventDetailPage';
+import HostGuidePage from './components/global/HostGuidePage';
+import { ToastAlert, BackendActivityIndicator } from './components/global/EventHubLoader';
+import { initBackendActivityTracker } from './utils/networkActivity';
+
+initBackendActivityTracker();
+import StudentDashboard from './components/dashboard/StudentDashboard';
+import FacultyDashboard from './components/dashboard/FacultyDashboard';
+import { fetchAllEvents, fetchEventById } from './api/events';
+import { fetchMyRegistrations } from './api/teams';
+import { getCurrentUser, logoutUser, setAuthToken } from './api/auth';
+
+function getRouteContext() {
+  if (typeof window === 'undefined') {
+    return { view: 'global', sharedEventId: null };
+  }
+  const path = window.location.pathname || '/';
+  const params = new URLSearchParams(window.location.search);
+
+  const eventMatch = path.match(/^\/events\/([^/]+)\/?$/i);
+  const queryEventId = params.get('event');
+  const sharedEventId = eventMatch?.[1] || queryEventId || null;
+
+  if (sharedEventId) {
+    return { view: 'global', sharedEventId };
+  }
+  if (path.toLowerCase().startsWith('/host')) {
+    return { view: 'host', sharedEventId: null };
+  }
+  if (path.toLowerCase().startsWith('/login')) {
+    return { view: 'auth', sharedEventId: null };
+  }
+  if (path.toLowerCase().startsWith('/dashboard')) {
+    return { view: 'dashboard', sharedEventId: null };
+  }
+  return { view: 'global', sharedEventId: null };
+}
 
 export default function App() {
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('eventhub_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const isFacultyRole = (u) => Boolean(u && ['faculty', 'admin', 'principal'].includes(u.role));
+
+  const initialRoute = getRouteContext();
+  const [viewMode, setViewMode] = useState(() => {
+    if (isFacultyRole(user) && !initialRoute.sharedEventId) return 'dashboard';
+    if (initialRoute.view === 'dashboard' && user) return 'dashboard';
+    if (initialRoute.view === 'auth' && !user) return 'auth';
+    if (initialRoute.view === 'host' && (!user || isFacultyRole(user))) return 'host';
+    return 'global';
+  });
+  const [authMode, setAuthMode] = useState('signin');
+  const [pendingRegisterEvent, setPendingRegisterEvent] = useState(null);
+  const [sharedEvent, setSharedEvent] = useState(null);
+  const [sharedEventIdFromUrl, setSharedEventIdFromUrl] = useState(initialRoute.sharedEventId);
+
+  // Central live state for all events & registered teams fetched from backend
+  const [events, setEvents] = useState([]);
+  const [teams, setTeams] = useState([]);
+  const [isLoadingBackend, setIsLoadingBackend] = useState(true);
+  const [isFetchingSharedEvent, setIsFetchingSharedEvent] = useState(false);
+  const [appAlert, setAppAlert] = useState(null);
+
+  const showAlert = (message, type = 'info') => {
+    setAppAlert({ message, type });
+    setTimeout(() => {
+      setAppAlert((prev) => (prev?.message === message ? null : prev));
+    }, 3500);
+  };
+
+  const navigateToPath = (path) => {
+    if (typeof window !== 'undefined' && window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+  };
+
+  // Sync URL cleanly with auth/view state (faculty only sees dashboard; never keep /login when signed in)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const currentPath = (window.location.pathname || '/').toLowerCase();
+    if (isFacultyRole(user) && !sharedEventIdFromUrl) {
+      if (viewMode !== 'dashboard') {
+        setViewMode('dashboard');
+      }
+      if (currentPath !== '/dashboard') {
+        window.history.replaceState({}, '', '/dashboard');
+      }
+      return;
+    }
+    if (user && !isFacultyRole(user) && currentPath.startsWith('/host')) {
+      setViewMode('global');
+      window.history.replaceState({}, '', '/');
+      return;
+    }
+    if (user && currentPath.startsWith('/login')) {
+      const targetPath = viewMode === 'dashboard' ? '/dashboard' : '/';
+      window.history.replaceState({}, '', targetPath);
+    } else if (!user && currentPath.startsWith('/dashboard') && viewMode !== 'auth') {
+      window.history.replaceState({}, '', '/');
+    }
+  }, [user, viewMode, sharedEventIdFromUrl]);
+
+  // Sync browser back/forward navigation for shareable /events/:id URLs
+  useEffect(() => {
+    const handlePopState = () => {
+      const ctx = getRouteContext();
+      setSharedEventIdFromUrl(ctx.sharedEventId);
+      if (!ctx.sharedEventId) {
+        setSharedEvent(null);
+      }
+      if (isFacultyRole(user) && !ctx.sharedEventId) {
+        setViewMode('dashboard');
+        window.history.replaceState({}, '', '/dashboard');
+        return;
+      }
+      if (ctx.view === 'dashboard' && user) {
+        setViewMode('dashboard');
+      } else if (ctx.view === 'auth' && !user) {
+        setViewMode('auth');
+      } else if (ctx.view === 'auth' && user) {
+        setViewMode('global');
+        window.history.replaceState({}, '', '/');
+      } else if (ctx.view === 'host' && (!user || isFacultyRole(user))) {
+        setViewMode('host');
+      } else if (ctx.view === 'host' && user) {
+        setViewMode('global');
+        window.history.replaceState({}, '', '/');
+      } else {
+        setViewMode('global');
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [user]);
+
+  // Clean up legacy mock and localStorage token keys
+  useEffect(() => {
+    try {
+      const keysToPurge = [
+        'eventhub_coordinator_assignments',
+        'coordinator_assignments',
+        'eventhub_token',
+        'token',
+        'user',
+        'mock_events',
+        'eventhub_events'
+      ];
+      keysToPurge.forEach((k) => localStorage.removeItem(k));
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i);
+        if (key && (key.startsWith('ev-') || key.startsWith('exp-') || key === 'token' || key === 'user' || key.includes('coordinator_assignment'))) {
+          localStorage.removeItem(key);
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Sync events (always public) and user profile/registrations (when authenticated)
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadBackendData = async () => {
+      setIsLoadingBackend(true);
+      try {
+        const eventsRes = await fetchAllEvents({ limit: 50 });
+        if (isMounted && eventsRes?.data?.events) {
+          setEvents(eventsRes.data.events);
+        }
+      } catch (err) {
+        console.warn('Backend events sync notice:', err.message);
+        if (isMounted) {
+          showAlert('Could not sync live events from server.', 'error');
+        }
+      }
+
+      if (user) {
+        try {
+          const [regRes, meRes] = await Promise.allSettled([
+            fetchMyRegistrations(),
+            getCurrentUser(),
+          ]);
+
+          const isSessionExpired =
+            meRes.status === 'rejected' && meRes.reason?.statusCode === 401;
+
+          if (isMounted && isSessionExpired) {
+            try {
+              localStorage.removeItem('eventhub_user');
+            } catch {}
+            setUser(null);
+            setTeams([]);
+            setPendingRegisterEvent(null);
+            if (viewMode === 'dashboard') {
+              setAuthMode('signin');
+              setViewMode('auth');
+              navigateToPath('/login');
+            }
+            showAlert('Session expired. Please sign in again.', 'error');
+          } else {
+            if (isMounted && regRes.status === 'fulfilled' && regRes.value?.data) {
+              setTeams(regRes.value.data);
+            }
+
+            if (isMounted && meRes.status === 'fulfilled' && meRes.value?.data?.user) {
+              const freshUser = meRes.value.data.user;
+              localStorage.setItem('eventhub_user', JSON.stringify(freshUser));
+              setUser(freshUser);
+            }
+          }
+        } catch (err) {
+          console.warn('Backend registration sync notice:', err.message);
+        }
+      }
+      if (isMounted) setIsLoadingBackend(false);
+    };
+
+    loadBackendData();
+    return () => {
+      isMounted = false;
+    };
+  }, [user?._id || user?.email]);
+
+  // Resolve shared event link (/events/:id or ?event=:id)
+  useEffect(() => {
+    if (!sharedEventIdFromUrl) return;
+    let isMounted = true;
+
+    const match = events.find(
+      (ev) => String(ev._id || ev.id) === String(sharedEventIdFromUrl)
+    );
+    if (match) {
+      setSharedEvent(match);
+      return;
+    }
+
+    setIsFetchingSharedEvent(true);
+    fetchEventById(sharedEventIdFromUrl)
+      .then((res) => {
+        if (isMounted && res?.data) {
+          setSharedEvent(res.data);
+        }
+      })
+      .catch((err) => {
+        console.warn('Shared event fetch notice:', err.message);
+        if (isMounted) {
+          showAlert('Could not find the shared event link.', 'error');
+        }
+      })
+      .finally(() => {
+        if (isMounted) setIsFetchingSharedEvent(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [sharedEventIdFromUrl, events]);
+
+  const handleLogout = async () => {
+    await logoutUser();
+    setUser(null);
+    setTeams([]);
+    setPendingRegisterEvent(null);
+    setViewMode('global');
+    navigateToPath('/');
+    try {
+      localStorage.clear();
+    } catch {}
+    showAlert('Signed out successfully.', 'info');
+  };
+
+  const handleSaveEvent = (savedEvent) => {
+    setEvents((prev) => {
+      const idx = prev.findIndex((e) => (e._id || e.id) === (savedEvent._id || savedEvent.id));
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = savedEvent;
+        return next;
+      }
+      return [savedEvent, ...prev];
+    });
+    showAlert(`Event "${savedEvent?.title || 'Event'}" updated.`, 'success');
+  };
+
+  const handleSelectSharedEvent = (evt) => {
+    const eventId = evt?._id || evt?.id;
+    setSharedEvent(evt);
+    if (eventId) {
+      setSharedEventIdFromUrl(String(eventId));
+      navigateToPath(`/events/${eventId}`);
+    }
+  };
+
+  const handleCloseSharedEvent = () => {
+    setSharedEvent(null);
+    setSharedEventIdFromUrl(null);
+    if (isFacultyRole(user) || (user && viewMode === 'dashboard')) {
+      setViewMode('dashboard');
+      navigateToPath('/dashboard');
+      return;
+    }
+    navigateToPath('/');
+  };
+
+  const handleOpenAuth = (mode = 'signin') => {
+    if (user) {
+      setViewMode('dashboard');
+      navigateToPath('/dashboard');
+      return;
+    }
+    setAuthMode(mode);
+    setViewMode('auth');
+    navigateToPath('/login');
+  };
+
+  const handleNavigateHost = (targetSection = 'top') => {
+    if (user && !isFacultyRole(user)) return;
+    setSharedEvent(null);
+    setSharedEventIdFromUrl(null);
+    setViewMode('host');
+    navigateToPath('/host');
+    setTimeout(() => {
+      if (targetSection && targetSection !== 'top') {
+        const el = document.getElementById(targetSection);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 60);
+  };
+
+  const handleBackFromHost = (targetSection = 'top') => {
+    setViewMode('global');
+    navigateToPath('/');
+    setTimeout(() => {
+      if (targetSection && targetSection !== 'top') {
+        const el = document.getElementById(targetSection);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 60);
+  };
+
+  // Check if current logged-in user is already registered for a given event
+  const isEventAlreadyRegistered = (evt) => {
+    if (!user || !evt || !Array.isArray(teams) || teams.length === 0) return false;
+    const evtId = String(evt._id || evt.id || '');
+    return teams.some((t) => {
+      if (!t) return false;
+      const tEventId = String(
+        (typeof t.eventId === 'object' ? t.eventId?._id || t.eventId?.id : t.eventId) ||
+        (typeof t.event === 'object' ? t.event?._id || t.event?.id : t.event) ||
+        ''
+      );
+      return Boolean(evtId && tEventId && evtId === tEventId);
+    });
+  };
+
+  // Triggered whenever a visitor or user clicks "Register" on an event
+  const handleRegisterFromGlobal = (evt) => {
+    if (!user) {
+      setPendingRegisterEvent(evt);
+      setSharedEvent(null);
+      setSharedEventIdFromUrl(null);
+      setAuthMode('signin');
+      setViewMode('auth');
+      navigateToPath('/login');
+      return;
+    }
+
+    setSharedEvent(null);
+    setSharedEventIdFromUrl(null);
+    if (user.role !== 'faculty' && !isEventAlreadyRegistered(evt)) {
+      setPendingRegisterEvent(evt);
+    } else {
+      setPendingRegisterEvent(null);
+      if (isEventAlreadyRegistered(evt)) {
+        showAlert(`You are already registered for "${evt?.title || 'this event'}".`, 'info');
+      }
+    }
+    setViewMode('dashboard');
+    navigateToPath('/dashboard');
+  };
+
+  const renderContent = () => {
+    // Auth View (Sign In / Create Account)
+    if (viewMode === 'auth' && !user) {
+      return (
+        <div className="w-full h-screen min-h-screen overflow-hidden bg-[#FF6B00] lg:bg-white selection:bg-[#FF6B00] selection:text-white">
+          <Auth
+            initialMode={authMode}
+            pendingEventTitle={pendingRegisterEvent?.title || ''}
+            onBack={() => {
+              setPendingRegisterEvent(null);
+              setViewMode('global');
+              navigateToPath('/');
+            }}
+            onLoginSuccess={(loggedInUser) => {
+              localStorage.setItem('eventhub_user', JSON.stringify(loggedInUser));
+              if (loggedInUser.accessToken || loggedInUser.token) {
+                setAuthToken(loggedInUser.accessToken || loggedInUser.token);
+              }
+              setIsLoadingBackend(true);
+              setUser(loggedInUser);
+              setViewMode('dashboard');
+              navigateToPath('/dashboard');
+              showAlert(`Welcome back, ${loggedInUser.name || 'User'}!`, 'success');
+            }}
+          />
+        </div>
+      );
+    }
+
+    // Dedicated Full-Page Event Details (/events/:id or shared event link)
+    if (sharedEvent || sharedEventIdFromUrl) {
+      return (
+        <EventDetailPage
+          event={sharedEvent}
+          isLoading={isFetchingSharedEvent}
+          user={user}
+          isRegistered={Boolean(sharedEvent && isEventAlreadyRegistered(sharedEvent))}
+          onBack={handleCloseSharedEvent}
+          onOpenAuth={handleOpenAuth}
+          onOpenDashboard={() => {
+            setSharedEvent(null);
+            setSharedEventIdFromUrl(null);
+            if (user) {
+              setViewMode('dashboard');
+              navigateToPath('/dashboard');
+            } else {
+              handleOpenAuth('signin');
+            }
+          }}
+          onLogout={handleLogout}
+          onRegisterRequireAuth={(evt) => handleRegisterFromGlobal(evt)}
+          onRegistrationSuccess={(newTeam) => {
+            if (newTeam) {
+              setTeams((prev) => [newTeam, ...prev]);
+            }
+            showAlert('Team registered successfully!', 'success');
+          }}
+          onShareEvent={async (evt) => {
+            const eventId = evt?._id || evt?.id;
+            if (!eventId) return;
+            const shareUrl = `${window.location.origin}/events/${eventId}`;
+            try {
+              if (navigator.share) {
+                await navigator.share({
+                  title: evt.title || 'EventHub Event',
+                  text: `Check out ${evt.title || 'this event'} on EventHub!`,
+                  url: shareUrl,
+                });
+                return;
+              }
+            } catch {}
+            try {
+              await navigator.clipboard.writeText(shareUrl);
+              showAlert('Shareable event link copied to clipboard!', 'success');
+            } catch {
+              showAlert(`Share link: ${shareUrl}`, 'info');
+            }
+          }}
+        />
+      );
+    }
+
+    // Existing EventHub Dashboards (faculty always goes directly to FacultyDashboard — no home page)
+    if (user && (viewMode === 'dashboard' || (isFacultyRole(user) && !sharedEvent))) {
+      if (isFacultyRole(user)) {
+        return (
+          <FacultyDashboard
+            user={user}
+            events={events}
+            teams={teams}
+            onSaveEvent={handleSaveEvent}
+            onLogout={handleLogout}
+          />
+        );
+      }
+
+      return (
+        <StudentDashboard
+          key={user?.email || user?._id || 'student'}
+          user={user}
+          sharedEvents={events}
+          sharedTeams={teams}
+          isLoadingData={isLoadingBackend}
+          onUpdateEvents={setEvents}
+          onUpdateTeams={setTeams}
+          onLogout={handleLogout}
+          initialTab={user?.initialTab || (user?.isCoordinator || user?.role === 'Organiser' ? 'coordinator' : undefined)}
+          initialRegisterEvent={pendingRegisterEvent}
+          onConsumeInitialRegisterEvent={() => setPendingRegisterEvent(null)}
+          onOpenEventPage={handleSelectSharedEvent}
+        />
+      );
+    }
+
+    // Host Guide & Subscription Plans Page (/host) — hidden when a student is logged in
+    if (viewMode === 'host' && (!user || isFacultyRole(user))) {
+      return (
+        <HostGuidePage
+          user={user}
+          onBackHome={handleBackFromHost}
+          onOpenAuth={handleOpenAuth}
+          onOpenDashboard={() => {
+            if (user) {
+              setViewMode('dashboard');
+              navigateToPath('/dashboard');
+            } else {
+              handleOpenAuth('signin');
+            }
+          }}
+          onLogout={handleLogout}
+        />
+      );
+    }
+
+    // Default Landing View: Public Global Home Page
+    return (
+      <GlobalHomePage
+        user={user}
+        events={events}
+        teams={teams}
+        isLoadingEvents={isLoadingBackend}
+        selectedSharedEvent={sharedEvent}
+        onSelectSharedEvent={handleSelectSharedEvent}
+        onCloseSharedEvent={handleCloseSharedEvent}
+        onRegisterEvent={handleRegisterFromGlobal}
+        onOpenAuth={handleOpenAuth}
+        onNavigateHost={handleNavigateHost}
+        onOpenDashboard={() => {
+          if (user) {
+            setViewMode('dashboard');
+            navigateToPath('/dashboard');
+          } else {
+            handleOpenAuth('signin');
+          }
+        }}
+        onLogout={handleLogout}
+      />
+    );
+  };
+
   return (
-    <div className="w-full h-screen min-h-screen overflow-hidden bg-[#FF6B00] lg:bg-white selection:bg-[#FF6B00] selection:text-white">
-      <Auth />
-    </div>
+    <>
+      <BackendActivityIndicator />
+      {renderContent()}
+      <ToastAlert alert={appAlert} onClose={() => setAppAlert(null)} />
+    </>
   );
 }

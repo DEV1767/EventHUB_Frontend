@@ -59,3 +59,22 @@ npm run build
 - **Framework**: React 18 + Vite 6
 - **Styling**: Tailwind CSS 3
 - **Icons**: Lucide React
+
+---
+
+## 🌐 Hosting on Vercel
+
+1. **Environment Variable (Vercel Dashboard -> Project Settings -> Environment Variables):**
+   - Name: `VITE_API_URL`
+   - Value: `https://<your-backend-domain>/api/v1/users`
+
+2. **Backend Environment Settings (on Express host):**
+   - Set `CORS_ORIGIN=https://<your-vercel-app>.vercel.app`
+   - Set `FRONTEND_URL=https://<your-vercel-app>.vercel.app`
+   - Set `NODE_ENV=production` (enables `SameSite=None; Secure` cross-origin auth cookies)
+
+3. **Deploy via Vercel CLI or Git import:**
+   ```bash
+   npx vercel --prod
+   ```
+   `vercel.json` automatically sets the Vite framework, security headers, `/assets/` caching, and SPA route fallback (`/index.html`).

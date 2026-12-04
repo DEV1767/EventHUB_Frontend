@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import HangingLanyardCard from './HangingLanyardCard';
+import { MadeWithTeamAttribution } from './components/global/GlobalWatermarkFooter';
+import { compressImage } from './utils/imageCompressor';
 import { sendOtp, verifyOtp, registerUser, loginUser } from './api/auth';
 import {
   ChevronLeft,
@@ -24,10 +26,20 @@ import {
 
 export default function Auth({
   previewMode = 'desktop',
+  initialMode = 'signin',
+  pendingEventTitle = '',
+  onBack = null,
   onLoginSuccess,
+  onDemoLogin,
+  onDemoFacultyLogin,
+  onDemoCoordinatorLogin,
 }) {
   // Navigation View Switch: true = Log In, false = Create Account
-  const [isLoginView, setIsLoginView] = useState(true);
+  const [isLoginView, setIsLoginView] = useState(initialMode !== 'signup');
+
+  useEffect(() => {
+    setIsLoginView(initialMode !== 'signup');
+  }, [initialMode]);
 
   // Responsive layout: supports viewport switcher ('mobile') and physical mobile devices (< 768px)
   const [windowWidth, setWindowWidth] = useState(
@@ -204,7 +216,7 @@ export default function Auth({
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registerEmail.trim())) {
       setRegisterErrors((prev) => ({
         ...prev,
-        email: 'Please enter a valid email address (e.g., student@jnnce.ac.in)',
+        email: 'Please enter a valid email address (e.g., student@college.edu)',
       }));
       return;
     }
@@ -322,11 +334,11 @@ export default function Auth({
     }
   };
 
-  const processSelectedFile = (file) => {
-    if (file.size > 10 * 1024 * 1024) {
+  const processSelectedFile = async (file) => {
+    if (file.size > 15 * 1024 * 1024) {
       setRegisterErrors((prev) => ({
         ...prev,
-        idProof: 'File size must be under 10MB',
+        idProof: 'File size must be under 15MB',
       }));
       return;
     }
@@ -337,12 +349,19 @@ export default function Auth({
       return copy;
     });
 
-    setIdProofFile(file);
+    let finalFile = file;
+    if (file.type && file.type.startsWith('image/')) {
+      try {
+        finalFile = await compressImage(file, { maxWidth: 960, maxHeight: 960, targetMaxKB: 180, targetMinKB: 80 });
+      } catch {}
+    }
 
-    if (file.type.startsWith('image/')) {
+    setIdProofFile(finalFile);
+
+    if (finalFile.type.startsWith('image/')) {
       const reader = new FileReader();
       reader.onload = (e) => setIdProofPreview(e.target?.result);
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(finalFile);
     } else {
       setIdProofPreview(null);
     }
@@ -374,7 +393,7 @@ export default function Auth({
     const errors = {};
 
     if (!loginEmail.trim()) {
-      errors.email = 'Institutional or registered email is required';
+      errors.email = 'Email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) {
       errors.email = 'Please enter a valid email address';
     }
@@ -400,19 +419,18 @@ export default function Auth({
       });
 
       setLoginSuccess(true);
+      const backendUser = response?.data?.user;
       const isFacultyLogin =
-        response?.data?.user?.role === 'faculty' ||
+        backendUser?.role === 'faculty' ||
         loginEmail.toLowerCase().includes('faculty') ||
         loginEmail.toLowerCase().includes('prof');
 
-      const loggedUser = response?.data?.user || {
-        name: isFacultyLogin ? 'Prof. S. R. Sharma' : loginEmail.split('@')[0],
+      const loggedUser = backendUser || {
+        name: loginEmail.split('@')[0],
         email: loginEmail,
         role: isFacultyLogin ? 'faculty' : 'student',
-        idNumber: isFacultyLogin ? 'FAC-AIML-082' : '4JN23AI042',
-        collegename: 'JNNCE',
-        department: isFacultyLogin ? 'Artificial Intelligence & Machine Learning' : 'AIML',
-        designation: isFacultyLogin ? 'Associate Professor & Event Convener' : undefined,
+        collegename: 'Campus Portal',
+        department: '',
       };
       localStorage.setItem('eventhub_user', JSON.stringify(loggedUser));
 
@@ -441,7 +459,7 @@ export default function Auth({
     }
 
     if (!registerEmail.trim()) {
-      errors.email = 'Institutional / College email is required';
+      errors.email = 'College or student email is required';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(registerEmail.trim())) {
       errors.email = 'Please enter a valid college email address';
     } else if (!isEmailVerified) {
@@ -552,7 +570,7 @@ export default function Auth({
             LEFT PANEL: 100dvh ON MOBILE / 50% WIDTH ON DESKTOP
            ======================================================== */}
         <div
-          className={`bg-gradient-to-b from-[#FF7A1A] via-[#FF6B00] to-[#E65100] relative px-4 sm:px-6 lg:px-8 pt-5 pb-6 text-white overflow-hidden transition-all duration-500 flex flex-col justify-between border-r border-orange-600/30 ${
+          className={`bg-gradient-to-b from-[#FF7A1A] via-[#FF6B00] to-[#E65100] relative px-2 xs:px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5 pb-3 sm:pb-6 text-white overflow-hidden transition-all duration-500 flex flex-col justify-between border-r border-orange-600/30 ${
             isMobileLayout
               ? 'w-full h-[100dvh] min-h-[100dvh] max-h-[100dvh] flex-shrink-0'
               : 'w-full lg:w-1/2 h-full flex-shrink-0 shadow-lg'
@@ -595,7 +613,7 @@ export default function Auth({
             <div className="absolute top-14 right-8 text-white/70 text-[10px] select-none">✦</div>
 
             {/* Hanging Lanyard Assembly (3D Depth Recede Applied in Real-Time via scrollProgress) */}
-            <div className="relative z-10 flex flex-col items-center justify-center flex-1 my-auto w-full overflow-hidden">
+            <div className="relative z-10 flex flex-col items-center justify-center flex-1 my-auto w-full overflow-visible">
               <HangingLanyardCard
                 scrollProgress={scrollProgress}
                 isMobile={isMobileLayout}
@@ -676,7 +694,24 @@ export default function Auth({
             {isLoginView ? (
               /* ================= VIEW 1: LOG IN VIEW ================= */
               <div className="animate-view-fade w-full max-w-[430px] mx-auto my-auto py-2">
-                
+                {onBack && (
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#6B7280] hover:text-[#FF6B00] transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>Back to Events</span>
+                  </button>
+                )}
+
+                {pendingEventTitle && (
+                  <div className="mb-4 p-3 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-xs text-[#9A3412] font-medium">
+                    Sign in or create an account to continue registering for{' '}
+                    <strong className="font-bold text-[#111827]">{pendingEventTitle}</strong>.
+                  </div>
+                )}
+
                 {/* Title */}
                 <div className="mb-6">
                   <h1 className="text-[28px] sm:text-[32px] font-bold text-[#111827] tracking-tight leading-tight">
@@ -730,7 +765,7 @@ export default function Auth({
                       </p>
                     ) : (
                       <p className="text-[11px] text-[#6B7280] mt-1.5">
-                        Enter your institutional or registered email.
+                        Enter your college or student email.
                       </p>
                     )}
                   </div>
@@ -805,6 +840,8 @@ export default function Auth({
                       Create Account
                     </button>
                   </p>
+
+                  
                 </div>
 
                 {/* Privacy Policy Footer */}
@@ -821,7 +858,24 @@ export default function Auth({
             ) : (
               /* ================= VIEW 2: CREATE ACCOUNT VIEW ================= */
               <div className="animate-view-fade w-full max-w-[430px] mx-auto my-auto py-2">
-                
+                {onBack && (
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#6B7280] hover:text-[#FF6B00] transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>Back to Events</span>
+                  </button>
+                )}
+
+                {pendingEventTitle && (
+                  <div className="mb-4 p-3 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-xs text-[#9A3412] font-medium">
+                    Create an account to complete registration for{' '}
+                    <strong className="font-bold text-[#111827]">{pendingEventTitle}</strong>.
+                  </div>
+                )}
+
                 {/* Title */}
                 <div className="mb-5">
                   <h1 className="text-[28px] sm:text-[32px] font-bold text-[#111827] tracking-tight leading-tight">
@@ -866,11 +920,11 @@ export default function Auth({
                     )}
                   </div>
 
-                  {/* 2. Institutional / College Email + Inline Verify Button & 6-Digit OTP Box */}
+                  {/* 2. College / Student Email + Inline Verify Button & 6-Digit OTP Box */}
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-xs font-semibold text-[#4B5563]">
-                        Institutional / College Email
+                        College / Student Email
                       </label>
                       {isEmailVerified && (
                         <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
@@ -895,7 +949,7 @@ export default function Auth({
                             });
                           }
                         }}
-                        placeholder="e.g., student@jnnce.ac.in"
+                        placeholder="e.g., student@college.edu"
                         className={`w-full h-11 pl-3.5 pr-24 rounded-xl text-sm ${
                           isEmailVerified
                             ? 'bg-emerald-50/50 border-emerald-300 text-gray-800'
@@ -949,9 +1003,7 @@ export default function Auth({
                             <KeyRound className="w-3.5 h-3.5 text-[#FF6B00]" />
                             <span>6-Digit Email Verification Code</span>
                           </div>
-                          <span className="text-[10px] font-semibold text-orange-700 bg-white px-2 py-0.5 rounded-full border border-orange-200">
-                            Demo OTP: 123456
-                          </span>
+                          
                         </div>
 
                         <p className="text-[11px] text-gray-600 leading-tight">
@@ -1083,7 +1135,7 @@ export default function Auth({
                               });
                             }
                           }}
-                          placeholder="e.g., JNNCE"
+                          placeholder="e.g., RVCE, NITK, MIT..."
                           className={`w-full h-11 pl-9 pr-3 rounded-xl text-sm bg-white border ${
                             registerErrors.collegeName
                               ? 'border-red-500 focus:ring-red-200'
@@ -1466,8 +1518,13 @@ export default function Auth({
             )}
 
             {/* Subtle Brand Footer pinned to bottom */}
-            <footer className="w-full max-w-md mx-auto mt-auto pt-10 pb-1 text-center text-[11px] text-gray-400 select-none flex-shrink-0">
-              <p>© {new Date().getFullYear()} EventHub • College Event Management Platform</p>
+            <footer className="w-full max-w-md mx-auto mt-auto pt-8 pb-2 text-center select-none flex-shrink-0 space-y-2">
+              <div>
+                <MadeWithTeamAttribution compact />
+              </div>
+              <p className="text-[11px] text-gray-400">
+                © {new Date().getFullYear()} EventHub • College Event Management Platform
+              </p>
             </footer>
           </div>
         </div>

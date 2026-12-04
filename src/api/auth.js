@@ -5,6 +5,23 @@
 
 const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1/users';
 
+export function getAuthToken() {
+  return '';
+}
+
+export function setAuthToken() {
+  // Tokens are managed securely via HTTP cookies (accessToken and refreshToken)
+  try {
+    localStorage.removeItem('eventhub_token');
+    localStorage.removeItem('token');
+  } catch {}
+}
+
+export function getAuthHeaders() {
+  // Authentication is managed via HTTP cookies automatically sent with credentials: 'include'
+  return {};
+}
+
 /**
  * Helper to handle fetch responses and standardize errors
  */
@@ -31,16 +48,14 @@ async function handleResponse(response) {
 /**
  * Safe fetch wrapper that surfaces connection errors clearly if backend is offline
  */
-async function safeFetch(url, options) {
+async function safeFetch(url, options = {}) {
   try {
     const response = await fetch(url, options);
     return await handleResponse(response);
   } catch (error) {
-    // If it's already an ApiError with statusCode from handleResponse, rethrow it
     if (error.statusCode) {
       throw error;
     }
-    // Check for network connection failure / offline backend
     if (
       error.name === 'TypeError' &&
       (error.message.includes('fetch') ||
@@ -48,7 +63,7 @@ async function safeFetch(url, options) {
         error.message.includes('Failed to fetch'))
     ) {
       throw new Error(
-        'Backend server offline. Please start the Express backend by running "npm run dev" in the project root (http://localhost:8000).'
+        'Backend server offline. Please ensure the backend server is running on http://localhost:8000.'
       );
     }
     throw error;
@@ -56,8 +71,7 @@ async function safeFetch(url, options) {
 }
 
 /**
- * Send 6-digit verification OTP to user's email via Express backend (/api/v1/users/send-otp)
- * @param {string} email
+ * Send 6-digit verification OTP to user's email (/api/v1/users/send-otp)
  */
 export async function sendOtp(email) {
   return safeFetch(`${BASE_URL}/send-otp`, {
@@ -70,9 +84,7 @@ export async function sendOtp(email) {
 }
 
 /**
- * Verify 6-digit OTP code against Redis session via Express backend (/api/v1/users/verify-otp)
- * @param {string} email
- * @param {string} otp
+ * Verify 6-digit OTP code against Redis session (/api/v1/users/verify-otp)
  */
 export async function verifyOtp(email, otp) {
   return safeFetch(`${BASE_URL}/verify-otp`, {
@@ -88,8 +100,7 @@ export async function verifyOtp(email, otp) {
 }
 
 /**
- * Register a new user in MongoDB via Express backend (/api/v1/users/register)
- * @param {Object} userData - { name, email, phonenumber, collegename, department, password, role, otp }
+ * Register a new user (/api/v1/users/register)
  */
 export async function registerUser(userData) {
   const payload = {
@@ -113,12 +124,10 @@ export async function registerUser(userData) {
 }
 
 /**
- * Log in an existing user via Express backend (/api/v1/users/login)
- * Sets HTTP-only cookies and returns JWT tokens
- * @param {Object} credentials - { email, password }
+ * Log in an existing user (/api/v1/users/login)
  */
 export async function loginUser(credentials) {
-  return safeFetch(`${BASE_URL}/login`, {
+  const res = await safeFetch(`${BASE_URL}/login`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -129,6 +138,10 @@ export async function loginUser(credentials) {
       password: credentials.password,
     }),
   });
+
+  // Tokens are managed exclusively via HTTP cookies (accessToken and refreshToken)
+  setAuthToken();
+  return res;
 }
 
 /**
@@ -142,11 +155,78 @@ export async function getCurrentUser() {
 }
 
 /**
- * Log out user and clear auth cookies (/api/v1/users/logout)
+ * Update student profile info (/api/v1/users/profile)
+ */
+export async function updateUserProfile(profileData) {
+  return safeFetch(`${BASE_URL}/profile`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify(profileData),
+  });
+}
+
+/**
+ * Update student/faculty profile picture (/api/v1/users/avatar)
+ */
+export async function updateProfilePicture(fileOrFormData) {
+  const formData = fileOrFormData instanceof FormData
+    ? fileOrFormData
+    : (() => {
+        const fd = new FormData();
+        fd.append('profilePicture', fileOrFormData);
+        return fd;
+      })();
+
+  return safeFetch(`${BASE_URL}/avatar`, {
+    method: 'PATCH',
+    credentials: 'include',
+    body: formData,
+  });
+}
+
+/**
+ * Upload student college ID card (/api/v1/users/id-card)
+ */
+export async function uploadIdCard(fileOrFormData) {
+  const formData = fileOrFormData instanceof FormData
+    ? fileOrFormData
+    : (() => {
+        const fd = new FormData();
+        fd.append('idCard', fileOrFormData);
+        return fd;
+      })();
+
+  return safeFetch(`${BASE_URL}/id-card`, {
+    method: 'PATCH',
+    credentials: 'include',
+    body: formData,
+  });
+}
+
+/**
+ * Log out user and clear auth cookies and tokens (/api/v1/users/logout)
  */
 export async function logoutUser() {
-  return safeFetch(`${BASE_URL}/logout`, {
-    method: 'POST',
-    credentials: 'include',
-  });
+  try {
+    await safeFetch(`${BASE_URL}/logout`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'include',
+    });
+  } catch (err) {
+    console.warn('Backend logout warning:', err.message);
+  } finally {
+    setAuthToken();
+    try {
+      localStorage.removeItem('eventhub_user');
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      localStorage.removeItem('eventhub_token');
+    } catch {}
+  }
 }

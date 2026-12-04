@@ -1,0 +1,662 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Sparkles,
+  Send,
+  X,
+  Bot,
+  User,
+  ArrowUpRight,
+  Maximize2,
+  Minimize2,
+  RefreshCw,
+  MapPin,
+  Clock,
+  ShieldCheck,
+  Calendar,
+  AlertCircle,
+  QrCode,
+  FileText,
+  HelpCircle,
+  ChevronDown,
+  Radio
+} from 'lucide-react';
+import { fetchEventKnowledgeBaseApi, queryStudentRagApi } from '../../api/ai';
+
+const CAMPUS_KNOWLEDGE_BASE = {};
+
+export default function StudentRagChat({
+  isOpen,
+  onToggle,
+  activeEvent,
+  onClearActiveEvent,
+  onOpenPassModal,
+  student,
+  events = [],
+  isDark = false,
+}) {
+  const [internalScopeEvent, setInternalScopeEvent] = useState(null);
+  const currentScopeEvent = activeEvent || internalScopeEvent;
+
+  const [messages, setMessages] = useState([
+    {
+      id: 'init-1',
+      sender: 'bot',
+      text: `Hi ${student?.name?.split(' ')[0] || 'there'}! I'm your **EventHub Assistant**.\n\nHow can I help you with campus events, schedules, or passes today?`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    },
+  ]);
+  const [input, setInput] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [liveNotices, setLiveNotices] = useState([]);
+  const messagesEndRef = useRef(null);
+
+  // Sync internalScopeEvent when activeEvent prop changes
+  useEffect(() => {
+    if (activeEvent) {
+      setInternalScopeEvent(activeEvent);
+    }
+  }, [activeEvent]);
+
+  // Auto-scroll to bottom of chat
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      scrollToBottom();
+    }
+  }, [messages, isOpen, isTyping]);
+
+  // Load live notices when currentScopeEvent changes
+  useEffect(() => {
+    const eId = currentScopeEvent?.id || currentScopeEvent?._id;
+    if (eId && typeof eId === 'string' && eId.length === 24) {
+      fetchEventKnowledgeBaseApi(eId)
+        .then((res) => {
+          if (res?.data?.notices) {
+            setLiveNotices(res.data.notices);
+          }
+        })
+        .catch(() => setLiveNotices([]));
+    } else {
+      setLiveNotices([]);
+    }
+  }, [currentScopeEvent]);
+
+  // When activeEvent changes (e.g. user clicked "Know Event" on an event card),
+  // automatically send a knowledge retrieval query for that event!
+  useEffect(() => {
+    if (activeEvent && isOpen) {
+      const eventName = activeEvent.title || activeEvent.name || 'this event';
+      handleAskRag(
+        `Tell me everything about ${eventName}: schedule, venue, prerequisites, and attendance guidelines.`,
+        activeEvent
+      );
+    }
+  }, [activeEvent]);
+
+  // Local deterministic event knowledge builder
+  const buildLocalEventKnowledge = (event, queryText) => {
+    const q = (queryText || '').toLowerCase();
+    const title = event.title || event.name || 'Campus Event';
+    const venue = event.venue || 'Main Campus Auditorium';
+    const gate = event.gate || 'Gate 1 (Main Entrance)';
+    const dept = event.department || 'Campus Wide';
+    const collegeLabel = event.collegename || 'the host college';
+    const cat = event.category || 'General';
+    const desc = event.description || `Official campus event at ${collegeLabel}.`;
+
+    const startStr = event.startDate ? new Date(event.startDate).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'To be announced';
+    const endStr = event.endDate ? new Date(event.endDate).toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : 'To be announced';
+    const regEndStr = event.registrationEndDate ? new Date(event.registrationEndDate).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }) : null;
+
+    const feeStr = event.registrationFee && event.registrationFee > 0 ? `₹${event.registrationFee}` : 'Free Entry';
+    const teamStr = event.participationType === 'Team'
+      ? `Team (${event.teamSize?.min || 1} - ${event.teamSize?.max || 4} members)`
+      : 'Individual (Solo)';
+
+    if (q.includes('date') || q.includes('time') || q.includes('timing') || q.includes('when') || q.includes('schedule')) {
+      let ans = `**Schedule & Timing for "${title}":**\n\n` +
+        `• **Dates:** ${startStr} – ${endStr}\n` +
+        (regEndStr ? `• **Registration Closes:** ${regEndStr}\n` : '') +
+        `• **Venue & Gate:** ${venue} (${gate})\n` +
+        `• **Reporting:** Please arrive at least 15 minutes before scheduled start time.`;
+      if (event.foodPassEnabled) {
+        ans += `\n• **Food Pass Schedule:** Breakfast 8:00 AM | Lunch 12:00 PM | Dinner 8:00 PM`;
+      }
+      return ans;
+    }
+
+    if (q.includes('venue') || q.includes('location') || q.includes('where') || q.includes('gate') || q.includes('hall')) {
+      return `**Venue & Gate Location for "${title}":**\n\n` +
+        `📍 **Venue:** ${venue}\n` +
+        `🚪 **Designated Gate:** ${gate}\n` +
+        `🏢 **Department:** ${dept}\n\n` +
+        `Bring your EventHub digital pass for contactless check-in at the gate checkpoint.`;
+    }
+
+    if (q.includes('rule') || q.includes('guideline') || q.includes('prerequisite') || q.includes('laptop') || q.includes('requirement')) {
+      let ans = `**Rules & Guidelines for "${title}":**\n\n` +
+        `• **Participation:** ${teamStr}\n` +
+        `• **Student ID:** Valid physical college ID card is mandatory for check-in.\n`;
+      if (event.submissionSettings?.isRequired) {
+        ans += `• **Project Presentation:** PPT or Google Drive presentation link required (${event.submissionSettings.maxSizeMB || 15}MB max).\n`;
+      }
+      if (event.rules && Array.isArray(event.rules) && event.rules.length > 0) {
+        ans += `\n**Official Rules:**\n` + event.rules.map((r, i) => `${i + 1}. ${r}`).join('\n');
+      } else {
+        ans += `• **Conduct:** All teams must adhere to campus academic integrity policies. Bring laptops and chargers.`;
+      }
+      return ans;
+    }
+
+    if (q.includes('fee') || q.includes('cost') || q.includes('payment') || q.includes('prize') || q.includes('reward')) {
+      return `**Registration Fee & Awards for "${title}":**\n\n` +
+        `• **Fee:** ${feeStr}\n` +
+        `• **Prizes:** ${Array.isArray(event.prizes) ? event.prizes.join(', ') : (event.prizes || 'Official certificates & awards')}\n` +
+        `• **Admit Pass:** Generated instantly upon completing registration.`;
+    }
+
+    if (q.includes('food') || q.includes('lunch') || q.includes('breakfast') || q.includes('dinner')) {
+      if (event.foodPassEnabled) {
+        return `**Food Pass Service for "${title}":**\n\n` +
+          `Food passes are active for confirmed registered participants:\n` +
+          `• 🍳 **Breakfast:** 8:00 AM – 9:30 AM\n` +
+          `• 🍛 **Lunch:** 12:00 PM – 2:00 PM\n` +
+          `• 🍲 **Dinner:** 8:00 PM – 9:30 PM\n\n` +
+          `Present your 3D Lanyard Pass QR at the dining counter to redeem meals.`;
+      } else {
+        return `Food passes are not enabled for "${title}". Standard campus canteen and dining facilities are available.`;
+      }
+    }
+
+    if (q.includes('ppt') || q.includes('drive') || q.includes('presentation') || q.includes('template')) {
+      let ans = `**Presentation & PPT Requirements for "${title}":**\n\n`;
+      if (event.submissionSettings?.isRequired) {
+        ans += `• **Submission:** Required during registration (PPT/PDF up to ${event.submissionSettings.maxSizeMB || 15}MB or Google Drive view link).\n`;
+      } else {
+        ans += `• **Submission:** Presentation upload is optional.\n`;
+      }
+      if (event.demoPptUrl) {
+        ans += `• **Demo Template:** [Download Demo Presentation](${event.demoPptUrl})\n`;
+      }
+      return ans;
+    }
+
+    // Default comprehensive overview
+    return `**Event Overview: ${title}**\n\n` +
+      `*${dept} • ${cat}*\n\n` +
+      `${desc}\n\n` +
+      `• **Schedule:** ${startStr} – ${endStr}\n` +
+      `• **Venue:** ${venue} (${gate})\n` +
+      `• **Participation:** ${teamStr}\n` +
+      `• **Fee:** ${feeStr}\n` +
+      (event.foodPassEnabled ? `• **Food Pass:** Enabled (Breakfast 8:00 AM, Lunch 12:00 PM, Dinner 8:00 PM)\n` : '') +
+      (event.submissionSettings?.isRequired ? `• **Presentation:** PPT or Drive link required\n` : '') +
+      `\nYou can register directly on the event card or ask me any question about schedules, venue, or guidelines!`;
+  };
+
+  // Execute RAG Query (Attempts backend API, falls back gracefully to smart local event knowledge engine)
+  const handleAskRag = async (queryText, eventScope = currentScopeEvent) => {
+    if (!queryText.trim()) return;
+
+    const userMsg = {
+      id: `user-${Date.now()}`,
+      sender: 'user',
+      text: queryText,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setIsTyping(true);
+
+    try {
+      let botResponse = null;
+      let targetEvent = eventScope || currentScopeEvent;
+
+      // Dynamically resolve event if query mentions any campus event
+      if (!targetEvent && Array.isArray(events) && events.length > 0) {
+        const qLower = queryText.toLowerCase();
+        targetEvent = events.find((ev) => {
+          const t = (ev.title || ev.name || '').toLowerCase();
+          if (!t) return false;
+          if (qLower.includes(t) || t.includes(qLower)) return true;
+          // Check significant words in event title (e.g. 'avlokan', 'hackathon')
+          const words = t.split(/[\s-_]+/).filter((w) => w.length > 3 && !['event', 'annual', '2025', '2026', 'fest'].includes(w));
+          if (words.length > 0 && words.some((w) => qLower.includes(w))) return true;
+          if (ev.category && qLower.includes(ev.category.toLowerCase())) return true;
+          return false;
+        });
+
+        if (targetEvent) {
+          setInternalScopeEvent(targetEvent);
+        }
+      }
+
+      // 1. Attempt backend RAG endpoint if event has an ID
+      const resolvedEventId = targetEvent?.id || targetEvent?._id;
+      if (resolvedEventId && typeof resolvedEventId === 'string' && resolvedEventId.length === 24) {
+        try {
+          const res = await queryStudentRagApi(resolvedEventId, queryText);
+          const ans = res?.data?.answer || res?.answer;
+          if (ans) {
+            botResponse = {
+              text: ans,
+              source: 'Event Knowledge & Live Updates',
+              relatedEvent: targetEvent,
+            };
+          }
+        } catch {
+          // Backend offline or error, continue to local engine
+        }
+      }
+
+      // 2. Intelligent Local Event Knowledge Engine
+      if (!botResponse) {
+        const qLower = queryText.toLowerCase();
+
+        if (targetEvent) {
+          const answerText = buildLocalEventKnowledge(targetEvent, queryText);
+          botResponse = {
+            text: answerText,
+            source: 'Official Campus Event Guide',
+            relatedEvent: targetEvent,
+          };
+        } else if (qLower.includes('upcoming') || qLower.includes('events') || qLower.includes('list')) {
+          if (Array.isArray(events) && events.length > 0) {
+            const listText = events.map((ev) => {
+              const dt = ev.startDate ? new Date(ev.startDate).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }) : 'Upcoming';
+              const collegeTag = ev.collegename ? ` • ${ev.collegename}` : '';
+              return `• **${ev.title}** (${ev.department || 'Campus'}${collegeTag}) – ${dt} at ${ev.venue || 'Main Hall'}`;
+            }).join('\n');
+            botResponse = {
+              text: `**Upcoming Events Across Colleges:**\n\n${listText}\n\n*Click "Know Event" on any event card or ask me: "Tell me about ${events[0]?.title || 'an event'}"!*`,
+              source: 'Campus Event Directory',
+            };
+          } else {
+            botResponse = {
+              text: `**Campus Events:**\n\nCheck out the event cards on your Home and Overview tabs to discover hackathons, technical symposia, and cultural fests!`,
+              source: 'Campus Event Directory',
+            };
+          }
+        } else if (qLower.includes('how to register') || qLower.includes('registration')) {
+          botResponse = {
+            text: `**How to Register on EventHub:**\n\n` +
+              `1. **Find Event:** Browse upcoming events on your Home or Overview tabs.\n` +
+              `2. **Register Team/Solo:** Click **"Register"** on any active event card.\n` +
+              `3. **Fill Details:** Add team members (Name, Email, USN) and attach your college student ID card.\n` +
+              `4. **Admit Pass:** Once submitted, your scannable **3D Lanyard Pass** is generated instantly in **Hall Passes**!`,
+            source: 'EventHub Guide',
+          };
+        } else if (qLower.includes('pass') || qLower.includes('ticket') || qLower.includes('qr') || qLower.includes('gate')) {
+          botResponse = {
+            text: `**Campus Gate Check-in & Passes:**\n\n` +
+              `• **Scannable Pass:** Access your verified 3D Lanyard ID pass directly in the **Hall Passes** tab.\n` +
+              `• **Gate Entry:** Display the QR code at the entrance checkpoint. Coordinators will scan it for contactless check-in.\n` +
+              `• **Physical ID:** Please carry your physical college ID card as required by campus security.`,
+            source: 'Campus Pass Registry',
+          };
+        } else {
+          // Helpful campus assistant greeting with active event suggestions
+          const eventSuggestions = Array.isArray(events) && events.length > 0
+            ? events.slice(0, 4).map((e) => `• **${e.title}** (${e.department || 'Campus'})`).join('\n')
+            : '• AI Innovate Hackathon 2026\n• AI AVLOKAN';
+
+          botResponse = {
+            text: `I'm your **EventHub Campus Assistant**! I can answer questions about schedules, venues, rules, food passes, or registration.\n\n` +
+              `**Active Campus Events:**\n${eventSuggestions}\n\n` +
+              `*Try asking: "Can you tell me about ${events[0]?.title || 'AI AVLOKAN'}?" or "What are the start date and timing schedule?"*`,
+            relatedEvent: null,
+          };
+        }
+      }
+
+      // Simulate human-like responsive delay
+      setTimeout(() => {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `bot-${Date.now()}`,
+            sender: 'bot',
+            text: botResponse.text,
+            relatedEvent: botResponse.relatedEvent,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          },
+        ]);
+        setIsTyping(false);
+      }, 350);
+    } catch {
+      setIsTyping(false);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `bot-err-${Date.now()}`,
+          sender: 'bot',
+          text: "I'm ready to help! Please ask about any event schedule, venue, or gate passes.",
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    }
+  };
+
+  const onSubmit = (e) => {
+    e.preventDefault();
+    if (!input.trim() || isTyping) return;
+    const q = input;
+    setInput('');
+    handleAskRag(q);
+  };
+
+  const handleClearScope = () => {
+    setInternalScopeEvent(null);
+    if (onClearActiveEvent) onClearActiveEvent();
+  };
+
+  // Preset suggestion chips based on active scope
+  const quickChips = currentScopeEvent
+    ? [
+        ...(liveNotices.length > 0 ? ['📢 Live Event Updates'] : []),
+        'Schedule & Timing',
+        'Venue & Gate',
+        'Rules & Guidelines',
+        ...(currentScopeEvent.foodPassEnabled ? ['Food Pass Timings'] : []),
+        ...(currentScopeEvent.submissionSettings?.isRequired ? ['PPT Guidelines'] : []),
+        'Entry Pass',
+      ]
+    : [
+        'Upcoming Events',
+        'How to register?',
+        'Gate Check-in rules',
+        'Food Pass details',
+      ];
+
+  return (
+    <>
+      {/* ========================================================
+          1. FLOATING ACTION TRIGGER BUTTON (Bottom-Right)
+         ======================================================== */}
+      <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2">
+        {/* Help tooltip pill (visible on desktop when chat closed) */}
+        {!isOpen && (
+          <button
+            type="button"
+            onClick={onToggle}
+            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#131622]/90 border border-[#242B3E] text-slate-200 text-xs font-medium shadow-xl hover:border-[#FF6B00]/60 transition-all cursor-pointer backdrop-blur-md animate-fade-in"
+          >
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>EventHub Assistant</span>
+            <Sparkles className="w-3.5 h-3.5 text-[#FF6B00]" />
+          </button>
+        )}
+
+        {/* Main Floating Circle Button */}
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label="Toggle EventHub AI Chatbot"
+          className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-2xl cursor-pointer group ${
+            isOpen
+              ? 'bg-[#1C2030] text-slate-200 border-2 border-slate-600 rotate-90 scale-95'
+              : 'bg-white border-2 border-[#FF6B00] hover:scale-105 shadow-[0_8px_30px_rgb(255,107,0,0.28)]'
+          }`}
+        >
+          {isOpen ? (
+            <X className="w-6 h-6 stroke-[2.2]" />
+          ) : (
+            <>
+              {/* Ambient Glow Ping */}
+              <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white"></span>
+              </span>
+              <img
+                src="/eventhub-logo.png"
+                alt="EventHub AI"
+                className="w-8 h-8 object-contain group-hover:scale-110 transition-transform"
+              />
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* ========================================================
+          2. FLOATING RAG CHATBOT WINDOW (Bottom-Right Popover)
+         ======================================================== */}
+      {isOpen && (
+        <div
+          className={`fixed bottom-24 right-4 sm:right-6 z-50 w-[calc(100vw-32px)] sm:w-[420px] max-w-[420px] ${
+            isMinimized ? 'h-[64px]' : 'h-[600px] max-h-[82vh]'
+          } rounded-2xl shadow-2xl border border-slate-200 bg-white/95 text-slate-900 flex flex-col overflow-hidden transition-all duration-200 backdrop-blur-xl animate-view-fade`}
+        >
+          {/* Header Bar */}
+          <div className="p-3.5 border-b border-slate-200 bg-white flex items-center justify-between flex-shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src="/eventhub-logo.png"
+                alt="EventHub Assistant"
+                className="w-9 h-9 object-contain flex-shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h3 className="text-xs font-bold text-slate-900 truncate tracking-tight">
+                    EventHub Assistant
+                  </h3>
+                </div>
+                <p className="text-[10.5px] text-slate-500 flex items-center gap-1.5 mt-0.5 truncate">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span>Online • Event & Campus Helper</span>
+                </p>
+              </div>
+            </div>
+
+            {/* Window Controls */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setIsMinimized(!isMinimized)}
+                title={isMinimized ? 'Expand' : 'Minimize'}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                {isMinimized ? (
+                  <Maximize2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Minimize2 className="w-3.5 h-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={onToggle}
+                title="Close Chat"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {!isMinimized && (
+            <>
+              {/* Active Event Context Banner (If scoped) */}
+              {currentScopeEvent && (
+                <div className="px-3.5 py-2 bg-orange-50 border-b border-orange-200 flex items-center justify-between gap-2 flex-shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-[10px] font-mono font-bold uppercase text-[#FF6B00] flex-shrink-0">
+                      Target Event:
+                    </span>
+                    <span className="text-xs font-semibold text-slate-800 truncate">
+                      {currentScopeEvent.title || currentScopeEvent.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleClearScope}
+                    className="text-[10px] font-mono text-slate-500 hover:text-slate-800 underline cursor-pointer flex-shrink-0"
+                  >
+                    Clear Scope
+                  </button>
+                </div>
+              )}
+
+              {/* Live Event-Day Updates Ticker (PRD FR-03) */}
+              {liveNotices.length > 0 && (
+                <div className="px-3.5 py-2 bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-200/80 flex items-center justify-between gap-2 flex-shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Radio className="w-3.5 h-3.5 text-[#FF6B00] animate-pulse flex-shrink-0" />
+                    <span className="text-[11px] font-bold text-amber-900 truncate">
+                      {liveNotices[0].title}: {liveNotices[0].text}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleAskRag(`Tell me details about the live event update: "${liveNotices[0].title}"`)}
+                    className="text-[10px] font-mono font-bold text-[#FF6B00] bg-white px-2 py-0.5 rounded border border-orange-200 hover:bg-orange-50 flex-shrink-0 cursor-pointer shadow-2xs"
+                  >
+                    Details
+                  </button>
+                </div>
+              )}
+
+              {/* Message Thread */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs leading-relaxed no-scrollbar bg-white">
+                {messages.map((msg) => {
+                  const isUser = msg.sender === 'user';
+                  return (
+                    <div
+                      key={msg.id}
+                      className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} space-y-1`}
+                    >
+                      <div
+                        className={`p-3.5 rounded-2xl max-w-[88%] shadow-xs ${
+                          isUser
+                            ? 'bg-[#FF6B00] text-white rounded-br-xs'
+                            : 'bg-slate-50 text-slate-800 border border-slate-200 rounded-bl-xs'
+                        }`}
+                      >
+                        {/* Markdown-like simple renderer */}
+                        <div className="whitespace-pre-line space-y-1.5 font-normal">
+                          {msg.text.split('\n').map((line, lIdx) => {
+                            if (line.startsWith('**') && line.endsWith('**')) {
+                              return (
+                                <p key={lIdx} className="font-bold text-slate-900">
+                                  {line.replace(/\*\*/g, '')}
+                                </p>
+                              );
+                            }
+                            return (
+                              <p key={lIdx} className="leading-relaxed">
+                                {line.split(/(\*\*.*?\*\*|\`.*?\`)/).map((segment, sIdx) => {
+                                  if (segment.startsWith('**') && segment.endsWith('**')) {
+                                    return (
+                                      <strong key={sIdx} className="font-semibold text-slate-900">
+                                        {segment.slice(2, -2)}
+                                      </strong>
+                                    );
+                                  }
+                                  if (segment.startsWith('`') && segment.endsWith('`')) {
+                                    return (
+                                      <code
+                                        key={sIdx}
+                                        className="px-1 py-0.5 rounded font-mono text-[11px] bg-slate-200 text-slate-900"
+                                      >
+                                        {segment.slice(1, -1)}
+                                      </code>
+                                    );
+                                  }
+                                  return segment;
+                                })}
+                              </p>
+                            );
+                          })}
+                        </div>
+
+                        {/* Interactive Action: Open Entry Pass if event is associated */}
+                        {msg.relatedEvent && onOpenPassModal && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenPassModal(msg.relatedEvent)}
+                            className="mt-2.5 w-full py-1.5 rounded-lg bg-orange-100 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 transition-all font-semibold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                          >
+                            <QrCode className="w-3 h-3" />
+                            <span>View Verified Lanyard Pass</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+
+                      <span className="text-[10px] font-mono text-slate-400 px-1">
+                        {msg.timestamp}
+                      </span>
+                    </div>
+                  );
+                })}
+
+                {/* Animated Typing Indicator */}
+                {isTyping && (
+                  <div className="flex items-start gap-2">
+                    <div className="p-2.5 px-3.5 rounded-2xl bg-slate-50 border border-slate-200 rounded-bl-xs flex items-center gap-1.5 shadow-xs">
+                      <span className="text-xs text-slate-500 mr-1">
+                        Thinking...
+                      </span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce"></span>
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce"
+                        style={{ animationDelay: '0.15s' }}
+                      ></span>
+                      <span
+                        className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce"
+                        style={{ animationDelay: '0.3s' }}
+                      ></span>
+                    </div>
+                  </div>
+                )}
+
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Quick Prompt Suggestions */}
+              <div className="px-3.5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border-t border-slate-200 bg-slate-50 flex-shrink-0">
+                {quickChips.map((chip, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleAskRag(chip)}
+                    className="px-2.5 py-1 rounded-lg text-[10px] font-mono bg-white hover:bg-orange-50 hover:text-[#FF6B00] border border-slate-200 text-slate-700 whitespace-nowrap cursor-pointer transition-colors shadow-xs"
+                  >
+                    {chip}
+                  </button>
+                ))}
+              </div>
+
+              {/* Chat Input Box */}
+              <form
+                onSubmit={onSubmit}
+                className="p-3 border-t border-slate-200 bg-white flex items-center gap-2 flex-shrink-0"
+              >
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={
+                    currentScopeEvent
+                      ? `Ask about ${currentScopeEvent.title || 'this event'}...`
+                      : "Ask about schedules, gate locations, passes..."
+                  }
+                  className="flex-1 px-3 py-2 rounded-xl text-xs border border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF6B00]"
+                />
+                <button
+                  type="submit"
+                  disabled={!input.trim() || isTyping}
+                  className="w-9 h-9 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] disabled:opacity-40 disabled:hover:bg-[#FF6B00] text-white flex items-center justify-center cursor-pointer transition-colors shadow-md shadow-orange-500/20 flex-shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

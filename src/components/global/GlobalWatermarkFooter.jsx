@@ -1,0 +1,129 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Heart, ExternalLink, Users } from 'lucide-react';
+
+const TEAM_MEMBERS = [
+  {
+    name: 'Shivam',
+    role: 'LinkedIn Profile',
+    url: 'https://www.linkedin.com/in/shivam076/',
+  },
+  {
+    name: 'Mahesh Yadav',
+    role: 'LinkedIn Profile',
+    url: 'https://www.linkedin.com/in/mahesh-yadav-25b5443a3?utm_source=share_via&utm_content=profile&utm_medium=member_android',
+  },
+  {
+    name: 'Vikram Singh',
+    role: 'LinkedIn Profile',
+    url: 'https://www.linkedin.com/in/vikram-singh-02b336399',
+  },
+];
+
+export function MadeWithTeamAttribution({ compact = false }) {
+  const [teamOpen, setTeamOpen] = useState(false);
+  const teamRef = useRef(null);
+
+  useEffect(() => {
+    const handleOutside = (e) => {
+      if (teamRef.current && !teamRef.current.contains(e.target)) {
+        setTeamOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  return (
+    <div
+      ref={teamRef}
+      className={`relative inline-flex flex-wrap items-center justify-center gap-1.5 font-semibold ${
+        compact ? 'text-xs text-gray-500' : 'text-sm text-gray-600'
+      }`}
+    >
+      <span>Made with</span>
+      <Heart size={compact ? 13 : 15} className="text-[#FF6B00] fill-[#FF6B00]" />
+      <span>by</span>
+
+      <a
+        href="https://my-portfoliyo-nine.vercel.app/"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-extrabold text-[#FF6B00] hover:text-[#E65100] hover:underline underline-offset-4 transition-colors"
+        title="Visit Shivam's Portfolio"
+      >
+        Shivam
+      </a>
+
+      <span>and</span>
+
+      <button
+        type="button"
+        onClick={() => setTeamOpen((prev) => !prev)}
+        className="font-extrabold text-[#FF6B00] hover:text-[#E65100] hover:underline underline-offset-4 transition-colors cursor-pointer"
+        title="View team profiles"
+      >
+        Team
+      </button>
+
+      {teamOpen && (
+        <div
+          className={`absolute bottom-full mb-3 left-1/2 -translate-x-1/2 ${
+            compact ? '' : 'sm:left-auto sm:right-0 sm:translate-x-0'
+          } w-64 rounded-2xl bg-white border border-[#E5E7EB] shadow-snow-xl p-3 space-y-2 z-50 text-left`}
+        >
+          <div className="flex items-center gap-1.5 px-2 pt-0.5 pb-1 border-b border-[#F3F4F6] text-[11px] font-extrabold uppercase tracking-wider text-[#6B7280]">
+            <Users size={13} className="text-[#FF6B00]" />
+            <span>EventHub Team</span>
+          </div>
+
+          {TEAM_MEMBERS.map((member) => (
+            <a
+              key={member.name}
+              href={member.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setTeamOpen(false)}
+              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl hover:bg-[#FFF7ED] transition-colors group"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#111827] group-hover:text-[#FF6B00] truncate">
+                  {member.name}
+                </p>
+                <p className="text-[11px] text-[#6B7280]">{member.role}</p>
+              </div>
+              <ExternalLink size={14} className="text-[#9CA3AF] group-hover:text-[#FF6B00] flex-shrink-0" />
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function GlobalWatermarkFooter() {
+  return (
+    <footer className="w-full pt-10 pb-6 overflow-x-clip border-t border-orange-200/50 bg-gradient-to-b from-[#FFF6EC] to-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4">
+          <div className="text-sm text-gray-500 font-medium tracking-wide">
+            © {new Date().getFullYear()} EventHub. All rights reserved.
+          </div>
+
+          <MadeWithTeamAttribution />
+        </div>
+
+        <div className="relative w-full pt-4 pb-2 select-none pointer-events-none overflow-hidden">
+          <div
+            className="text-[clamp(3.2rem,15vw,12rem)] font-black tracking-tight text-gray-200/55 select-none text-center leading-none watermark-mask"
+            style={{
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
+              letterSpacing: '-0.04em'
+            }}
+          >
+            EventHub
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}

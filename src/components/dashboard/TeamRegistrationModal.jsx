@@ -1,0 +1,980 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Users,
+  UserPlus,
+  Trash2,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  Calendar,
+  MapPin,
+  Upload,
+  FileText,
+  Download,
+  Link as LinkIcon,
+  UtensilsCrossed
+} from 'lucide-react';
+import { registerForEvent } from '../../api/teams';
+import { compressImage } from '../../utils/imageCompressor';
+
+export default function TeamRegistrationModal({
+  isOpen,
+  onClose,
+  event,
+  student,
+  onRegisterSuccess,
+}) {
+  if (!isOpen || !event) return null;
+
+  // Team size constraints
+  const minMembers = event.teamSize?.min || 2;
+  const maxMembers = event.teamSize?.max || 4;
+
+  const [teamName, setTeamName] = useState('');
+  const [domainTrack, setDomainTrack] = useState('AI & Machine Learning');
+  const [projectConcept, setProjectConcept] = useState('');
+  const [leaderPhone, setLeaderPhone] = useState(student?.phonenumber || '9876543210');
+
+  // Teammates state (Member #2 onwards)
+  const [members, setMembers] = useState([
+    {
+      name: '',
+      email: '',
+      usn: '',
+      department: 'AIML',
+      role: 'UI/UX Architecture',
+    },
+  ]);
+
+  const [agreedTerms, setAgreedTerms] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Team Leader ID Card state
+  const hasProfileIdCard = Boolean(student?.idCard?.url || student?.idCard);
+  const [selectedIdCardFile, setSelectedIdCardFile] = useState(null);
+
+  // PPT / Pitch Deck Submission State
+  const [submissionMode, setSubmissionMode] = useState('drive'); // 'drive' or 'file'
+  const [submissionDriveUrl, setSubmissionDriveUrl] = useState('');
+  const [selectedSubmissionFile, setSelectedSubmissionFile] = useState(null);
+
+  // Custom Form Application Questions
+  const [customAnswers, setCustomAnswers] = useState({});
+  const handleCustomAnswerChange = (qId, val) => {
+    setCustomAnswers((prev) => ({ ...prev, [qId]: val }));
+  };
+
+  // Winner Prize Payout Bank Details (only when faculty enabled it & prize > 0)
+  const eventHasMonetaryPrize =
+    (Number(event?.prizes?.totalPool) || 0) > 0 ||
+    (Array.isArray(event?.prizes?.tiers) && event.prizes.tiers.some((t) => Number(t.amount) > 0));
+  const requiresWinnerBank = Boolean(event?.collectWinnerBankDetails) && eventHasMonetaryPrize;
+  const [winnerAccountHolder, setWinnerAccountHolder] = useState(student?.name || '');
+  const [winnerAccountNumber, setWinnerAccountNumber] = useState('');
+  const [winnerIfscCode, setWinnerIfscCode] = useState('');
+  const [winnerBankName, setWinnerBankName] = useState('');
+
+  const totalMemberCount = 1 + members.length;
+
+  const handleAddMember = () => {
+    if (totalMemberCount >= maxMembers) {
+      setErrorMsg(`Maximum team size for this event is ${maxMembers} members.`);
+      return;
+    }
+    setErrorMsg('');
+    setMembers([
+      ...members,
+      {
+        name: '',
+        email: '',
+        usn: '',
+        department: 'CSE',
+        role: 'Fullstack Dev',
+      },
+    ]);
+  };
+
+  const handleRemoveMember = (index) => {
+    if (totalMemberCount <= minMembers) {
+      setErrorMsg(`This event requires a minimum of ${minMembers} members.`);
+      return;
+    }
+    setErrorMsg('');
+    setMembers(members.filter((_, i) => i !== index));
+  };
+
+  const handleMemberChange = (index, field, value) => {
+    const updated = [...members];
+    updated[index][field] = value;
+    setMembers(updated);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!teamName.trim()) {
+      setErrorMsg('Please enter a team name.');
+      return;
+    }
+
+    if (totalMemberCount < minMembers) {
+      setErrorMsg(`At least ${minMembers} members are required.`);
+      return;
+    }
+
+    for (let i = 0; i < members.length; i++) {
+      const m = members[i];
+      if (!m.name.trim() || !m.email.trim() || !m.usn.trim()) {
+        setErrorMsg(`Please fill in Name, Email, and USN for Teammate #${i + 2}.`);
+        return;
+      }
+      if (!m.email.includes('@')) {
+        setErrorMsg(`Invalid email address for Teammate #${i + 2}.`);
+        return;
+      }
+    }
+
+    if (!agreedTerms) {
+      setErrorMsg('Please agree to the team participation declaration.');
+      return;
+    }
+
+    if (!hasProfileIdCard && !selectedIdCardFile) {
+      setErrorMsg("Team leader's college ID card is required. Please attach your ID card below or upload it in your Profile section.");
+      return;
+    }
+
+    // Validate Presentation Submission if required
+    if (event?.submissionSettings?.isRequired) {
+      if (submissionMode === 'drive' && !submissionDriveUrl.trim()) {
+        setErrorMsg('Please provide a Google Drive or cloud presentation link for this event.');
+        return;
+      }
+      if (submissionMode === 'file' && !selectedSubmissionFile) {
+        setErrorMsg('Please select a presentation file (PPT or PDF) to upload.');
+        return;
+      }
+    }
+
+    // Validate Custom Registration Questions
+    if (Array.isArray(event?.customQuestions)) {
+      for (const q of event.customQuestions) {
+        if (q.required && !customAnswers[q.id]?.toString().trim()) {
+          setErrorMsg(`Please answer the required question: "${q.label}"`);
+          return;
+        }
+      }
+    }
+
+    if (requiresWinnerBank) {
+      const cleanAcct = winnerAccountNumber.replace(/\s+/g, '').trim();
+      const cleanIfsc = winnerIfscCode.trim().toUpperCase();
+      if (winnerAccountHolder.trim().length < 2) {
+        setErrorMsg('Please enter the Bank Account Holder Name for prize payout.');
+        return;
+      }
+      if (!/^[0-9]{9,18}$/.test(cleanAcct)) {
+        setErrorMsg('Please enter a valid Bank Account Number (9 to 18 digits).');
+        return;
+      }
+      if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(cleanIfsc)) {
+        setErrorMsg('Please enter a valid 11-character IFSC Code (e.g., SBIN0001234).');
+        return;
+      }
+    }
+
+    const winnerBankPayload = requiresWinnerBank
+      ? {
+          accountHolderName: winnerAccountHolder.trim(),
+          accountNumber: winnerAccountNumber.replace(/\s+/g, '').trim(),
+          ifscCode: winnerIfscCode.trim().toUpperCase(),
+          bankName: winnerBankName.trim(),
+        }
+      : undefined;
+
+    setIsSubmitting(true);
+
+    try {
+      const leaderMember = {
+        name: student?.name || 'Student Lead',
+        email: student?.email || '',
+        usn: (student?.usn && !/^[+]?[0-9]{10,15}$/.test(student.usn)) ? student.usn : '',
+        phonenumber: leaderPhone || student?.phonenumber || '',
+        department: student?.department || student?.deptShort || '',
+        role: 'Team Lead',
+      };
+
+      const allMembersList = [leaderMember, ...members];
+      const targetEventId = event._id || event.id;
+      if (!targetEventId) {
+        throw new Error('Valid event required for registration.');
+      }
+
+      const customAnswersList = (event?.customQuestions || []).map((q) => ({
+        questionId: q.id,
+        questionLabel: q.label,
+        answer: customAnswers[q.id] || '',
+      }));
+
+      let res;
+      if (selectedIdCardFile || selectedSubmissionFile) {
+        // Send as FormData for multipart upload
+        const formData = new FormData();
+        formData.append('teamName', teamName.trim());
+        formData.append('paymentMethod', 'free');
+        if (selectedIdCardFile) {
+          formData.append('leaderIdCard', selectedIdCardFile);
+        }
+        if (selectedSubmissionFile) {
+          formData.append('submissionDocument', selectedSubmissionFile);
+        }
+        if (submissionMode === 'drive' && submissionDriveUrl.trim()) {
+          formData.append('submissionDriveUrl', submissionDriveUrl.trim());
+        }
+        formData.append('customAnswers', JSON.stringify(customAnswersList));
+        if (winnerBankPayload) {
+          formData.append('winnerBankDetails', JSON.stringify(winnerBankPayload));
+        }
+        formData.append(
+          'members',
+          JSON.stringify(
+            allMembersList.map((m) => ({
+              name: m.name,
+              email: m.email,
+              phonenumber: m.phonenumber || leaderPhone,
+              collegeId: m.usn || m.collegeId || '',
+              department: m.department || '',
+            }))
+          )
+        );
+        res = await registerForEvent(targetEventId, formData);
+      } else {
+        // Send as JSON payload
+        const payload = {
+          teamName: teamName.trim(),
+          paymentMethod: 'free',
+          submissionDriveUrl: submissionMode === 'drive' ? submissionDriveUrl.trim() : '',
+          customAnswers: customAnswersList,
+          ...(winnerBankPayload ? { winnerBankDetails: winnerBankPayload } : {}),
+          members: allMembersList.map((m) => ({
+            name: m.name,
+            email: m.email,
+            phonenumber: m.phonenumber || leaderPhone,
+            collegeId: m.usn || m.collegeId || '',
+            department: m.department || '',
+          })),
+        };
+        res = await registerForEvent(targetEventId, payload);
+      }
+      const createdTeam = res?.data || res;
+      if (!createdTeam) {
+        throw new Error('Database did not return a valid confirmed registration.');
+      }
+
+      const regNumber =
+        createdTeam?.registrationNumber ||
+        `REG-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const newTeam = {
+        ...createdTeam,
+        id: createdTeam._id || createdTeam.id || targetEventId,
+        _id: createdTeam._id || createdTeam.id || targetEventId,
+        name: createdTeam.teamName || teamName.trim(),
+        event: event.title,
+        eventId: targetEventId,
+        role: 'Team Lead',
+        members: createdTeam.members || allMembersList,
+        status: createdTeam.status || `Roster Finalized (${allMembersList.length}/${allMembersList.length} Verified)`,
+        registrationNumber: regNumber,
+        registeredAt: new Date().toLocaleDateString('en-US', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        }),
+        domainTrack,
+        concept: projectConcept || 'General Track Application',
+      };
+
+      const newEventPass = {
+        id: event._id || event.id || Date.now(),
+        day: event.day || new Date().getDate(),
+        month: event.month || 'NOV',
+        weekday: event.weekday || 'TUE',
+        dateStr: event.dateStr || event.date || 'Campus Event',
+        title: event.title,
+        category: event.category || 'General',
+        organizer: event.organizer || 'EventHub',
+        time: event.time || '10:00 AM',
+        venue: event.venue || 'Main Campus Hall',
+        gate: 'Gate 1 • Main Hall',
+        ticketId: regNumber,
+        qrCodeVal: createdTeam?.qrCode || `EVH_PASS_${regNumber}`,
+        status: 'Confirmed Entry',
+        attendanceRequired: 'Roll Call & ID Check',
+        prerequisites: 'Student ID',
+        teamName: teamName.trim(),
+        teamRole: 'Team Lead',
+      };
+
+      setIsSubmitting(false);
+      onRegisterSuccess(newTeam, newEventPass);
+      onClose();
+    } catch (err) {
+      setIsSubmitting(false);
+      const serverMsg = err.response?.data?.message || err.message || 'Failed to complete registration in database. Please try again.';
+      setErrorMsg(serverMsg);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-xs animate-view-fade overflow-y-auto"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-xl my-auto rounded-2xl border border-slate-200/90 shadow-2xl flex flex-col overflow-hidden max-h-[88vh] bg-white text-slate-800"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* ================= LIGHTWEIGHT HEADER ================= */}
+        <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-orange-50 border border-orange-200 flex items-center justify-center text-[#FF6B00] shadow-2xs">
+              <Users className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 leading-tight">
+                Team Registration
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Register team roster & generate entry passes
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
+            aria-label="Close"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* ================= FORM BODY (SCROLLABLE) ================= */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-4 no-scrollbar">
+          {/* Compact Clean Event Strip */}
+          <div className="px-3.5 py-2.5 rounded-xl bg-orange-50/70 border border-orange-100 flex items-center justify-between gap-3 text-xs">
+            <div className="min-w-0 flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#FF6B00] flex-shrink-0"></span>
+              <div className="truncate">
+                <span className="font-bold text-slate-900 block truncate">{event.title}</span>
+                <span className="text-[10.5px] text-slate-500 flex items-center gap-2 mt-0.5">
+                  <span className="flex items-center gap-1">
+                    <Calendar className="w-3 h-3 text-slate-400" />
+                    {event.date || event.dateStr || '12 Dec 2026'}
+                  </span>
+                  <span>•</span>
+                  <span className="flex items-center gap-1 truncate">
+                    <MapPin className="w-3 h-3 text-slate-400" />
+                    {event.venue || 'Campus Center'}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            <div className="text-right flex-shrink-0">
+              <span className="text-[10px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-md border border-emerald-200 block shadow-2xs">
+                {minMembers}–{maxMembers} Members
+              </span>
+              <span className="text-[10px] text-slate-500 mt-0.5 block font-medium">Free Entry</span>
+            </div>
+          </div>
+
+          {/* Error Banner */}
+          {errorMsg && (
+            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* 1. Team Identity */}
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+              <span>Team & Track Details</span>
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                  Team Name <span className="text-[#FF6B00]">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={teamName}
+                  onChange={(e) => setTeamName(e.target.value)}
+                  placeholder="e.g. Cyber Knights"
+                  className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                  Track / Domain <span className="text-[#FF6B00]">*</span>
+                </label>
+                <select
+                  value={domainTrack}
+                  onChange={(e) => setDomainTrack(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] cursor-pointer transition-colors"
+                >
+                  <option value="AI & Machine Learning">AI & Machine Learning</option>
+                  <option value="Web3 & Decentralized Apps">Web3 & Decentralized Apps</option>
+                  <option value="Smart Cities & IoT Hardware">Smart Cities & IoT Hardware</option>
+                  <option value="Fintech & Cybersecurity">Fintech & Cybersecurity</option>
+                  <option value="Healthcare & Open Innovation">Healthcare & Open Innovation</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                Project Concept (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={projectConcept}
+                onChange={(e) => setProjectConcept(e.target.value)}
+                placeholder="Briefly describe what your team proposes to build..."
+                className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] resize-none transition-colors"
+              />
+            </div>
+          </div>
+
+          {/* 2. Team Leader (Compact Verified Card) */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-slate-900">
+                Team Leader (You)
+              </h3>
+              <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 font-semibold flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                Verified
+              </span>
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-black overflow-hidden flex items-center justify-center flex-shrink-0">
+                  <img
+                    src={
+                      student?.profilePicture?.url ||
+                      (typeof student?.profilePicture === 'string' ? student.profilePicture : '') ||
+                      student?.avatar ||
+                      student?.avatarUrl ||
+                      '/default-avatar.png'
+                    }
+                    alt={student?.name || 'Team Leader'}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = '/default-avatar.png';
+                    }}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {student?.name || 'Arjun Kumar'}
+                    </p>
+                    {student?.usn && !/^[+]?[0-9]{10,15}$/.test(student.usn) && (
+                      <span className="text-[10px] font-mono text-[#FF6B00] font-semibold">
+                        {student.usn}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500 truncate">
+                    {student?.email || 'student@college.edu'} • {student?.collegename || 'Campus'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="w-full sm:w-44 flex-shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
+                <label className="block text-[10px] font-medium text-slate-600 mb-0.5">
+                  Phone Number <span className="text-[#FF6B00]">*</span>
+                </label>
+                <input
+                  type="tel"
+                  required
+                  value={leaderPhone}
+                  onChange={(e) => setLeaderPhone(e.target.value)}
+                  placeholder="10-digit number"
+                  className="w-full px-2.5 py-1 rounded-lg text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                />
+              </div>
+            </div>
+
+            {/* College ID Card Status or Upload Box */}
+            {hasProfileIdCard ? (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/90 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2 text-emerald-800">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <span className="font-semibold text-[11px]">
+                    College ID Card Verified (Linked from profile)
+                  </span>
+                </div>
+                {student?.idCard?.url && (
+                  <a
+                    href={student.idCard.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-emerald-700 hover:text-emerald-900 text-[10.5px] font-bold underline"
+                  >
+                    View
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-orange-50/80 border border-orange-200/90 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 text-[#FF6B00]" />
+                    College ID Card Required (One-time Upload)
+                  </span>
+                  <span className="text-[9.5px] text-[#FF6B00] bg-orange-100 font-bold px-2 py-0.5 rounded-full">
+                    Saves to Profile
+                  </span>
+                </div>
+                <p className="text-[10.5px] text-slate-600 leading-snug">
+                  No ID card was found in your profile. Attach your student ID card image (PNG/JPG) here to complete this registration and save it to your profile for future events.
+                </p>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <input
+                    type="file"
+                    id="team-leader-idcard-input"
+                    accept="image/*,.pdf"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        try {
+                          const compressed = await compressImage(f, { maxWidth: 960, maxHeight: 960, targetMaxKB: 180, targetMinKB: 80 });
+                          setSelectedIdCardFile(compressed);
+                        } catch {
+                          setSelectedIdCardFile(f);
+                        }
+                      }
+                    }}
+                  />
+                  <label
+                    htmlFor="team-leader-idcard-input"
+                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-orange-100/50 text-[#FF6B00] border border-orange-300 text-xs font-semibold cursor-pointer shadow-2xs flex items-center gap-1.5 transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span className="truncate max-w-[200px]">
+                      {selectedIdCardFile ? selectedIdCardFile.name : 'Choose ID Card File'}
+                    </span>
+                  </label>
+                  {selectedIdCardFile && (
+                    <span className="text-[10.5px] text-emerald-700 font-semibold flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      Ready to submit
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Project Presentation / PPT Submission (Conditional) */}
+          {event?.submissionSettings?.isRequired && (
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3">
+              <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-[#FF6B00]" />
+                  Project Concept / PPT Submission <span className="text-[#FF6B00]">*</span>
+                </span>
+                <span className="text-[10px] text-[#FF6B00] bg-orange-100 font-bold px-2 py-0.5 rounded-full">
+                  Max {event?.submissionSettings?.maxSizeMB || 15} MB
+                </span>
+              </div>
+
+              {event?.submissionSettings?.facultyNote && (
+                <p className="text-[11px] text-slate-600 italic">
+                  "{event.submissionSettings.facultyNote}"
+                </p>
+              )}
+
+              {/* Demo PPT Template Download Button */}
+              {event?.submissionSettings?.demoDocument?.url && (
+                <div className="p-2.5 rounded-xl bg-orange-50/80 border border-orange-200/90 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Download className="w-4 h-4 text-[#FF6B00]" />
+                    <span className="text-xs font-semibold text-slate-800">
+                      Official Demo PPT Template Available
+                    </span>
+                  </div>
+                  <a
+                    href={event.submissionSettings.demoDocument.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    download
+                    className="px-2.5 py-1 rounded-lg bg-[#FF6B00] hover:bg-[#e05e00] text-white text-[11px] font-bold shadow-2xs transition-colors flex items-center gap-1 cursor-pointer"
+                  >
+                    <Download className="w-3 h-3" />
+                    Download Demo PPT
+                  </a>
+                </div>
+              )}
+
+              {/* Submission Mode Selection: Drive Link vs File Upload */}
+              <div className="flex items-center gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setSubmissionMode('drive')}
+                  className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    submissionMode === 'drive'
+                      ? 'bg-orange-100 text-[#FF6B00] border border-orange-300 font-bold'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                  }`}
+                >
+                  <LinkIcon className="w-3.5 h-3.5" />
+                  <span>Google Drive Link</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubmissionMode('file')}
+                  className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    submissionMode === 'file'
+                      ? 'bg-orange-100 text-[#FF6B00] border border-orange-300 font-bold'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
+                  }`}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Direct PPT/PDF File</span>
+                </button>
+              </div>
+
+              {submissionMode === 'drive' ? (
+                <div className="space-y-1.5">
+                  <input
+                    type="url"
+                    value={submissionDriveUrl}
+                    onChange={(e) => setSubmissionDriveUrl(e.target.value)}
+                    placeholder="https://drive.google.com/file/d/... (Paste presentation URL)"
+                    className="w-full px-3 py-2 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                  />
+                  <p className="text-[10px] text-slate-400">
+                    Make sure share link permissions are set to "Anyone with the link can view".
+                  </p>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="file"
+                    id="team-ppt-file-input"
+                    accept=".ppt,.pptx,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) setSelectedSubmissionFile(file);
+                    }}
+                  />
+                  <label
+                    htmlFor="team-ppt-file-input"
+                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer shadow-2xs flex items-center gap-1.5 transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#FF6B00]" />
+                    <span className="truncate max-w-[200px]">
+                      {selectedSubmissionFile ? selectedSubmissionFile.name : 'Choose PPT / PDF File'}
+                    </span>
+                  </label>
+                  {selectedSubmissionFile && (
+                    <span className="text-[10.5px] text-emerald-700 font-semibold flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      Attached
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Custom Form Questions (Configured by Organizer) */}
+          {Array.isArray(event?.customQuestions) && event.customQuestions.length > 0 && (
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3">
+              <h3 className="text-xs font-bold text-slate-900">
+                Additional Application Details
+              </h3>
+              <div className="space-y-2.5">
+                {event.customQuestions.map((q) => (
+                  <div key={q.id || q._id} className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-slate-700">
+                      {q.label} {q.required && <span className="text-[#FF6B00]">*</span>}
+                    </label>
+                    {q.type === 'select' && Array.isArray(q.options) && q.options.length > 0 ? (
+                      <select
+                        value={customAnswers[q.id] || ''}
+                        onChange={(e) => handleCustomAnswerChange(q.id, e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      >
+                        <option value="">-- Select Option --</option>
+                        {q.options.map((opt, oIdx) => (
+                          <option key={oIdx} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={customAnswers[q.id] || ''}
+                        onChange={(e) => handleCustomAnswerChange(q.id, e.target.value)}
+                        placeholder={`Enter ${q.label}...`}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Winner Prize Payout Bank Details (Shown only when faculty enabled it for prize events) */}
+          {requiresWinnerBank && (
+            <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/40 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold text-slate-900">
+                  Prize Payout Bank Details <span className="text-[#FF6B00]">*</span>
+                </h3>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-orange-200 text-[#FF6B00]">
+                  Encrypted Transfer Info
+                </span>
+              </div>
+              <p className="text-[10.5px] text-slate-600 leading-snug">
+                Requested by the event faculty solely to disburse winning cash prizes securely.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Account Holder Name <span className="text-[#FF6B00]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={winnerAccountHolder}
+                    onChange={(e) => setWinnerAccountHolder(e.target.value)}
+                    placeholder="Name as on bank passbook"
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Bank Name (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={winnerBankName}
+                    onChange={(e) => setWinnerBankName(e.target.value)}
+                    placeholder="e.g., State Bank of India"
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Bank Account Number <span className="text-[#FF6B00]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={winnerAccountNumber}
+                    onChange={(e) => setWinnerAccountNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                    placeholder="9 to 18 digit account no."
+                    maxLength={18}
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    IFSC Code <span className="text-[#FF6B00]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={winnerIfscCode}
+                    onChange={(e) => setWinnerIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                    placeholder="e.g., SBIN0001234"
+                    maxLength={11}
+                    className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono uppercase border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Food Pass & Gate QR Pass Notice */}
+          {event?.isMealDistributionEnabled !== false && (
+            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-start gap-2.5 text-xs text-amber-900">
+              <UtensilsCrossed className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Meal Passes & Campus QR Entry:</span>
+                <p className="text-[11px] text-amber-800 mt-0.5 leading-snug">
+                  Food tokens (Breakfast 8:00 AM, Lunch 12:00 PM, Dinner 8:00 PM) and Gate Check-in QR pass will be unlocked in your student dashboard once registration and payment (if applicable) are confirmed by organizers.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* 3. Team Members */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900">
+                  Team Members ({totalMemberCount}/{maxMembers})
+                </h3>
+                <span className="text-[10.5px] text-slate-400">
+                  {minMembers} to {maxMembers} members allowed
+                </span>
+              </div>
+
+              {totalMemberCount < maxMembers && (
+                <button
+                  type="button"
+                  onClick={handleAddMember}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#FF6B00] bg-orange-50 hover:bg-[#FF6B00] hover:text-white border border-orange-200 transition-colors flex items-center gap-1 cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Add Teammate</span>
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2.5">
+              {members.map((member, idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00]"></span>
+                      <span>Teammate #{idx + 2}</span>
+                    </span>
+
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={member.role}
+                        onChange={(e) => handleMemberChange(idx, 'role', e.target.value)}
+                        className="px-2 py-0.5 rounded-md text-[11px] border border-slate-200 bg-slate-50 text-slate-700 cursor-pointer focus:outline-none focus:border-[#FF6B00]"
+                      >
+                        <option value="Frontend & UI">Frontend & UI</option>
+                        <option value="Backend & APIs">Backend & APIs</option>
+                        <option value="ML & Data Engineering">ML & Data Engineering</option>
+                        <option value="UI/UX Architecture">UI/UX Architecture</option>
+                        <option value="DevOps & Systems">DevOps & Systems</option>
+                        <option value="Hardware & Embedded">Hardware & Embedded</option>
+                      </select>
+
+                      {members.length > minMembers - 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveMember(idx)}
+                          className="text-slate-400 hover:text-red-500 p-1 rounded transition-colors cursor-pointer"
+                          title="Remove teammate"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <input
+                        type="text"
+                        required
+                        value={member.name}
+                        onChange={(e) => handleMemberChange(idx, 'name', e.target.value)}
+                        placeholder="Full Name *"
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+
+                    <div>
+                      <input
+                        type="text"
+                        required
+                        value={member.usn}
+                        onChange={(e) => handleMemberChange(idx, 'usn', e.target.value.toUpperCase())}
+                        placeholder="USN / Roll No *"
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono uppercase border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+
+                    <div>
+                      <input
+                        type="email"
+                        required
+                        value={member.email}
+                        onChange={(e) => handleMemberChange(idx, 'email', e.target.value)}
+                        placeholder="College Email *"
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. Simple Declaration Checkbox */}
+          <div className="pt-2">
+            <label className="flex items-start gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={agreedTerms}
+                onChange={(e) => setAgreedTerms(e.target.checked)}
+                className="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 text-[#FF6B00] focus:ring-[#FF6B00] cursor-pointer"
+              />
+              <span className="text-[11px] text-slate-500 leading-tight">
+                All team members are enrolled students and agree to event rules and campus guidelines.
+              </span>
+            </label>
+          </div>
+        </form>
+
+        {/* ================= LIGHTWEIGHT FOOTER ================= */}
+        <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3 flex-shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSubmitting}
+            className="px-4 py-2 rounded-xl text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] disabled:opacity-50 text-white transition-all shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+          >
+            {isSubmitting ? (
+              <>
+                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                <span>Generating Passes...</span>
+              </>
+            ) : (
+              <>
+                <span>Complete Registration</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

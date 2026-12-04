@@ -1,0 +1,286 @@
+import React from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  FileText,
+  QrCode,
+  Share2,
+  Sparkles,
+  Users,
+  Wallet,
+  MessageSquare
+} from 'lucide-react';
+import GlobalNavBar from './GlobalNavBar';
+import EventHubEcosystemFlow from './EventHubEcosystemFlow';
+import SubscriptionPlansSection from './SubscriptionPlansSection';
+import GlobalWatermarkFooter from './GlobalWatermarkFooter';
+
+export default function HostGuidePage({
+  user,
+  onBackHome,
+  onOpenAuth,
+  onOpenDashboard,
+  onLogout
+}) {
+  const steps = [
+    {
+      step: '01',
+      title: 'Create Your Organizer or Faculty Account',
+      desc: 'Sign up from any college or university with your verified email. Students can host club fests while faculty and principals get full departmental governance.',
+      icon: Building2,
+    },
+    {
+      step: '02',
+      title: 'Configure Event, Fees & AI Rulebook',
+      desc: 'Set team sizes, registration deadlines, UPI QR details, custom submission rounds, and upload your PDF rulebook so EventHub AI answers student doubts 24/7.',
+      icon: FileText,
+    },
+    {
+      step: '03',
+      title: 'Share Your Link Across Colleges',
+      desc: 'Every published event gets a clean shareable link (/events/:id). Students from any college can preview schedules, ask AI questions, and sign in to register.',
+      icon: Share2,
+    },
+    {
+      step: '04',
+      title: 'Run Registrations, QR Check-ins & Budget',
+      desc: 'Verify UPI receipts, invite student coordinators, scan digital hall passes at campus gates, export team CSVs, and manage expense approvals in real time.',
+      icon: QrCode,
+    },
+  ];
+
+  const highlights = [
+    {
+      icon: Users,
+      title: 'Coordinator Delegation',
+      desc: 'Invite student leads to help verify teams, manage gates, and submit event expenses.',
+    },
+    {
+      icon: Wallet,
+      title: 'UPI & Budget Ledger',
+      desc: 'Track registration collections, manual UTR verification, and multi-stage expense approvals.',
+    },
+    {
+      icon: Sparkles,
+      title: 'Grounded AI Assistant',
+      desc: 'Upload rulebooks once and let EventHub AI handle repetitive schedule, prize, and rule questions.',
+    },
+  ];
+
+  const handleStartHosting = () => {
+    if (user) {
+      onOpenDashboard?.();
+    } else {
+      onOpenAuth?.('signup');
+    }
+  };
+
+  const handleNavFromHost = (sectionId) => {
+    if (sectionId === 'host') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    onBackHome?.(sectionId);
+  };
+
+  const scrollToEl = (id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-[#FFF3E6] via-[#FFFAF5] to-[#FFF5EB] text-[#111827] flex flex-col font-sans selection:bg-[#FFF7ED] selection:text-[#FF6B00] w-full max-w-[100vw] overflow-x-clip">
+      <GlobalNavBar
+        user={user}
+        onOpenAuth={onOpenAuth}
+        onNavigateSection={handleNavFromHost}
+        onOpenDashboard={onOpenDashboard}
+        onLogout={onLogout}
+      />
+
+      {/* Host Hero Section */}
+      <section className="relative pt-8 sm:pt-14 pb-12 sm:pb-20 overflow-hidden bg-gradient-to-br from-[#FFF3E6] via-[#FFF9F3] to-white border-b border-orange-200/60">
+        <div
+          className="absolute inset-0 pointer-events-none opacity-35"
+          style={{
+            backgroundImage: 'radial-gradient(#FDBA74 1.15px, transparent 1.15px)',
+            backgroundSize: '24px 24px',
+          }}
+        />
+        <div className="absolute -top-24 -right-24 w-96 h-96 bg-orange-300/20 rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => onBackHome?.('top')}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-[#E5E7EB] text-sm font-bold text-[#4B5563] hover:text-[#FF6B00] hover:border-orange-200 transition-all shadow-2xs cursor-pointer"
+            >
+              <ArrowLeft size={15} />
+              <span>Back to All Events</span>
+            </button>
+          </div>
+
+          <div className="max-w-4xl mx-auto text-center space-y-4 pt-2">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF7ED] text-[#FF6B00] border border-[#FFEDD5] text-xs sm:text-sm font-extrabold uppercase tracking-wider">
+              <Sparkles size={14} />
+              <span>For Colleges, Clubs &amp; Fest Organizers</span>
+            </div>
+
+            <h1 className="text-2xl sm:text-5xl md:text-6xl font-black tracking-tight text-[#111827] leading-[1.12] sm:leading-[1.08]">
+              Host your campus fest or hackathon on{' '}
+              <span className="text-[#FF6B00]">EventHub</span>.
+            </h1>
+
+            <p className="text-sm sm:text-xl text-[#4B5563] font-medium max-w-3xl mx-auto leading-relaxed">
+              Built for every college and university. Publish events in minutes, accept registrations across campuses, verify payments, run QR check-ins, and choose the hosting plan that fits your team.
+            </p>
+
+            <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleStartHosting}
+                className="px-6 sm:px-8 py-3.5 rounded-full bg-[#FF6B00] hover:bg-[#E65100] text-white text-sm sm:text-base font-extrabold shadow-orange-glow transition-all flex items-center justify-center gap-2 group cursor-pointer"
+              >
+                <span>{user ? 'Open Host Console' : 'Start Hosting Free'}</span>
+                <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToEl('subscriptions-section')}
+                className="px-6 sm:px-8 py-3.5 rounded-full bg-white hover:bg-gray-50 border border-[#E5E7EB] text-[#111827] text-sm sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer"
+              >
+                Explore Subscription Plans
+              </button>
+            </div>
+          </div>
+
+          <EventHubEcosystemFlow />
+        </div>
+      </section>
+
+      {/* How to Host Step-by-Step */}
+      <section className="py-14 sm:py-20 bg-gradient-to-b from-white via-[#FFF9F2] to-[#FFF4E8] border-b border-orange-200/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <div className="max-w-3xl space-y-3">
+            <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#FF6B00]">
+              How Hosting Works
+            </span>
+            <h2 className="text-2xl sm:text-5xl font-black text-[#111827] tracking-tight">
+              From idea to live check-in in 4 simple steps
+            </h2>
+            <p className="text-sm sm:text-base text-[#6B7280] font-medium">
+              Whether you are hosting a 50-seat coding workshop or an inter-college national hackathon, your entire workflow lives in one dashboard.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {steps.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.step}
+                  className="bg-white rounded-3xl border border-[#E5E7EB] p-6 sm:p-8 shadow-snow hover:shadow-snow-md hover:border-orange-200 transition-all space-y-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5] text-[#FF6B00] flex items-center justify-center">
+                      <Icon size={22} />
+                    </div>
+                    <span className="text-sm font-mono font-black text-[#FF6B00] bg-[#FFF7ED] px-3 py-1 rounded-full border border-[#FFEDD5]">
+                      Step {item.step}
+                    </span>
+                  </div>
+                  <h3 className="text-xl sm:text-2xl font-bold text-[#111827]">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm sm:text-base text-[#6B7280] leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+            {highlights.map((h) => {
+              const Icon = h.icon;
+              return (
+                <div
+                  key={h.title}
+                  className="rounded-2xl bg-white/80 border border-orange-200/70 p-6 space-y-2.5 shadow-2xs"
+                >
+                  <div className="flex items-center gap-2.5 text-[#111827] font-bold text-base sm:text-lg">
+                    <Icon size={18} className="text-[#FF6B00]" />
+                    <span>{h.title}</span>
+                  </div>
+                  <p className="text-sm text-[#6B7280] leading-relaxed">{h.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Subscription Plans */}
+      <SubscriptionPlansSection onSelectPlan={handleStartHosting} />
+
+      {/* Talk to Us / College Onboarding CTA */}
+      <section
+        id="contact-host"
+        className="py-14 sm:py-16 bg-gradient-to-b from-white via-[#FFF8F0] to-[#FFF3E6] border-t border-orange-200/50"
+      >
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="rounded-3xl bg-[#0D1017] text-white p-8 sm:p-12 shadow-snow-xl border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div className="space-y-3 max-w-2xl">
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#FF8A33]">
+                <MessageSquare size={14} />
+                <span>Need Custom Campus Onboarding?</span>
+              </div>
+              <h3 className="text-2xl sm:text-4xl font-black tracking-tight">
+                Launching a multi-department fest across your university?
+              </h3>
+              <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
+                Get dedicated principal & faculty approval workflows, custom coordinator tracks, and AI rulebook indexing for every event at your institution.
+              </p>
+              <div className="flex flex-wrap gap-4 pt-1 text-xs sm:text-sm text-slate-200 font-medium">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={15} className="text-[#FF8A33]" />
+                  Works for any college or university
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={15} className="text-[#FF8A33]" />
+                  14-day free organizer trial
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-3 flex-shrink-0">
+              <button
+                type="button"
+                onClick={handleStartHosting}
+                className="px-6 py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#E65100] text-white text-sm sm:text-base font-extrabold shadow-orange-glow transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>{user ? 'Go to Dashboard' : 'Create Host Account'}</span>
+                <ArrowRight size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onBackHome?.('events-section')}
+                className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-bold transition-all cursor-pointer"
+              >
+                Browse Live Events
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <GlobalWatermarkFooter />
+    </div>
+  );
+}

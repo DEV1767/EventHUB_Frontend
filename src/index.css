@@ -9,28 +9,47 @@
   }
   
   body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     color: #0F172A;
     margin: 0;
     padding: 0;
     overflow-x: hidden;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
-    letter-spacing: -0.011em;
+    letter-spacing: -0.012em;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.026em;
+    font-weight: 700;
+  }
+
+  button, input, select, textarea {
+    font-family: inherit;
+    letter-spacing: -0.01em;
   }
 }
 
-/* Hide scrollbar utility */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+/* Hide scrollbar utility across all browsers and engines */
+.no-scrollbar::-webkit-scrollbar,
+.scrollbar-none::-webkit-scrollbar,
+*::-webkit-scrollbar.no-scrollbar,
+.no-scrollbar *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
 }
 
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+.no-scrollbar,
+.scrollbar-none {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
 }
 
 /* Custom subtle scrollbar */
@@ -68,19 +87,20 @@
   animation: fadeInScale 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* 3D Continuous Lanyard Pendulum Sway Animation - Subtle & elegant, strictly within bounds */
+/* 3D Continuous Lanyard Pendulum Sway Animation - Visible left-to-right natural swing with smooth momentum */
 @keyframes continuousSway {
   0%, 100% {
-    transform: rotate(-1.2deg);
+    transform: rotate(-2deg);
   }
   50% {
-    transform: rotate(1.2deg);
+    transform: rotate(2deg);
   }
 }
 
 .animate-lanyard-sway {
   transform-origin: top center;
-  animation: continuousSway 4.8s ease-in-out infinite;
+  animation: continuousSway 2.4s ease-in-out infinite;
+  will-change: transform;
 }
 
 /* 3D Flippable Card Utilities */
@@ -99,4 +119,199 @@
 
 .rotate-y-180 {
   transform: rotateY(180deg);
+}
+
+/* Global Home Page Marquee, Flowchart & Watermark Utilities */
+@keyframes marqueeCircularAntiClockwise {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-33.333333%);
+  }
+}
+
+.animate-marquee-continuous {
+  display: flex;
+  width: max-content;
+  animation: marqueeCircularAntiClockwise 40s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee-continuous:hover {
+  animation-play-state: paused;
+}
+
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -40;
+  }
+}
+
+@keyframes backendBarSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(350%);
+  }
+}
+
+.animate-backend-bar {
+  animation: backendBarSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.animate-dash {
+  stroke-dasharray: 6 6;
+  animation: dashFlow 2.5s linear infinite;
+}
+
+.watermark-mask {
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 40%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 40%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* ID Card Loader Animations */
+@keyframes fastCardShakeSlow {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-3.5deg);
+  }
+  75% {
+    transform: rotate(3.5deg);
+  }
+}
+
+@keyframes fastCardShakeMed {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-5deg);
+  }
+  75% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes fastCardShakeFast {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-6.5deg);
+  }
+  75% {
+    transform: rotate(6.5deg);
+  }
+}
+
+.shake-slow {
+  animation: fastCardShakeSlow 0.40s ease-in-out infinite;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.shake-med {
+  animation: fastCardShakeMed 0.22s ease-in-out infinite;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.shake-fast {
+  animation: fastCardShakeFast 0.12s ease-in-out infinite;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+@keyframes floatSprinkle {
+  0% {
+    transform: translateY(0) scale(0.6) rotate(0deg);
+    opacity: 0.2;
+  }
+  50% {
+    transform: translateY(-24px) scale(1.15) rotate(180deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(-48px) scale(0.3) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+.animate-sprinkle-slow {
+  animation: floatSprinkle 1.8s ease-in-out infinite;
+}
+
+.animate-sprinkle-med {
+  animation: floatSprinkle 1.2s ease-in-out infinite;
+}
+
+.animate-sprinkle-fast {
+  animation: floatSprinkle 0.75s ease-in-out infinite;
+}
+
+@keyframes swirlOrbit {
+  0% {
+    transform: rotate(0deg) translateX(120px) rotate(0deg) scale(0.85);
+    opacity: 0.35;
+  }
+  50% {
+    transform: rotate(180deg) translateX(138px) rotate(-180deg) scale(1.25);
+    opacity: 0.95;
+  }
+  100% {
+    transform: rotate(360deg) translateX(120px) rotate(-360deg) scale(0.85);
+    opacity: 0.35;
+  }
+}
+
+@keyframes swirlOrbitReverse {
+  0% {
+    transform: rotate(360deg) translateX(128px) rotate(-360deg) scale(0.9);
+    opacity: 0.4;
+  }
+  50% {
+    transform: rotate(180deg) translateX(105px) rotate(-180deg) scale(1.3);
+    opacity: 0.9;
+  }
+  100% {
+    transform: rotate(0deg) translateX(128px) rotate(0deg) scale(0.9);
+    opacity: 0.4;
+  }
+}
+
+.animate-swirl-orbit {
+  animation: swirlOrbit 2.4s linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-swirl-orbit-rev {
+  animation: swirlOrbitReverse 1.9s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes laserScanFast {
+  0% {
+    top: -5%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    top: 105%;
+    opacity: 0;
+  }
+}
+
+.animate-laser-scan {
+  animation: laserScanFast 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: top, opacity;
 }

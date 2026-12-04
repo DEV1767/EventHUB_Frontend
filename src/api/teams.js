@@ -1,0 +1,129 @@
+/**
+ * EventHub Teams & Registrations API Service
+ * Connects directly to Express Backend API (/api/v1/teams)
+ */
+
+import { getAuthHeaders } from './auth';
+
+const BASE_URL = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/users$/, '')}/teams`
+  : '/api/v1/teams';
+
+async function handleResponse(response) {
+  const contentType = response.headers.get('content-type');
+  const isJson = contentType && contentType.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const errorMessage =
+      (isJson && data?.message) ||
+      (isJson && data?.error) ||
+      (typeof data === 'string' && data) ||
+      `Request failed with status ${response.status}`;
+    const error = new Error(errorMessage);
+    error.statusCode = response.status;
+    error.data = data;
+    throw error;
+  }
+
+  return data;
+}
+
+/**
+ * Fetch all event registrations & passes for the authenticated student (/api/v1/teams/my-registrations)
+ */
+export async function fetchMyRegistrations() {
+  const response = await fetch(`${BASE_URL}/my-registrations`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Register a team or individual pass for an event (/api/v1/teams/events/:eventId/register)
+ */
+export async function registerForEvent(eventId, formDataOrPayload) {
+  const isFormData = formDataOrPayload instanceof FormData;
+  const headers = {
+    ...getAuthHeaders(),
+  };
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(`${BASE_URL}/events/${eventId}/register`, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: isFormData ? formDataOrPayload : JSON.stringify(formDataOrPayload),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Fetch QR pass data for a registered team (/api/v1/teams/:teamId/qr-pass)
+ */
+export async function fetchTeamQrPass(teamId) {
+  const response = await fetch(`${BASE_URL}/${teamId}/qr-pass`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Verify team QR pass and check in on event day (/api/v1/teams/verify-qr-checkin)
+ */
+export async function verifyQrCheckInApi(eventId, qrData) {
+  const response = await fetch(`${BASE_URL}/verify-qr-checkin`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ eventId, qrData }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Fetch all registered teams for an event (/api/v1/teams/events/:eventId/teams)
+ */
+export async function fetchEventTeamsApi(eventId, params = {}) {
+  const qs = new URLSearchParams(params).toString();
+  const url = `${BASE_URL}/events/${eventId}/teams${qs ? `?${qs}` : ''}`;
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Fetch decrypted winner prize payout bank details (Faculty / Creator / Admin only)
+ */
+export async function fetchTeamWinnerBankApi(teamId) {
+  const response = await fetch(`${BASE_URL}/${teamId}/winner-bank`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}

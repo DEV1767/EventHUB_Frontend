@@ -1,0 +1,214 @@
+/**
+ * EventHub Events API Service
+ * Connects directly to Express Backend API (/api/v1/events)
+ */
+
+import { getAuthHeaders } from './auth';
+
+const BASE_URL = import.meta.env.VITE_API_URL
+  ? `${import.meta.env.VITE_API_URL.replace(/\/users$/, '')}/events`
+  : '/api/v1/events';
+
+async function handleResponse(response) {
+  const contentType = response.headers.get('content-type');
+  const isJson = contentType && contentType.includes('application/json');
+  const data = isJson ? await response.json() : await response.text();
+
+  if (!response.ok) {
+    const errorMessage =
+      (isJson && data?.message) ||
+      (isJson && data?.error) ||
+      (typeof data === 'string' && data) ||
+      `Request failed with status ${response.status}`;
+    const error = new Error(errorMessage);
+    error.statusCode = response.status;
+    error.data = data;
+    throw error;
+  }
+
+  return data;
+}
+
+/**
+ * Fetch all events with optional filters (pagination, status, category, search)
+ */
+export async function fetchAllEvents(params = {}) {
+  const query = new URLSearchParams();
+  if (params.page) query.set('page', params.page);
+  if (params.limit) query.set('limit', params.limit);
+  if (params.status) query.set('status', params.status);
+  if (params.category) query.set('category', params.category);
+  if (params.search) query.set('search', params.search);
+  if (params.collegename) query.set('collegename', params.collegename);
+
+  const qs = query.toString() ? `?${query.toString()}` : '';
+  const response = await fetch(`${BASE_URL}${qs}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Fetch single event details by ID
+ */
+export async function fetchEventById(eventId) {
+  const response = await fetch(`${BASE_URL}/${eventId}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Create a new event (Faculty/Admin only)
+ */
+export async function createEventApi(eventData) {
+  const isFormData = eventData instanceof FormData;
+  const headers = { ...getAuthHeaders() };
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(BASE_URL, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: isFormData ? eventData : JSON.stringify(eventData),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Update existing event by ID (Faculty/Admin only)
+ */
+export async function updateEventApi(eventId, eventData) {
+  const isFormData = eventData instanceof FormData;
+  const headers = { ...getAuthHeaders() };
+  if (!isFormData) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const response = await fetch(`${BASE_URL}/${eventId}`, {
+    method: 'PUT',
+    headers,
+    credentials: 'include',
+    body: isFormData ? eventData : JSON.stringify(eventData),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Delete event by ID (Faculty/Admin only)
+ */
+export async function deleteEventApi(eventId) {
+  const response = await fetch(`${BASE_URL}/${eventId}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Fetch all coordinators assigned to an event
+ */
+export async function fetchEventCoordinatorsApi(eventId) {
+  const response = await fetch(`${BASE_URL}/${eventId}/coordinators`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Invite / Assign a student coordinator to an event (Faculty only)
+ */
+export async function inviteCoordinatorApi(eventId, studentEmail, roleTrack = 'Event Coordinator') {
+  const response = await fetch(`${BASE_URL}/${eventId}/coordinators`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ studentEmail, roleTrack }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Revoke / Remove a coordinator delegation from an event (Faculty only)
+ */
+export async function removeCoordinatorApi(eventId, coordinatorId) {
+  const response = await fetch(`${BASE_URL}/${eventId}/coordinators/${coordinatorId}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Fetch all mentors assigned to monitor an event
+ */
+export async function fetchEventMentorsApi(eventId) {
+  const response = await fetch(`${BASE_URL}/${eventId}/mentors`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Assign a mentor to monitor an event (Faculty or Event Coordinator)
+ */
+export async function assignMentorApi(eventId, mentorData) {
+  const response = await fetch(`${BASE_URL}/${eventId}/mentors`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify(mentorData),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Remove a mentor from an event (Faculty or Event Coordinator)
+ */
+export async function removeMentorApi(eventId, mentorId) {
+  const response = await fetch(`${BASE_URL}/${eventId}/mentors/${mentorId}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
