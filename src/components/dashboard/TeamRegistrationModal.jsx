@@ -67,10 +67,15 @@ export default function TeamRegistrationModal({
   };
 
   // Winner Prize Payout Bank Details (only when faculty enabled it & prize > 0)
+  const sourceEv = event?.raw || event;
   const eventHasMonetaryPrize =
-    (Number(event?.prizes?.totalPool) || 0) > 0 ||
-    (Array.isArray(event?.prizes?.tiers) && event.prizes.tiers.some((t) => Number(t.amount) > 0));
-  const requiresWinnerBank = Boolean(event?.collectWinnerBankDetails) && eventHasMonetaryPrize;
+    (Number(sourceEv?.prizes?.totalPool) || 0) > 0 ||
+    (Number(sourceEv?.prizes?.first) || 0) > 0 ||
+    (Number(sourceEv?.prizes?.second) || 0) > 0 ||
+    (Number(sourceEv?.prizes?.third) || 0) > 0 ||
+    (Array.isArray(sourceEv?.prizes?.tiers) && sourceEv.prizes.tiers.some((t) => Number(t.amount) > 0));
+  const requiresWinnerBank =
+    Boolean(event?.collectWinnerBankDetails ?? sourceEv?.collectWinnerBankDetails) && eventHasMonetaryPrize;
   const [winnerAccountHolder, setWinnerAccountHolder] = useState(student?.name || '');
   const [winnerAccountNumber, setWinnerAccountNumber] = useState('');
   const [winnerIfscCode, setWinnerIfscCode] = useState('');

@@ -20,7 +20,7 @@ import {
   ChevronDown,
   Radio
 } from 'lucide-react';
-import { fetchEventKnowledgeBaseApi, queryStudentRagApi } from '../../api/ai';
+import { fetchPublicEventNoticesApi, queryStudentRagApi } from '../../api/ai';
 
 const CAMPUS_KNOWLEDGE_BASE = {};
 
@@ -73,7 +73,7 @@ export default function StudentRagChat({
   useEffect(() => {
     const eId = currentScopeEvent?.id || currentScopeEvent?._id;
     if (eId && typeof eId === 'string' && eId.length === 24) {
-      fetchEventKnowledgeBaseApi(eId)
+      fetchPublicEventNoticesApi(eId)
         .then((res) => {
           if (res?.data?.notices) {
             setLiveNotices(res.data.notices);

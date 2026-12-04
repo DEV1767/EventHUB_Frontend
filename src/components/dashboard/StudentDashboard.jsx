@@ -135,6 +135,11 @@ export function mapBackendEvent(ev) {
             ? 'Prize Pool & Certificates'
             : 'Verified Participation Certificate',
     prizes: ev.prizes || { first: 0, second: 0, third: 0, totalPool: 0 },
+    collectWinnerBankDetails: Boolean(ev.collectWinnerBankDetails),
+    customQuestions: ev.customQuestions || ev.formConfiguration?.customQuestions || [],
+    isAiChatEnabled: ev.isAiChatEnabled !== false,
+    isMealDistributionEnabled: ev.isMealDistributionEnabled !== false,
+    foodSlots: ev.foodSlots || [],
     mentors: ev.mentors || [],
     status: ev.status === 'Upcoming' ? 'Open for Registration' : ev.status || 'Active',
     isTeamEvent: ev.participationType === 'Team' || ev.isTeamEvent,

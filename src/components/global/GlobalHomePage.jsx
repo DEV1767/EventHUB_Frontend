@@ -152,6 +152,7 @@ export default function GlobalHomePage({
         activeEvent={activeRagEvent}
         onClearActiveEvent={() => setActiveRagEvent(null)}
         student={user}
+        events={events}
       />
     </div>
   );
