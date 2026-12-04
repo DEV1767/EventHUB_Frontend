@@ -4,10 +4,9 @@
  */
 
 import { getAuthHeaders } from './auth';
+import { getApiBaseUrl } from './config';
 
-const BASE_URL = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/users$/, '')}/events`
-  : '/api/v1/events';
+const BASE_URL = getApiBaseUrl('events');
 
 async function handleResponse(response) {
   const contentType = response.headers.get('content-type');

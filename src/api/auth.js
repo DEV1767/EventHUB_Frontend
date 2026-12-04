@@ -3,7 +3,9 @@
  * Connects frontend React components directly to Express Backend API (/api/v1/users)
  */
 
-const BASE_URL = import.meta.env.VITE_API_URL || '/api/v1/users';
+import { getApiBaseUrl } from './config';
+
+const BASE_URL = getApiBaseUrl('users');
 
 export function getAuthToken() {
   return '';
@@ -63,7 +65,9 @@ async function safeFetch(url, options = {}) {
         error.message.includes('Failed to fetch'))
     ) {
       throw new Error(
-        'Backend server offline. Please ensure the backend server is running on http://localhost:8000.'
+        import.meta.env.PROD
+          ? 'Unable to reach backend server. Please try again shortly.'
+          : 'Backend server offline. Please ensure the backend server is running on http://localhost:8000.'
       );
     }
     throw error;
