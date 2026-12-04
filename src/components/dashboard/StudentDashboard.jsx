@@ -39,6 +39,7 @@ import {
   Bot,
   Menu,
   ShieldCheck,
+  AlertCircle,
   AlertTriangle,
   ExternalLink,
   Printer,
