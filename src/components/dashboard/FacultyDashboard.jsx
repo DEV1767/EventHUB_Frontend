@@ -940,9 +940,11 @@ export default function FacultyDashboard({
               <button
                 type="button"
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
-                className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-md border transition-colors cursor-pointer bg-slate-100 border-slate-200 text-slate-800 hover:border-slate-300"
+                aria-label="Open profile menu"
+                title={faculty.name}
+                className="flex items-center justify-center p-0.5 rounded-full border transition-colors cursor-pointer bg-slate-100 border-slate-200 hover:border-orange-300"
               >
-                <div className="w-6 h-6 rounded-full overflow-hidden bg-black text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0">
+                <div className="w-8 h-8 rounded-full overflow-hidden bg-black text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0">
                   <img
                     src={faculty.avatar || '/default-avatar.png'}
                     alt={faculty.name}
@@ -953,10 +955,6 @@ export default function FacultyDashboard({
                     }}
                   />
                 </div>
-                <span className="text-xs font-semibold text-slate-800 truncate max-w-[120px]">
-                  {faculty.name}
-                </span>
-                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${profileMenuOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {profileMenuOpen && (

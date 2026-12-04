@@ -68,7 +68,10 @@ export default function GlobalNavBar({
         <div className="flex items-center gap-2 sm:gap-3">
           {user ? (
             <>
-              <div className="hidden lg:flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full bg-[#F8F9FA] border border-[#E5E7EB] text-sm font-bold text-[#111827]">
+              <div
+                title={user.name || user.email}
+                className="hidden lg:flex items-center justify-center p-0.5 rounded-full bg-[#F8F9FA] border border-[#E5E7EB]"
+              >
                 <img
                   src={
                     user.profilePicture?.url ||
@@ -82,9 +85,8 @@ export default function GlobalNavBar({
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = '/default-avatar.png';
                   }}
-                  className="w-6 h-6 rounded-full object-cover flex-shrink-0 bg-black"
+                  className="w-8 h-8 rounded-full object-cover flex-shrink-0 bg-black"
                 />
-                <span className="max-w-[160px] truncate">{user.name || user.email}</span>
               </div>
 
               <button
