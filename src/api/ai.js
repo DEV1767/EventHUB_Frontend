@@ -144,18 +144,6 @@ export async function fetchEventKnowledgeBaseApi(eventId) {
 }
 
 /**
- * Fetch public live notices and AI chat status for an event (student/public safe)
- */
-export async function fetchPublicEventNoticesApi(eventId) {
-  const response = await fetch(`${BASE_URL}/documents/notices/${eventId}`, {
-    method: 'GET',
-    credentials: 'include',
-  });
-
-  return handleResponse(response);
-}
-
-/**
  * Toggle AI Chatbot Assistant for an event
  */
 export async function toggleEventAiChatApi(eventId) {

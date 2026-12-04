@@ -20,7 +20,7 @@ import {
   ChevronDown,
   Radio
 } from 'lucide-react';
-import { fetchPublicEventNoticesApi, queryStudentRagApi } from '../../api/ai';
+import { queryStudentRagApi } from '../../api/ai';
 
 const CAMPUS_KNOWLEDGE_BASE = {};
 
@@ -69,20 +69,9 @@ export default function StudentRagChat({
     }
   }, [messages, isOpen, isTyping]);
 
-  // Load live notices when currentScopeEvent changes
+  // Reset live notices state when scope changes (knowledge base is queried server-side by RAG)
   useEffect(() => {
-    const eId = currentScopeEvent?.id || currentScopeEvent?._id;
-    if (eId && typeof eId === 'string' && eId.length === 24) {
-      fetchPublicEventNoticesApi(eId)
-        .then((res) => {
-          if (res?.data?.notices) {
-            setLiveNotices(res.data.notices);
-          }
-        })
-        .catch(() => setLiveNotices([]));
-    } else {
-      setLiveNotices([]);
-    }
+    setLiveNotices([]);
   }, [currentScopeEvent]);
 
   // When activeEvent changes (e.g. user clicked "Know Event" on an event card),
