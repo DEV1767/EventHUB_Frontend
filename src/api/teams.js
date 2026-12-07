@@ -163,9 +163,15 @@ export async function sendShortlistEmailsApi(
 }
 
 /**
- * Claim a meal pass slot using team QR payload (/api/v1/teams/claim-meal-pass)
+ * Preview team meal roster or confirm selected members claiming a meal slot (/api/v1/teams/claim-meal-pass)
  */
-export async function claimMealPassApi(eventId, qrData, slotId) {
+export async function claimMealPassApi(eventId, qrData, slotId, memberKeys = null) {
+  const payload = { eventId, qrData, slotId };
+  if (Array.isArray(memberKeys) && memberKeys.length > 0) {
+    payload.memberKeys = memberKeys;
+  } else {
+    payload.action = 'preview';
+  }
   const response = await fetch(`${BASE_URL}/claim-meal-pass`, {
     method: 'POST',
     headers: {
@@ -173,7 +179,7 @@ export async function claimMealPassApi(eventId, qrData, slotId) {
       ...getAuthHeaders(),
     },
     credentials: 'include',
-    body: JSON.stringify({ eventId, qrData, slotId }),
+    body: JSON.stringify(payload),
   });
   return handleResponse(response);
 }

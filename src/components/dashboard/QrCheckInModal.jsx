@@ -6,17 +6,11 @@ import {
   Search,
   CheckCircle2,
   AlertCircle,
-  ShieldCheck,
   RefreshCw,
-  Users,
-  MapPin,
-  Clock,
-  Sparkles,
-  Smartphone,
   RotateCcw,
-  Volume2,
-  Flashlight,
-  Utensils
+  Utensils,
+  CheckSquare,
+  Square
 } from 'lucide-react';
 import { verifyQrCheckInApi, claimMealPassApi, fetchMealStatsApi, toggleMealSlotApi } from '../../api/teams';
 import { preloadEventDataApi } from '../../api/events';
@@ -58,7 +52,7 @@ export default function QrCheckInModal({
   const [selectedSlotId, setSelectedSlotId] = useState('');
   const [slotStats, setSlotStats] = useState(null);
   const [togglingSlot, setTogglingSlot] = useState(false);
-  const [redisCacheInfo, setRedisCacheInfo] = useState({ loading: false, ready: false, totalConfirmed: 0 });
+  const [redisReady, setRedisReady] = useState(false);
 
   const [scanMode, setScanMode] = useState('camera'); // 'camera' | 'manual'
   const [cameraActive, setCameraActive] = useState(false);
@@ -66,7 +60,10 @@ export default function QrCheckInModal({
   const [facingMode, setFacingMode] = useState('environment'); // 'environment' | 'user'
   const [manualInput, setManualInput] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
-  const [verificationResult, setVerificationResult] = useState(null); // { team, status, message }
+  const [verificationResult, setVerificationResult] = useState(null);
+  const [mealChecklist, setMealChecklist] = useState(null);
+  const [selectedMemberKeys, setSelectedMemberKeys] = useState([]);
+  const [isSubmittingMeal, setIsSubmittingMeal] = useState(false);
   const [recentCheckIns, setRecentCheckIns] = useState([]);
 
   const activeEventId = selectedEventId || eventId || events[0]?._id || events[0]?.id || '';
@@ -102,7 +99,6 @@ export default function QrCheckInModal({
     };
   }, [activeEventId, scanPurpose, selectedSlotId]);
 
-  // Sync selected event & meal slots when modal opens or props change
   useEffect(() => {
     if (!isOpen) return;
     if (eventId && (!selectedEventId || events.length === 0)) {
@@ -111,6 +107,9 @@ export default function QrCheckInModal({
       setSelectedEventId(events[0]._id || events[0].id || '');
     }
     setScanPurpose(initialPurpose || 'gate');
+    setVerificationResult(null);
+    setMealChecklist(null);
+    setSelectedMemberKeys([]);
   }, [isOpen, eventId, initialPurpose]);
 
   useEffect(() => {
@@ -134,33 +133,18 @@ export default function QrCheckInModal({
     };
   }, []);
 
-  const refreshRedisCache = async (targetId = activeEventId) => {
-    if (!targetId) return;
-    setRedisCacheInfo((prev) => ({ ...prev, loading: true }));
-    try {
-      const res = await preloadEventDataApi(targetId);
-      const data = res?.data;
-      if (data) {
-        setRedisCacheInfo({
-          loading: false,
-          ready: true,
-          totalConfirmed: data.totalConfirmed ?? 0,
-        });
-        return;
-      }
-    } catch {
-      // Ignore preload permission/network warnings; Mongo fallback handles verification seamlessly
-    }
-    setRedisCacheInfo((prev) => ({ ...prev, loading: false }));
-  };
-
-  // Pre-warm confirmed team roster + meal slots + claims into Redis when scanner opens
+  // Pre-warm confirmed team roster & meal claims into Redis when scanner opens
   useEffect(() => {
     if (!isOpen || !activeEventId) return;
-    refreshRedisCache(activeEventId);
+    setRedisReady(false);
+    preloadEventDataApi(activeEventId)
+      .then((res) => {
+        if (res?.data) setRedisReady(true);
+      })
+      .catch(() => {});
   }, [isOpen, activeEventId]);
 
-  // Fetch live meal slot stats whenever Meal scanner is active
+  // Fetch live meal slot stats whenever Food/Meal scanner is active
   useEffect(() => {
     if (!isOpen || scanPurpose !== 'meal' || !activeEventId || !selectedSlotId) return;
     let active = true;
@@ -191,7 +175,7 @@ export default function QrCheckInModal({
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setCameraActive(false);
       setCameraError(
-        'Camera API requires HTTPS (or localhost) and a supported browser. Use Manual Pass & USN Search below.'
+        'Camera API requires HTTPS (or localhost). Use Manual ID search instead.'
       );
       return;
     }
@@ -237,15 +221,15 @@ export default function QrCheckInModal({
       const errName = err?.name || '';
       if (errName === 'NotAllowedError' || errName === 'SecurityError') {
         setCameraError(
-          'Camera access was blocked by browser permissions. Allow Camera in site settings and click Start Optical Camera.'
+          'Camera access blocked. Allow Camera permission in browser settings and retry.'
         );
       } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
         setCameraError(
-          'Camera is currently being used by another app or tab. Close it and click Start Optical Camera.'
+          'Camera is currently used by another app or tab. Close it and retry.'
         );
       } else {
         setCameraError(
-          'Camera permission was not granted or webcam is unavailable. You can use the instant Manual Pass Lookup below.'
+          'Webcam is unavailable. Use Manual ID entry to verify passes.'
         );
       }
     }
@@ -266,7 +250,6 @@ export default function QrCheckInModal({
     setCameraActive(false);
   };
 
-  // Continuous QR / barcode detection using native BarcodeDetector (when QR is supported) + universal jsQR canvas fallback
   const startBarcodeDetection = async () => {
     if (scanIntervalRef.current) {
       clearInterval(scanIntervalRef.current);
@@ -310,7 +293,6 @@ export default function QrCheckInModal({
       const vh = video.videoHeight;
       if (!vw || !vh) return null;
 
-      // Keep frame at <=640px wide and use single-polarity scan on most frames for fast mobile/desktop decoding
       const maxDim = 640;
       const scale = Math.min(1, maxDim / Math.max(vw, vh));
       const width = Math.max(1, Math.round(vw * scale));
@@ -351,7 +333,7 @@ export default function QrCheckInModal({
               detected = barcodes[0].rawValue;
             }
           } catch {
-            nativeDetector = null; // Fall back purely to jsQR if native detector fails
+            nativeDetector = null;
           }
         }
 
@@ -370,11 +352,6 @@ export default function QrCheckInModal({
     }, 150);
   };
 
-  const toggleCameraFacing = () => {
-    setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
-  };
-
-  // Verify pass by Ticket ID / QR Payload (Gate Entry OR Food/Meal Pass)
   const handleVerifyPass = async (queryCode) => {
     const code = (queryCode || manualInput).trim();
     if (!code || isVerifyingRef.current) return;
@@ -386,7 +363,7 @@ export default function QrCheckInModal({
         success: false,
         purpose: 'meal',
         ticketId: extractTicketLabel(code),
-        message: 'Select a food slot before scanning a meal pass.',
+        message: 'Select a meal slot first.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
       return;
@@ -400,30 +377,23 @@ export default function QrCheckInModal({
       if (cfgPurpose === 'meal') {
         const res = await claimMealPassApi(cfgEventId, code, cfgSlotId);
         const mealData = res?.data || {};
-        const resultObj = {
-          success: true,
-          purpose: 'meal',
-          ticketId: extractTicketLabel(code, mealData),
+        const roster = Array.isArray(mealData.members) ? mealData.members : [];
+        const remainingKeys = roster.filter((m) => !m.claimed).map((m) => m.memberKey);
+
+        setMealChecklist({
+          rawQr: code,
+          ticketId: mealData.registrationNumber || extractTicketLabel(code, mealData),
           teamName: mealData.teamName || 'Registered Team',
-          leadName: mealData.leaderName || 'Verified Participant',
-          collegeId: '',
-          department: 'MEAL PASS',
-          membersCount: mealData.memberCount || 1,
           slotId: mealData.slotId || cfgSlotId,
           slotName: mealData.slotName || cfgSlotId,
-          alreadyCheckedIn: Boolean(mealData.alreadyClaimed),
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        };
-
-        setVerificationResult(resultObj);
-        addToRecent(resultObj);
-        setSlotStats((prev) =>
-          prev && prev.slotId === cfgSlotId
-            ? { ...prev, claimedCount: (prev.claimedCount || 0) + 1 }
-            : prev
-        );
-        if (onCheckInSuccess) onCheckInSuccess(resultObj);
+          members: roster,
+          allClaimed: remainingKeys.length === 0,
+          message: res?.message || '',
+        });
+        // Auto-tick if solo participant so confirmation takes 1 tap; multi-member starts empty for explicit ticking
+        setSelectedMemberKeys(remainingKeys.length === 1 && roster.length === 1 ? remainingKeys : []);
       } else {
+        setMealChecklist(null);
         const res = await verifyQrCheckInApi(cfgEventId, code);
         if (res?.data || res?.team) {
           const teamData = res.data?.team || res.data || res.team;
@@ -462,11 +432,10 @@ export default function QrCheckInModal({
         }
       }
     } catch (err) {
-      const alreadyClaimed = Boolean(err?.data?.data?.alreadyClaimed || err?.data?.alreadyClaimed);
+      setMealChecklist(null);
       setVerificationResult({
         success: false,
         purpose: cfgPurpose,
-        alreadyClaimed,
         ticketId: extractTicketLabel(code),
         message: err.message || 'Invalid or unregistered ticket QR pass.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -474,6 +443,68 @@ export default function QrCheckInModal({
     } finally {
       isVerifyingRef.current = false;
       setIsVerifying(false);
+    }
+  };
+
+  const toggleMemberTick = (memberKey) => {
+    setSelectedMemberKeys((prev) =>
+      prev.includes(memberKey) ? prev.filter((k) => k !== memberKey) : [...prev, memberKey]
+    );
+  };
+
+  const handleConfirmMealServe = async () => {
+    if (!mealChecklist || selectedMemberKeys.length === 0 || isSubmittingMeal) return;
+    setIsSubmittingMeal(true);
+    try {
+      const res = await claimMealPassApi(
+        activeEventId,
+        mealChecklist.rawQr || mealChecklist.ticketId,
+        mealChecklist.slotId,
+        selectedMemberKeys
+      );
+      const data = res?.data || {};
+      const updatedRoster = Array.isArray(data.members) ? data.members : mealChecklist.members;
+      const servedCount = data.servedNowCount || selectedMemberKeys.length;
+
+      setMealChecklist((prev) =>
+        prev
+          ? {
+              ...prev,
+              members: updatedRoster,
+              allClaimed: updatedRoster.every((m) => m.claimed),
+              justServed: servedCount,
+            }
+          : null
+      );
+      setSelectedMemberKeys([]);
+      setSlotStats((prev) =>
+        prev && prev.slotId === mealChecklist.slotId
+          ? { ...prev, claimedCount: (prev.claimedCount || 0) + servedCount }
+          : prev
+      );
+
+      const entry = {
+        success: true,
+        purpose: 'meal',
+        ticketId: mealChecklist.ticketId,
+        teamName: mealChecklist.teamName,
+        slotName: mealChecklist.slotName,
+        membersCount: servedCount,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      addToRecent(entry);
+      lastScanRef.current = { code: '', at: 0 };
+      if (onCheckInSuccess) onCheckInSuccess(entry);
+    } catch (err) {
+      setVerificationResult({
+        success: false,
+        purpose: 'meal',
+        ticketId: mealChecklist.ticketId,
+        message: err.message || 'Failed to mark food served.',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+    } finally {
+      setIsSubmittingMeal(false);
     }
   };
 
@@ -485,131 +516,95 @@ export default function QrCheckInModal({
       const nextActive = res?.data?.isActive;
       setSlotStats((prev) => (prev ? { ...prev, isActive: nextActive } : prev));
     } catch {
-      // Ignore toggle error if user lacks permission
+      // Ignore toggle errors for view-only users
     } finally {
       setTogglingSlot(false);
     }
   };
 
   const addToRecent = (entry) => {
-    setRecentCheckIns((prev) => [entry, ...prev.filter((p) => p.ticketId !== entry.ticketId)].slice(0, 5));
+    setRecentCheckIns((prev) =>
+      [entry, ...prev.filter((p) => `${p.purpose}:${p.ticketId}` !== `${entry.purpose}:${entry.ticketId}`)].slice(0, 5)
+    );
   };
 
   if (!isOpen) return null;
 
+  const resetForScan = () => {
+    setVerificationResult(null);
+    setMealChecklist(null);
+    setSelectedMemberKeys([]);
+    lastScanRef.current = { code: '', at: 0 };
+  };
+
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="relative w-full max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] animate-scale-up">
-        
-        {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+      <div className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+        {/* Clean Header */}
+        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-[#FF6B00] text-white flex items-center justify-center flex-shrink-0 shadow-md shadow-orange-500/20">
-              <QrCode className="w-5 h-5 stroke-[2.4]" />
+            <div className="w-9 h-9 rounded-xl bg-[#FF6B00] text-white flex items-center justify-center flex-shrink-0">
+              {scanPurpose === 'meal' ? <Utensils className="w-4 h-4" /> : <QrCode className="w-4 h-4" />}
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900 truncate">
-                  {scanPurpose === 'meal' ? 'Food & Meal Pass Scanner' : 'Gate Scanner & Pass Verification'}
-                </h2>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 hidden sm:inline-block">
-                  Live Scanner
-                </span>
-                {activeEventId && (
-                  <button
-                    type="button"
-                    onClick={() => refreshRedisCache(activeEventId)}
-                    disabled={redisCacheInfo.loading}
-                    title="Re-sync confirmed teams & meal claims into Redis cache"
-                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold border hidden sm:inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                      redisCacheInfo.ready
-                        ? 'bg-orange-50 text-[#EA580C] border-orange-200 hover:bg-orange-100'
-                        : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
-                    }`}
-                  >
-                    <RefreshCw className={`w-2.5 h-2.5 ${redisCacheInfo.loading ? 'animate-spin' : ''}`} />
-                    <span>
-                      {redisCacheInfo.loading
-                        ? 'Syncing Redis...'
-                        : redisCacheInfo.ready
-                          ? `Redis Ready (${redisCacheInfo.totalConfirmed})`
-                          : 'Sync Redis'}
-                    </span>
-                  </button>
-                )}
-              </div>
-              <p className="text-xs text-slate-500 truncate mt-0.5">
-                {activeEventTitle} • {scanPurpose === 'meal' ? 'Meal Counter' : 'Gate Station'}
-              </p>
+              <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                {scanPurpose === 'meal' ? 'Food Pass Scanner' : 'Gate QR Scanner'}
+              </h2>
+              <p className="text-xs text-slate-500 truncate">{activeEventTitle}</p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-            title="Close scanner"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+            title="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Station Mode & Event Selector Bar */}
-        {(events.length > 1 || hasFoodSlots) && (
-          <div className="px-5 py-2.5 border-b border-slate-200 bg-orange-50/40 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
-              <button
-                type="button"
-                onClick={() => {
-                  setScanPurpose('gate');
-                  setVerificationResult(null);
-                  lastScanRef.current = { code: '', at: 0 };
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                  scanPurpose === 'gate'
-                    ? 'bg-[#FF6B00] text-white shadow-2xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <QrCode className="w-3.5 h-3.5" />
-                <span>Gate Entry</span>
-              </button>
-
-              {hasFoodSlots && (
+        {/* Single Clean Controls Bar */}
+        <div className="px-5 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {hasFoodSlots && (
+              <div className="inline-flex bg-white p-0.5 rounded-lg border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScanPurpose('gate');
+                    resetForScan();
+                  }}
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                    scanPurpose === 'gate' ? 'bg-[#FF6B00] text-white' : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Gate Check-In
+                </button>
                 <button
                   type="button"
                   disabled={!resolvedMealEnabled}
                   onClick={() => {
                     setScanPurpose('meal');
-                    setVerificationResult(null);
-                    lastScanRef.current = { code: '', at: 0 };
+                    resetForScan();
                   }}
-                  title={
-                    resolvedMealEnabled
-                      ? 'Scan student QR badges for meal counters'
-                      : 'Meal distribution is disabled for this event'
-                  }
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 ${
-                    scanPurpose === 'meal'
-                      ? 'bg-emerald-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                  className={`px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer disabled:opacity-40 ${
+                    scanPurpose === 'meal' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <Utensils className="w-3.5 h-3.5" />
-                  <span>Food / Meal Pass</span>
+                  Food / Meal
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
             {events.length > 1 && (
               <select
                 value={activeEventId}
                 onChange={(e) => {
                   setSelectedEventId(e.target.value);
-                  setVerificationResult(null);
-                  lastScanRef.current = { code: '', at: 0 };
+                  resetForScan();
                 }}
-                className="px-2.5 py-1.5 rounded-xl text-xs bg-white border border-slate-200 text-slate-800 font-semibold max-w-[220px] truncate cursor-pointer focus:outline-none focus:border-[#FF6B00]"
+                className="px-2.5 py-1 rounded-lg text-xs bg-white border border-slate-200 text-slate-800 font-medium max-w-[180px] truncate cursor-pointer"
               >
                 {events.map((ev) => (
                   <option key={ev._id || ev.id} value={ev._id || ev.id}>
@@ -618,355 +613,332 @@ export default function QrCheckInModal({
                 ))}
               </select>
             )}
+
+            {scanPurpose === 'meal' && hasFoodSlots && (
+              <div className="flex items-center gap-1.5">
+                <select
+                  value={selectedSlotId}
+                  onChange={(e) => {
+                    setSelectedSlotId(e.target.value);
+                    resetForScan();
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-xs bg-white border border-emerald-300 text-slate-800 font-semibold cursor-pointer"
+                >
+                  {resolvedFoodSlots.map((slot) => (
+                    <option key={slot.slotId} value={slot.slotId}>
+                      {slot.name}
+                    </option>
+                  ))}
+                </select>
+                {slotStats && (
+                  <span className="text-[11px] font-mono px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                    {slotStats.claimedCount ?? 0} served
+                  </span>
+                )}
+                <button
+                  type="button"
+                  disabled={togglingSlot}
+                  onClick={handleToggleCurrentSlot}
+                  className="text-[11px] font-semibold px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                >
+                  {slotStats?.isActive === false ? 'Resume' : 'Pause'}
+                </button>
+              </div>
+            )}
           </div>
-        )}
 
-        {/* Meal Slot Picker when Food/Meal Pass mode is selected */}
-        {scanPurpose === 'meal' && hasFoodSlots && (
-          <div className="px-5 py-2.5 border-b border-emerald-200 bg-emerald-50/70 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider font-mono">
-                Meal Slot:
-              </span>
-              <select
-                value={selectedSlotId}
-                onChange={(e) => {
-                  setSelectedSlotId(e.target.value);
-                  setVerificationResult(null);
-                  lastScanRef.current = { code: '', at: 0 };
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs bg-white border border-emerald-300 text-slate-900 font-semibold cursor-pointer focus:outline-none focus:border-emerald-600"
-              >
-                {resolvedFoodSlots.map((slot) => (
-                  <option key={slot.slotId} value={slot.slotId}>
-                    {slot.name}
-                    {slot.startTime ? ` (${slot.startTime}${slot.endTime ? ` - ${slot.endTime}` : ''})` : ''}
-                    {slot.isActive === false ? ' [Paused]' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {slotStats && (
-                <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-800 font-bold">
-                  Claimed: {slotStats.claimedCount ?? 0}
-                </span>
-              )}
-              <button
-                type="button"
-                disabled={togglingSlot}
-                onClick={handleToggleCurrentSlot}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                  slotStats?.isActive === false
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                }`}
-              >
-                {slotStats?.isActive === false ? 'Resume Slot' : 'Pause Slot'}
-              </button>
-            </div>
+          <div className="inline-flex bg-white p-0.5 rounded-lg border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setScanMode('camera')}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                scanMode === 'camera' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>Camera</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setScanMode('manual')}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 cursor-pointer ${
+                scanMode === 'manual' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>Manual ID</span>
+            </button>
           </div>
-        )}
-
-        {/* Tab Switcher: Camera Scanner vs Manual Input */}
-        <div className="flex items-center border-b border-slate-200 bg-white px-5 gap-3">
-          <button
-            type="button"
-            onClick={() => setScanMode('camera')}
-            className={`flex items-center gap-2 py-3 border-b-2 text-xs font-bold transition-all cursor-pointer ${
-              scanMode === 'camera'
-                ? 'border-[#FF6B00] text-[#FF6B00]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Camera className="w-4 h-4" />
-            <span>Camera Optical Scanner</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setScanMode('manual')}
-            className={`flex items-center gap-2 py-3 border-b-2 text-xs font-bold transition-all cursor-pointer ${
-              scanMode === 'manual'
-                ? 'border-[#FF6B00] text-[#FF6B00]'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Search className="w-4 h-4" />
-            <span>Manual Pass & USN Search</span>
-          </button>
         </div>
 
-        {/* Modal Body */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-4 bg-slate-50/50">
-          
-          {/* CAMERA SCANNER VIEW */}
-          {scanMode === 'camera' && (
-            <div className="space-y-4">
-              <div className="relative rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-800 shadow-inner flex flex-col items-center justify-center min-h-[260px] sm:min-h-[320px]">
-                {/* Keep video element mounted so videoRef.current exists when getUserMedia resolves */}
-                <video
-                  ref={videoRef}
-                  autoPlay
-                  playsInline
-                  muted
-                  className={cameraActive ? 'w-full h-full object-cover max-h-[340px]' : 'hidden'}
-                />
+        {/* Body */}
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+          {scanMode === 'camera' ? (
+            <div className="relative rounded-xl overflow-hidden bg-slate-900 border border-slate-800 flex items-center justify-center min-h-[240px]">
+              <video
+                ref={videoRef}
+                autoPlay
+                playsInline
+                muted
+                className={cameraActive ? 'w-full h-full object-cover max-h-[300px]' : 'hidden'}
+              />
 
-                {cameraActive ? (
-                  <>
-                    {/* Reticle Overlay */}
-                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <div className="w-52 h-52 sm:w-60 sm:h-60 border-2 border-orange-500/80 rounded-2xl relative shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]">
-                        {/* 4 Corner Accents */}
-                        <div className="absolute -top-1 -left-1 w-5 h-5 border-t-4 border-l-4 border-[#FF6B00] rounded-tl-md"></div>
-                        <div className="absolute -top-1 -right-1 w-5 h-5 border-t-4 border-r-4 border-[#FF6B00] rounded-tr-md"></div>
-                        <div className="absolute -bottom-1 -left-1 w-5 h-5 border-b-4 border-l-4 border-[#FF6B00] rounded-bl-md"></div>
-                        <div className="absolute -bottom-1 -right-1 w-5 h-5 border-b-4 border-r-4 border-[#FF6B00] rounded-br-md"></div>
-                        
-                        {/* Laser Scan Line Animation */}
-                        <div className="w-full h-0.5 bg-gradient-to-r from-transparent via-[#FF6B00] to-transparent shadow-[0_0_8px_#FF6B00] animate-bounce"></div>
-                      </div>
-                    </div>
-
-                    {/* Camera Status & Control Overlay */}
-                    <div className="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900/80 border border-slate-700 text-[11px] font-mono text-white backdrop-blur-md">
-                      <span
-                        className={`w-2 h-2 rounded-full ${
-                          isVerifying ? 'bg-amber-400 animate-ping' : 'bg-emerald-400 animate-pulse'
-                        }`}
-                      />
-                      <span>{isVerifying ? 'Verifying Pass...' : 'Scanning for QR...'}</span>
-                    </div>
-
-                    <div className="absolute top-3 right-3 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={toggleCameraFacing}
-                        className="p-2 rounded-xl bg-slate-900/80 text-white hover:bg-slate-900 border border-slate-700 text-xs backdrop-blur-md cursor-pointer transition-colors"
-                        title="Flip Camera (Front/Rear)"
-                      >
-                        <RotateCcw className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <div className="p-8 text-center space-y-3 text-slate-300">
-                    <Camera className="w-12 h-12 mx-auto text-slate-600" />
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-200">Camera Feed Inactive</h4>
-                      <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
-                        {cameraError || 'Click below to start your device camera for real-time ticket scanning.'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={startCamera}
-                      className="px-4 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold transition-all shadow-md shadow-orange-500/20 inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>Start Optical Camera</span>
-                    </button>
+              {cameraActive ? (
+                <>
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div className="w-48 h-48 border-2 border-[#FF6B00]/80 rounded-xl relative shadow-[0_0_0_9999px_rgba(15,23,42,0.35)]" />
                   </div>
-                )}
-              </div>
-
-            </div>
-          )}
-
-          {/* MANUAL PASS / USN ENTRY VIEW */}
-          {scanMode === 'manual' && (
-            <div className="space-y-4">
-              <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-3">
-                <label className="block text-xs font-bold text-slate-800">
-                  Enter Ticket Barcode ID or Student USN
-                </label>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    handleVerifyPass();
-                  }}
-                  className="flex gap-2"
-                >
-                  <div className="relative flex-1">
-                    <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
-                    <input
-                      type="text"
-                      value={manualInput}
-                      onChange={(e) => setManualInput(e.target.value)}
-                      placeholder="e.g. EVH-2026-HCK-0104 or 4JN24AI051"
-                      className="w-full pl-9 pr-3 py-2 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 font-mono focus:outline-none focus:border-[#FF6B00]"
-                    />
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/75 text-[11px] font-medium text-white">
+                    <span className={`w-2 h-2 rounded-full ${isVerifying ? 'bg-amber-400 animate-ping' : 'bg-emerald-400'}`} />
+                    <span>{isVerifying ? 'Checking pass...' : 'Ready to scan'}</span>
                   </div>
                   <button
-                    type="submit"
-                    disabled={isVerifying || !manualInput.trim()}
-                    className="px-4 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold transition-all shadow-md shadow-orange-500/20 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    type="button"
+                    onClick={() => setFacingMode((p) => (p === 'environment' ? 'user' : 'environment'))}
+                    className="absolute top-2.5 right-2.5 p-2 rounded-lg bg-slate-900/75 text-white hover:bg-slate-900 cursor-pointer"
+                    title="Switch Camera"
                   >
-                    {isVerifying ? (
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                    )}
-                    <span>Verify Pass</span>
+                    <RotateCcw className="w-4 h-4" />
                   </button>
-                </form>
+                </>
+              ) : (
+                <div className="p-6 text-center space-y-2.5 text-slate-300">
+                  <Camera className="w-10 h-10 mx-auto text-slate-500" />
+                  <p className="text-xs text-slate-400 max-w-xs mx-auto">
+                    {cameraError || 'Camera paused. Click below to start scanning.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={startCamera}
+                    className="px-4 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    Start Camera
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleVerifyPass();
+              }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={manualInput}
+                onChange={(e) => setManualInput(e.target.value)}
+                placeholder="Enter Pass ID (e.g. REG-188928-9596)"
+                className="flex-1 px-3 py-2 rounded-lg text-xs bg-slate-50 border border-slate-200 text-slate-900 font-mono focus:outline-none focus:border-[#FF6B00]"
+              />
+              <button
+                type="submit"
+                disabled={isVerifying || !manualInput.trim()}
+                className="px-4 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isVerifying && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>Verify</span>
+              </button>
+            </form>
+          )}
+
+          {/* PER-MEMBER FOOD TICK CHECKLIST */}
+          {scanPurpose === 'meal' && mealChecklist && (
+            <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">{mealChecklist.teamName}</h3>
+                  <p className="text-xs text-slate-500 font-mono">
+                    {mealChecklist.ticketId} • {mealChecklist.slotName} (
+                    {mealChecklist.members.filter((m) => m.claimed).length}/{mealChecklist.members.length} served)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetForScan}
+                  className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+
+              {mealChecklist.justServed > 0 && (
+                <div className="px-3 py-2 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                  <span>Marked food served for {mealChecklist.justServed} member(s)!</span>
+                </div>
+              )}
+
+              <div className="divide-y divide-slate-200 bg-white rounded-xl border border-slate-200 overflow-hidden">
+                {mealChecklist.members.map((m) => {
+                  const isTicked = selectedMemberKeys.includes(m.memberKey);
+                  return (
+                    <button
+                      key={m.memberKey}
+                      type="button"
+                      disabled={m.claimed}
+                      onClick={() => toggleMemberTick(m.memberKey)}
+                      className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors ${
+                        m.claimed
+                          ? 'bg-slate-50/70 opacity-75 cursor-default'
+                          : isTicked
+                            ? 'bg-emerald-50/70 cursor-pointer'
+                            : 'hover:bg-slate-50 cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {m.claimed ? (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                        ) : isTicked ? (
+                          <CheckSquare className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                        ) : (
+                          <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-900 truncate">
+                            {m.name} {m.isLeader ? <span className="text-[10px] text-[#FF6B00] font-mono">(Lead)</span> : null}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {[m.department, m.collegeId || m.email].filter(Boolean).join(' • ')}
+                          </p>
+                        </div>
+                      </div>
+
+                      {m.claimed ? (
+                        <span className="text-[10.5px] font-mono px-2 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold flex-shrink-0">
+                          Taken ✓
+                        </span>
+                      ) : (
+                        <span className="text-[10.5px] font-mono text-slate-500 flex-shrink-0">
+                          {isTicked ? 'Selected' : 'Tap to tick'}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                {!mealChecklist.allClaimed ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedMemberKeys(
+                          mealChecklist.members.filter((m) => !m.claimed).map((m) => m.memberKey)
+                        )
+                      }
+                      className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                    >
+                      Select Remaining ({mealChecklist.members.filter((m) => !m.claimed).length})
+                    </button>
+                    <button
+                      type="button"
+                      disabled={selectedMemberKeys.length === 0 || isSubmittingMeal}
+                      onClick={handleConfirmMealServe}
+                      className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    >
+                      {isSubmittingMeal && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Mark Served ({selectedMemberKeys.length})</span>
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-xs font-medium text-amber-800">
+                    All members of this team have already taken {mealChecklist.slotName}.
+                  </p>
+                )}
               </div>
             </div>
           )}
 
-          {/* VERIFICATION RESULT CARD */}
+          {/* GATE ENTRY RESULT CARD */}
           {verificationResult && (
             <div
-              className={`p-4 sm:p-5 rounded-2xl border transition-all animate-scale-up ${
+              className={`p-4 rounded-xl border ${
                 verificationResult.success
                   ? verificationResult.alreadyCheckedIn
-                    ? 'bg-amber-50/80 border-amber-300'
-                    : 'bg-emerald-50/90 border-emerald-300'
-                  : 'bg-red-50/80 border-red-300'
+                    ? 'bg-amber-50 border-amber-200'
+                    : 'bg-emerald-50 border-emerald-200'
+                  : 'bg-red-50 border-red-200'
               }`}
             >
               {verificationResult.success ? (
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                          verificationResult.alreadyCheckedIn
-                            ? 'bg-amber-100 text-amber-700'
-                            : 'bg-emerald-100 text-emerald-700'
-                        }`}
-                      >
-                        <CheckCircle2 className="w-6 h-6 stroke-[2.2]" />
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <CheckCircle2
+                      className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
+                        verificationResult.alreadyCheckedIn ? 'text-amber-600' : 'text-emerald-600'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-bold text-slate-900">{verificationResult.teamName}</h3>
+                        <span
+                          className={`text-[10.5px] font-mono px-2 py-0.5 rounded font-semibold ${
+                            verificationResult.alreadyCheckedIn
+                              ? 'bg-amber-200 text-amber-900'
+                              : 'bg-emerald-200 text-emerald-900'
+                          }`}
+                        >
+                          {verificationResult.alreadyCheckedIn ? 'Already Checked In' : 'Checked In ✓'}
+                        </span>
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-sm font-extrabold text-slate-900">
-                            {verificationResult.teamName}
-                          </h3>
-                          <span
-                            className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold uppercase ${
-                              verificationResult.alreadyCheckedIn
-                                ? 'bg-amber-200 text-amber-900'
-                                : 'bg-emerald-200 text-emerald-900'
-                            }`}
-                          >
-                            {verificationResult.purpose === 'meal'
-                              ? 'Meal Token Verified ✓'
-                              : verificationResult.alreadyCheckedIn
-                                ? 'Duplicate Entry Notice'
-                                : 'Checked In ✓'}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-600 font-mono mt-0.5">
-                          Pass ID: {verificationResult.ticketId} • Lead: {verificationResult.leadName}
-                          {verificationResult.collegeId ? ` (${verificationResult.collegeId})` : ''}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span className="text-[11px] font-mono text-slate-500 flex-shrink-0">
-                      {verificationResult.timestamp}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1 border-t border-slate-200/60 font-mono">
-                    <div className="p-2 rounded-lg bg-white/80 border border-slate-200/80">
-                      <span className="text-[10px] text-slate-500 uppercase block">
-                        {verificationResult.purpose === 'meal' ? 'Plates / Count' : 'Roster'}
-                      </span>
-                      <strong className="text-slate-800">
-                        {verificationResult.membersCount}{' '}
-                        {verificationResult.purpose === 'meal' ? 'Servings' : 'Members'}
-                      </strong>
-                    </div>
-                    <div className="p-2 rounded-lg bg-white/80 border border-slate-200/80">
-                      <span className="text-[10px] text-slate-500 uppercase block">
-                        {verificationResult.purpose === 'meal' ? 'Meal Slot' : 'Dept'}
-                      </span>
-                      <strong className="text-slate-800 truncate block">
-                        {verificationResult.purpose === 'meal'
-                          ? verificationResult.slotName || 'Meal'
-                          : verificationResult.department || 'CAMPUS'}
-                      </strong>
-                    </div>
-                    <div className="p-2 rounded-lg bg-white/80 border border-slate-200/80">
-                      <span className="text-[10px] text-slate-500 uppercase block">Payment</span>
-                      <strong className="text-emerald-700">Confirmed ✓</strong>
-                    </div>
-                    <div className="p-2 rounded-lg bg-white/80 border border-slate-200/80">
-                      <span className="text-[10px] text-slate-500 uppercase block">
-                        {verificationResult.purpose === 'meal' ? 'Counter' : 'Gate Access'}
-                      </span>
-                      <strong className="text-slate-800">
-                        {verificationResult.purpose === 'meal' ? 'Food Verified' : 'Gate Verified'}
-                      </strong>
+                      <p className="text-xs text-slate-600 mt-1">
+                        {verificationResult.ticketId} • Lead: {verificationResult.leadName} •{' '}
+                        {verificationResult.membersCount} Members
+                      </p>
                     </div>
                   </div>
-
-                  {verificationResult.alreadyCheckedIn && (
-                    <div className="p-2.5 rounded-xl bg-amber-100/70 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-amber-700 flex-shrink-0" />
-                      <span>
-                        This pass was already verified earlier today. Verify student ID card to prevent double entry.
-                      </span>
-                    </div>
-                  )}
+                  <span className="text-[11px] font-mono text-slate-500 flex-shrink-0">
+                    {verificationResult.timestamp}
+                  </span>
                 </div>
               ) : (
-                <div className="flex items-start gap-3 text-xs text-red-800">
-                  <AlertCircle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <h4 className="font-bold">Pass Verification Failed</h4>
-                    <p className="text-red-700">{verificationResult.message}</p>
+                <div className="flex items-start gap-2.5 text-xs text-red-800">
+                  <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold">Verification Failed</p>
+                    <p className="text-red-700 mt-0.5">{verificationResult.message}</p>
                   </div>
                 </div>
               )}
             </div>
           )}
 
-          {/* RECENT CHECK-INS AUDIT STREAM */}
+          {/* Recent Activity */}
           {recentCheckIns.length > 0 && (
-            <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span>Recent Check-Ins ({recentCheckIns.length})</span>
-                <span className="font-mono text-emerald-600 font-semibold text-[11px]">Synced</span>
-              </div>
-
-              <div className="divide-y divide-slate-100 text-xs">
-                {recentCheckIns.map((ci, idx) => (
-                  <div key={idx} className="py-2 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 truncate">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
-                      <span className="font-semibold text-slate-800 truncate">{ci.teamName}</span>
-                      <span className="text-slate-400 font-mono text-[10.5px]">({ci.ticketId})</span>
-                    </div>
-                    <span className="text-[10px] font-mono text-slate-400 flex-shrink-0">{ci.timestamp}</span>
+            <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+              {recentCheckIns.map((ci, idx) => (
+                <div key={idx} className="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 truncate">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                    <span className="font-semibold text-slate-800 truncate">{ci.teamName}</span>
+                    <span className="text-slate-400 font-mono text-[11px]">
+                      {ci.purpose === 'meal' ? `${ci.slotName} (+${ci.membersCount})` : ci.ticketId}
+                    </span>
                   </div>
-                ))}
-              </div>
+                  <span className="text-[11px] font-mono text-slate-400 flex-shrink-0">{ci.timestamp}</span>
+                </div>
+              ))}
             </div>
           )}
-
         </div>
 
-        {/* Footer */}
+        {/* Minimal Footer */}
         <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <span>Cryptographic UTR & Gate Security Active</span>
+            <span className={`w-2 h-2 rounded-full ${redisReady ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+            <span>{redisReady ? 'Redis cache active' : 'Live verification'}</span>
           </div>
-
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition-colors cursor-pointer"
+            className="px-4 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
           >
-            Close Scanner
+            Close
           </button>
         </div>
-
       </div>
     </div>
   );
