@@ -15,6 +15,7 @@ import {
   fetchEventCoordinatorsApi,
   inviteCoordinatorApi,
   removeCoordinatorApi,
+  updateCoordinatorPermissionsApi,
 } from '../../api/events';
 
 const DEFAULT_ROLES = [
@@ -37,7 +38,9 @@ export default function AssignCoordinatorModal({
 
   const [studentEmail, setStudentEmail] = useState('');
   const [roleTrack, setRoleTrack] = useState(DEFAULT_ROLES[0]);
+  const [allowPptReview, setAllowPptReview] = useState(false);
   const [coordinators, setCoordinators] = useState([]);
+  const [updatingPermId, setUpdatingPermId] = useState(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error', message: string }
@@ -65,6 +68,7 @@ export default function AssignCoordinatorModal({
                 department: c.userId?.department || c.student?.department || 'Engineering',
               },
               roleTrack: c.roleTrack || 'Event Coordinator',
+              canReviewSubmissions: Boolean(c.canReviewSubmissions),
               invitationStatus: c.invitationStatus || 'accepted',
               createdAt: c.createdAt || new Date().toISOString(),
             }));
@@ -103,7 +107,7 @@ export default function AssignCoordinatorModal({
     try {
       let inviteData = null;
       try {
-        const res = await inviteCoordinatorApi(eventId, emailTrimmed, roleTrack);
+        const res = await inviteCoordinatorApi(eventId, emailTrimmed, roleTrack, allowPptReview);
         inviteData = res?.data;
       } catch (apiErr) {
         setIsSubmitting(false);
@@ -124,6 +128,7 @@ export default function AssignCoordinatorModal({
               department: c.userId?.department || c.student?.department || inviteData?.student?.department || 'Engineering',
             },
             roleTrack: c.roleTrack || roleTrack,
+            canReviewSubmissions: Boolean(c.canReviewSubmissions),
             invitationStatus: c.invitationStatus || 'accepted',
             createdAt: c.createdAt || new Date().toISOString(),
           }));
@@ -141,6 +146,7 @@ export default function AssignCoordinatorModal({
           id: inviteData?.invitationId || String(eventId),
           student: studentInfo,
           roleTrack,
+          canReviewSubmissions: allowPptReview,
           invitationStatus: 'accepted',
           createdAt: new Date().toISOString(),
         };
@@ -150,6 +156,7 @@ export default function AssignCoordinatorModal({
       }
 
       setStudentEmail('');
+      setAllowPptReview(false);
       setFeedback({
         type: 'success',
         message: `Successfully appointed ${emailTrimmed} as ${roleTrack}.`,
@@ -158,6 +165,29 @@ export default function AssignCoordinatorModal({
     } catch (err) {
       setIsSubmitting(false);
       setFeedback({ type: 'error', message: err.message || 'Failed to assign coordinator. Please try again.' });
+    }
+  };
+
+  const handleTogglePptPermission = async (coord) => {
+    const coordId = coord._id || coord.id;
+    const nextValue = !coord.canReviewSubmissions;
+    setUpdatingPermId(coordId);
+    setFeedback(null);
+    try {
+      await updateCoordinatorPermissionsApi(eventId, coordId, nextValue);
+      const updated = coordinators.map((c) =>
+        (c._id || c.id) === coordId ? { ...c, canReviewSubmissions: nextValue } : c
+      );
+      setCoordinators(updated);
+      onCoordinatorsChanged(eventId, updated);
+      setFeedback({
+        type: 'success',
+        message: `${nextValue ? 'Granted' : 'Revoked'} PPT review & shortlist email access for ${coord.student.name}.`,
+      });
+    } catch (err) {
+      setFeedback({ type: 'error', message: err.message || 'Unable to update coordinator permission.' });
+    } finally {
+      setUpdatingPermId(null);
     }
   };
 
@@ -293,6 +323,23 @@ export default function AssignCoordinatorModal({
                 </div>
               </div>
 
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:border-orange-300 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={allowPptReview}
+                  onChange={(e) => setAllowPptReview(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#FF6B00] rounded cursor-pointer"
+                />
+                <div className="min-w-0">
+                  <span className="block text-xs font-bold text-slate-800">
+                    Grant PPT Review &amp; Shortlist Email Access
+                  </span>
+                  <span className="block text-[10.5px] text-slate-500">
+                    Only faculty can grant or revoke permission to shortlist PPTs and send confirmation emails.
+                  </span>
+                </div>
+              </label>
+
               <div className="flex items-center justify-between pt-1">
                 <p className="text-[10px] text-slate-500">
                   Student will receive coordinator privileges for this event.
@@ -368,10 +415,24 @@ export default function AssignCoordinatorModal({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-                        ✓ Active
-                      </span>
+                    <div className="flex items-center gap-2 flex-shrink-0 flex-wrap justify-end">
+                      <button
+                        type="button"
+                        disabled={updatingPermId === (coord._id || coord.id)}
+                        onClick={() => handleTogglePptPermission(coord)}
+                        className={`text-[10px] font-mono px-2.5 py-1 rounded-lg border font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                          coord.canReviewSubmissions
+                            ? 'bg-orange-50 text-[#EA580C] border-orange-200 hover:bg-orange-100'
+                            : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+                        }`}
+                        title="Toggle coordinator PPT review & shortlist email permission (Faculty only)"
+                      >
+                        {updatingPermId === (coord._id || coord.id)
+                          ? 'Saving...'
+                          : coord.canReviewSubmissions
+                            ? 'PPT Review: Allowed'
+                            : 'PPT Review: Off'}
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleRevoke(coord._id || coord.id, coord.student.email)}

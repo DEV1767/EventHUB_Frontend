@@ -189,8 +189,8 @@ export default function Auth({
   }, []);
 
   // OTP HANDLERS
-  const startOtpCountdown = () => {
-    setOtpTimer(30);
+  const startOtpCountdown = (seconds = 60) => {
+    setOtpTimer(seconds);
     setCanResendOtp(false);
     if (otpTimerRef.current) clearInterval(otpTimerRef.current);
     otpTimerRef.current = setInterval(() => {
@@ -221,6 +221,7 @@ export default function Auth({
       return;
     }
 
+    if (otpLoading || (otpTimer > 0 && !canResendOtp)) return;
     setRegisterErrors((prev) => {
       const copy = { ...prev };
       delete copy.email;
@@ -230,10 +231,10 @@ export default function Auth({
     setOtpLoading(true);
     setOtpError('');
     try {
-      await sendOtp(registerEmail.trim());
+      const res = await sendOtp(registerEmail.trim());
       setOtpDigits(['', '', '', '', '', '']);
       setIsOtpSent(true);
-      startOtpCountdown();
+      startOtpCountdown(res?.data?.cooldownSeconds || 60);
       setTimeout(() => {
         otpRefs.current[0]?.focus();
       }, 100);
@@ -316,8 +317,8 @@ export default function Auth({
     setOtpError('');
     setOtpLoading(true);
     try {
-      await sendOtp(registerEmail.trim());
-      startOtpCountdown();
+      const res = await sendOtp(registerEmail.trim());
+      startOtpCountdown(res?.data?.cooldownSeconds || 60);
       otpRefs.current[0]?.focus();
     } catch (err) {
       setOtpError(err.message || 'Failed to resend OTP');

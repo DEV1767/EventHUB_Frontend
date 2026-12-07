@@ -10,6 +10,7 @@ import AssignMentorModal from './AssignMentorModal';
 import EventKnowledgeBaseModal from './EventKnowledgeBaseModal';
 import QrCheckInModal from './QrCheckInModal';
 import OperationsAgentConsole from './OperationsAgentConsole';
+import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import {
   Calendar,
   Users,
@@ -120,6 +121,7 @@ export default function FacultyDashboard({
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [rosterEventFilter, setRosterEventFilter] = useState('All');
   const [rosterStatusFilter, setRosterStatusFilter] = useState('All');
+  const [rosterSubView, setRosterSubView] = useState('list'); // 'list' | 'ppt'
   const [eventsViewMode, setEventsViewMode] = useState('grid'); // 'grid' | 'table'
 
   // Profile Edit State
@@ -265,6 +267,7 @@ export default function FacultyDashboard({
                 ...t,
                 eventId: t.eventId || evId,
                 eventTitle: t.eventTitle || evTitle,
+                event: t.event || t.eventTitle || evTitle,
               });
             });
           }
@@ -1770,6 +1773,45 @@ export default function FacultyDashboard({
           {/* ================= TAB 3: STUDENT TEAMS & ROSTERS ================= */}
           {activeTab === 'rosters' && (
             <div className="space-y-5 animate-view-fade">
+              {/* Roster vs PPT Screening Sub-View Switch */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setRosterSubView('list')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    rosterSubView === 'list'
+                      ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  All Team Rosters ({teams.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRosterSubView('ppt')}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                    rosterSubView === 'ppt'
+                      ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>PPT Review &amp; Shortlist Emails</span>
+                </button>
+              </div>
+
+              {rosterSubView === 'ppt' ? (
+                <PptShortlistReviewPanel
+                  events={events}
+                  teams={teams}
+                  onTeamsUpdated={setTeams}
+                  onNotify={(msg) => {
+                    setToastNotice(msg);
+                    setTimeout(() => setToastNotice(''), 4000);
+                  }}
+                />
+              ) : (
+                <>
               {/* Filter & Export Bar */}
               <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 flex-1 flex-wrap">
@@ -1923,6 +1965,8 @@ export default function FacultyDashboard({
                   ))
                 )}
               </div>
+                </>
+              )}
             </div>
           )}
 
@@ -2832,9 +2876,9 @@ export default function FacultyDashboard({
                     <FileText className="w-4 h-4 text-[#FF6B00]" />
                     <span>Project Submission & Concept Paper</span>
                   </div>
-                  {getSafeHttpUrl(inspectingTeam.submissionUrl) ? (
+                  {getSafeHttpUrl(inspectingTeam.submissionDocument?.url || inspectingTeam.submissionDriveUrl || inspectingTeam.submissionUrl) ? (
                     <a
-                      href={getSafeHttpUrl(inspectingTeam.submissionUrl)}
+                      href={getSafeHttpUrl(inspectingTeam.submissionDocument?.url || inspectingTeam.submissionDriveUrl || inspectingTeam.submissionUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="text-xs font-semibold text-[#FF6B00] hover:underline flex items-center gap-1"

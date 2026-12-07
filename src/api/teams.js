@@ -126,3 +126,38 @@ export async function fetchTeamWinnerBankApi(teamId) {
   });
   return handleResponse(response);
 }
+
+/**
+ * Review a team's PPT submission (shortlisted / rejected / pending) without auto-sending email by default
+ */
+export async function reviewTeamSubmissionApi(teamId, { status, feedback = '', sendEmail = false }) {
+  const response = await fetch(`${BASE_URL}/${teamId}/review-submission`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ status, feedback, sendEmail }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Confirm and send shortlist notification emails (only to Team Leaders) for selected or all shortlisted teams
+ */
+export async function sendShortlistEmailsApi(
+  eventId,
+  { teamIds = [], sendAllShortlisted = false, customMessage = '', resendAlreadySent = false }
+) {
+  const response = await fetch(`${BASE_URL}/events/${eventId}/send-shortlist-emails`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ teamIds, sendAllShortlisted, customMessage, resendAlreadySent }),
+  });
+  return handleResponse(response);
+}

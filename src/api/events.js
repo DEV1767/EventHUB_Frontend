@@ -138,7 +138,12 @@ export async function fetchEventCoordinatorsApi(eventId) {
 /**
  * Invite / Assign a student coordinator to an event (Faculty only)
  */
-export async function inviteCoordinatorApi(eventId, studentEmail, roleTrack = 'Event Coordinator') {
+export async function inviteCoordinatorApi(
+  eventId,
+  studentEmail,
+  roleTrack = 'Event Coordinator',
+  canReviewSubmissions = false
+) {
   const response = await fetch(`${BASE_URL}/${eventId}/coordinators`, {
     method: 'POST',
     headers: {
@@ -146,7 +151,23 @@ export async function inviteCoordinatorApi(eventId, studentEmail, roleTrack = 'E
       ...getAuthHeaders(),
     },
     credentials: 'include',
-    body: JSON.stringify({ studentEmail, roleTrack }),
+    body: JSON.stringify({ studentEmail, roleTrack, canReviewSubmissions }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Grant or revoke PPT review & shortlist email permission for a coordinator (Faculty only)
+ */
+export async function updateCoordinatorPermissionsApi(eventId, coordinatorId, canReviewSubmissions) {
+  const response = await fetch(`${BASE_URL}/${eventId}/coordinators/${coordinatorId}/permissions`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ canReviewSubmissions: Boolean(canReviewSubmissions) }),
   });
   return handleResponse(response);
 }
