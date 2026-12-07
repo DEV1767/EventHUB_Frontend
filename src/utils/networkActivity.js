@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 let activeTotal = 0;
 let activeMutations = 0;
+let startedAt = null;
 let isPatched = false;
 const listeners = new Set();
 
@@ -10,6 +11,7 @@ function notifyListeners() {
     isLoading: activeTotal > 0,
     isMutating: activeMutations > 0,
     activeCount: activeTotal,
+    startedAt,
   };
   listeners.forEach((cb) => {
     try {
@@ -58,6 +60,9 @@ export function initBackendActivityTracker() {
     ).toUpperCase();
     const isMutation = method !== 'GET' && method !== 'HEAD';
 
+    if (activeTotal === 0) {
+      startedAt = Date.now();
+    }
     activeTotal += 1;
     if (isMutation) activeMutations += 1;
     notifyListeners();
@@ -66,6 +71,9 @@ export function initBackendActivityTracker() {
       return await originalFetch(input, init);
     } finally {
       activeTotal = Math.max(0, activeTotal - 1);
+      if (activeTotal === 0) {
+        startedAt = null;
+      }
       if (isMutation) {
         activeMutations = Math.max(0, activeMutations - 1);
       }
@@ -79,6 +87,7 @@ export function useBackendActivity() {
     isLoading: activeTotal > 0,
     isMutating: activeMutations > 0,
     activeCount: activeTotal,
+    startedAt,
   });
 
   useEffect(() => {
@@ -88,6 +97,7 @@ export function useBackendActivity() {
       isLoading: activeTotal > 0,
       isMutating: activeMutations > 0,
       activeCount: activeTotal,
+      startedAt,
     });
     return () => {
       listeners.delete(setState);

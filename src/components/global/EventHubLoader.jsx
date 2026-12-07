@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, AlertCircle, Info, X, Loader2 } from 'lucide-react';
 import { useBackendActivity } from '../../utils/networkActivity';
 
@@ -146,10 +146,24 @@ export function ToastAlert({ alert, onClose }) {
 }
 
 /**
- * Global non-blocking loading animation bar + pill whenever any backend request is active
+ * Global non-blocking loading animation bar + friendly status pill
  */
 export function BackendActivityIndicator() {
-  const { isLoading, isMutating } = useBackendActivity();
+  const { isLoading, startedAt } = useBackendActivity();
+  const [isExtendedWait, setIsExtendedWait] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading || !startedAt) {
+      setIsExtendedWait(false);
+      return;
+    }
+
+    const remaining = Math.max(0, 3000 - (Date.now() - startedAt));
+    const timer = setTimeout(() => {
+      setIsExtendedWait(true);
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [isLoading, startedAt]);
 
   if (!isLoading) return null;
 
@@ -160,16 +174,18 @@ export function BackendActivityIndicator() {
         <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-[#FF6B00] via-amber-400 to-[#FF6B00] animate-backend-bar" />
       </div>
 
-      {/* Subtle floating animated status pill */}
+      {/* Clean animated status pill */}
       <div className="fixed top-3.5 inset-x-4 z-[95] flex justify-center pointer-events-none">
-        <div className="max-w-full px-4 py-2 rounded-full bg-[#111827]/95 text-white border border-orange-500/40 shadow-xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-view-fade">
-          <span className="relative flex h-2.5 w-2.5 flex-shrink-0">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6B00] opacity-75" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF6B00]" />
+        <div className="max-w-full px-4 py-2 rounded-full bg-[#111827]/95 text-white border border-orange-500/40 shadow-xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-view-fade transition-all duration-300">
+          <span className="flex items-end gap-0.5 h-3.5 flex-shrink-0" aria-hidden="true">
+            <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-1" />
+            <span className="w-1 h-full rounded-full bg-amber-400 animate-eq-2" />
+            <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-3" />
           </span>
-          <Loader2 className="w-3.5 h-3.5 text-[#FF8A33] animate-spin flex-shrink-0" />
-          <span className="whitespace-nowrap">
-            {isMutating ? 'Processing request...' : 'Syncing with server...'}
+          <span className="text-center leading-snug">
+            {isExtendedWait
+              ? 'Just a sec, we are getting things ready for you'
+              : 'Just a sec...'}
           </span>
         </div>
       </div>

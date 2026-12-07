@@ -315,3 +315,29 @@
   animation: laserScanFast 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   will-change: top, opacity;
 }
+
+@keyframes eqWave {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-eq-1 {
+  transform-origin: bottom;
+  animation: eqWave 0.9s ease-in-out infinite 0s;
+}
+
+.animate-eq-2 {
+  transform-origin: bottom;
+  animation: eqWave 0.9s ease-in-out infinite 0.18s;
+}
+
+.animate-eq-3 {
+  transform-origin: bottom;
+  animation: eqWave 0.9s ease-in-out infinite 0.36s;
+}
