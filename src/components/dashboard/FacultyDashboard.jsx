@@ -66,7 +66,7 @@ import {
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture } from '../../api/auth';
 import { fetchApproverQueueApi, decideExpenseApi, settleExpenseApi } from '../../api/expenses';
-import { fetchAllEvents, deleteEventApi } from '../../api/events';
+import { fetchAllEvents, deleteEventApi, preloadEventDataApi } from '../../api/events';
 import { fetchEventTeamsApi, fetchTeamWinnerBankApi } from '../../api/teams';
 
 export default function FacultyDashboard({
@@ -146,6 +146,7 @@ export default function FacultyDashboard({
   const [eventToDelete, setEventToDelete] = useState(null);
   const [knowledgeBaseModalEvent, setKnowledgeBaseModalEvent] = useState(null);
   const [facultyScannerOpen, setFacultyScannerOpen] = useState(false);
+  const [preloadingEventId, setPreloadingEventId] = useState(null);
   const [toastNotice, setToastNotice] = useState('');
   const [copiedEventId, setCopiedEventId] = useState(null);
 
@@ -2067,9 +2068,31 @@ export default function FacultyDashboard({
                         <h4 className="text-sm font-bold text-slate-900 truncate">{ev.venue || 'Campus Innovation Center'}</h4>
                         <p className="text-xs text-slate-500 mt-0.5 truncate">{ev.title}</p>
                       </div>
-                      <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs font-mono text-slate-600">
+                      <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs font-mono text-slate-600 gap-2">
                         <span>{ev.registeredCount || 0} Registered</span>
-                        <span className="text-[10px] text-slate-400">Station #0{idx + 1}</span>
+                        <button
+                          type="button"
+                          disabled={preloadingEventId === (ev._id || ev.id)}
+                          onClick={async () => {
+                            const id = ev._id || ev.id;
+                            setPreloadingEventId(id);
+                            try {
+                              const res = await preloadEventDataApi(id);
+                              const d = res?.data || {};
+                              setToastNotice(
+                                `Redis Ready for "${ev.title}": ${d.totalConfirmed ?? 0} teams & ${d.mealSlotsLoaded ?? 0} meal slots cached.`
+                              );
+                            } catch (err) {
+                              setToastNotice(err.message || 'Failed to preload Redis event cache.');
+                            } finally {
+                              setPreloadingEventId(null);
+                              setTimeout(() => setToastNotice(''), 4000);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#EA580C] border border-orange-200 text-[10.5px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {preloadingEventId === (ev._id || ev.id) ? 'Loading Redis...' : 'Ready for Event (Redis)'}
+                        </button>
                       </div>
                     </div>
                   ))

@@ -58,6 +58,7 @@ export default function QrCheckInModal({
   const [selectedSlotId, setSelectedSlotId] = useState('');
   const [slotStats, setSlotStats] = useState(null);
   const [togglingSlot, setTogglingSlot] = useState(false);
+  const [redisCacheInfo, setRedisCacheInfo] = useState({ loading: false, ready: false, totalConfirmed: 0 });
 
   const [scanMode, setScanMode] = useState('camera'); // 'camera' | 'manual'
   const [cameraActive, setCameraActive] = useState(false);
@@ -133,10 +134,30 @@ export default function QrCheckInModal({
     };
   }, []);
 
-  // Pre-warm confirmed team roster into Redis when scanner opens so check-ins run at cache speed
+  const refreshRedisCache = async (targetId = activeEventId) => {
+    if (!targetId) return;
+    setRedisCacheInfo((prev) => ({ ...prev, loading: true }));
+    try {
+      const res = await preloadEventDataApi(targetId);
+      const data = res?.data;
+      if (data) {
+        setRedisCacheInfo({
+          loading: false,
+          ready: true,
+          totalConfirmed: data.totalConfirmed ?? 0,
+        });
+        return;
+      }
+    } catch {
+      // Ignore preload permission/network warnings; Mongo fallback handles verification seamlessly
+    }
+    setRedisCacheInfo((prev) => ({ ...prev, loading: false }));
+  };
+
+  // Pre-warm confirmed team roster + meal slots + claims into Redis when scanner opens
   useEffect(() => {
     if (!isOpen || !activeEventId) return;
-    preloadEventDataApi(activeEventId).catch(() => {});
+    refreshRedisCache(activeEventId);
   }, [isOpen, activeEventId]);
 
   // Fetch live meal slot stats whenever Meal scanner is active
@@ -494,6 +515,28 @@ export default function QrCheckInModal({
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 hidden sm:inline-block">
                   Live Scanner
                 </span>
+                {activeEventId && (
+                  <button
+                    type="button"
+                    onClick={() => refreshRedisCache(activeEventId)}
+                    disabled={redisCacheInfo.loading}
+                    title="Re-sync confirmed teams & meal claims into Redis cache"
+                    className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold border hidden sm:inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                      redisCacheInfo.ready
+                        ? 'bg-orange-50 text-[#EA580C] border-orange-200 hover:bg-orange-100'
+                        : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                    }`}
+                  >
+                    <RefreshCw className={`w-2.5 h-2.5 ${redisCacheInfo.loading ? 'animate-spin' : ''}`} />
+                    <span>
+                      {redisCacheInfo.loading
+                        ? 'Syncing Redis...'
+                        : redisCacheInfo.ready
+                          ? `Redis Ready (${redisCacheInfo.totalConfirmed})`
+                          : 'Sync Redis'}
+                    </span>
+                  </button>
+                )}
               </div>
               <p className="text-xs text-slate-500 truncate mt-0.5">
                 {activeEventTitle} • {scanPurpose === 'meal' ? 'Meal Counter' : 'Gate Station'}
