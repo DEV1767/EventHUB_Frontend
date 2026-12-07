@@ -40,6 +40,16 @@ export default function QrCheckInModal({
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const scanIntervalRef = useRef(null);
+  const lastScanRef = useRef({ code: '', at: 0 });
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopCamera();
+    };
+  }, []);
 
   // Initialize camera when entering camera mode
   useEffect(() => {
@@ -54,28 +64,67 @@ export default function QrCheckInModal({
   const startCamera = async () => {
     stopCamera();
     setCameraError(null);
+
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      setCameraActive(false);
+      setCameraError(
+        'Camera API requires HTTPS (or localhost) and a supported browser. Use Manual Pass & USN Search below.'
+      );
+      return;
+    }
+
+    let stream = null;
     try {
-      const constraints = {
-        video: {
-          facingMode: facingMode,
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        });
+      } catch (constraintErr) {
+        if (constraintErr?.name === 'OverconstrainedError' || constraintErr?.name === 'NotFoundError') {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } else {
+          throw constraintErr;
         }
-      };
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      }
+
+      if (!isMountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play();
+        await videoRef.current.play().catch(() => {});
         setCameraActive(true);
         startBarcodeDetection();
+      } else {
+        stream.getTracks().forEach((track) => track.stop());
+        setCameraActive(false);
+        setCameraError('Unable to initialize camera preview element.');
       }
     } catch (err) {
       console.warn('Camera access warning:', err);
       setCameraActive(false);
-      setCameraError(
-        'Camera permission was not granted or webcam is unavailable. You can use the instant Manual Pass Lookup below.'
-      );
+      const errName = err?.name || '';
+      if (errName === 'NotAllowedError' || errName === 'SecurityError') {
+        setCameraError(
+          'Camera access was blocked by browser permissions. Allow Camera in site settings and click Start Optical Camera.'
+        );
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        setCameraError(
+          'Camera is currently being used by another app or tab. Close it and click Start Optical Camera.'
+        );
+      } else {
+        setCameraError(
+          'Camera permission was not granted or webcam is unavailable. You can use the instant Manual Pass Lookup below.'
+        );
+      }
     }
   };
 
@@ -87,6 +136,9 @@ export default function QrCheckInModal({
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
     }
     setCameraActive(false);
   };
@@ -101,15 +153,20 @@ export default function QrCheckInModal({
         try {
           const barcodes = await detector.detect(videoRef.current);
           if (barcodes && barcodes.length > 0) {
-            const rawValue = barcodes[0].rawValue;
-            if (rawValue) {
+            const rawValue = (barcodes[0].rawValue || '').trim();
+            const now = Date.now();
+            if (
+              rawValue &&
+              (rawValue !== lastScanRef.current.code || now - lastScanRef.current.at > 3000)
+            ) {
+              lastScanRef.current = { code: rawValue, at: now };
               handleVerifyPass(rawValue);
             }
           }
         } catch {
           // Frame analysis skipped
         }
-      }, 500);
+      }, 450);
     } catch (e) {
       console.warn('BarcodeDetector not initialized:', e);
     }
@@ -243,15 +300,17 @@ export default function QrCheckInModal({
           {scanMode === 'camera' && (
             <div className="space-y-4">
               <div className="relative rounded-2xl overflow-hidden bg-slate-900 border-2 border-slate-800 shadow-inner flex flex-col items-center justify-center min-h-[260px] sm:min-h-[320px]">
+                {/* Keep video element mounted so videoRef.current exists when getUserMedia resolves */}
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={cameraActive ? 'w-full h-full object-cover max-h-[340px]' : 'hidden'}
+                />
+
                 {cameraActive ? (
                   <>
-                    <video
-                      ref={videoRef}
-                      playsInline
-                      muted
-                      className="w-full h-full object-cover max-h-[340px]"
-                    />
-
                     {/* Reticle Overlay */}
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                       <div className="w-52 h-52 sm:w-60 sm:h-60 border-2 border-orange-500/80 rounded-2xl relative shadow-[0_0_0_9999px_rgba(15,23,42,0.45)]">
