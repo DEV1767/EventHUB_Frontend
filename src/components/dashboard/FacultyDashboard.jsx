@@ -505,6 +505,10 @@ export default function FacultyDashboard({
   // Profile Save Name
   const handleSaveName = async (e) => {
     e?.preventDefault();
+    if (currentName && currentName.trim()) {
+      setIsEditingName(false);
+      return;
+    }
     if (!nameInput.trim()) return;
     try {
       setCurrentName(nameInput.trim());
@@ -2703,8 +2707,8 @@ export default function FacultyDashboard({
                     </div>
 
                     <div className="space-y-1">
-                      {/* Name with Inline Update Option */}
-                      {isEditingName ? (
+                      {/* Name (locked once set) */}
+                      {!currentName?.trim() && isEditingName ? (
                         <form onSubmit={handleSaveName} className="flex items-center gap-2 flex-wrap">
                           <input
                             type="text"
@@ -2737,17 +2741,19 @@ export default function FacultyDashboard({
                           <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
                             {currentName}
                           </h2>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setNameInput(currentName);
-                              setIsEditingName(true);
-                            }}
-                            className="p-1 rounded-md text-slate-400 hover:text-[#FF6B00] hover:bg-orange-50 transition-colors cursor-pointer"
-                            title="Edit Name"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
+                          {!currentName?.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNameInput(currentName);
+                                setIsEditingName(true);
+                              }}
+                              className="p-1 rounded-md text-slate-400 hover:text-[#FF6B00] hover:bg-orange-50 transition-colors cursor-pointer"
+                              title="Add Name"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-orange-50 text-[#FF6B00] border border-orange-200">
                             {faculty.employeeId}
                           </span>
@@ -2768,17 +2774,19 @@ export default function FacultyDashboard({
 
                   {/* Right Action Tools */}
                   <div className="flex items-center gap-2 self-start sm:self-auto pt-2 sm:pt-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNameInput(currentName);
-                        setIsEditingName(!isEditingName);
-                      }}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-[#FF6B00]" />
-                      <span>{isEditingName ? 'Close' : 'Edit Name'}</span>
-                    </button>
+                    {!currentName?.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNameInput(currentName);
+                          setIsEditingName(!isEditingName);
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[#FF6B00]" />
+                        <span>{isEditingName ? 'Close' : 'Add Name'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={onLogout}

@@ -58,7 +58,8 @@ import {
   Smartphone,
   Upload,
   CreditCard,
-  Share2
+  Share2,
+  Trash2
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture, uploadIdCard } from '../../api/auth';
 import { compressImage } from '../../utils/imageCompressor';
@@ -447,6 +448,7 @@ export default function StudentDashboard({
     null;
 
   const [currentName, setCurrentName] = useState(initialName);
+  const [isNameLocked, setIsNameLocked] = useState(() => Boolean(user?.name?.trim() || user?.fullname?.trim()));
   const [currentAvatar, setCurrentAvatar] = useState(initialAvatar);
   const [currentIdCard, setCurrentIdCard] = useState(initialIdCard);
   const [isUploadingIdCard, setIsUploadingIdCard] = useState(false);
@@ -474,6 +476,9 @@ export default function StudentDashboard({
     if (idCard) {
       setCurrentIdCard(idCard);
     }
+    if (user?.name?.trim() || user?.fullname?.trim()) {
+      setIsNameLocked(true);
+    }
   }, [user]);
 
   // Persist user updates to localStorage
@@ -488,8 +493,9 @@ export default function StudentDashboard({
     }
   };
 
-  // Real Backend College ID Card Upload (connects to /api/v1/users/id-card)
+  // Real Backend College ID Card Upload (locked once uploaded)
   const handleIdCardUpload = async (e) => {
+    if (currentIdCard) return;
     const file = e.target.files?.[0];
     if (file) {
       try {
@@ -558,12 +564,17 @@ export default function StudentDashboard({
     }
   };
 
-  // Real Backend Name Save (connects to /api/v1/users/profile)
+  // Real Backend Name Save (locked once set)
   const handleSaveName = async (e) => {
     e?.preventDefault();
+    if (isNameLocked) {
+      setIsEditingName(false);
+      return;
+    }
     if (nameInput.trim()) {
       const trimmed = nameInput.trim();
       setCurrentName(trimmed);
+      setIsNameLocked(true);
       setIsEditingName(false);
       persistUserUpdate({
         name: trimmed,
@@ -796,26 +807,57 @@ export default function StudentDashboard({
     onConsumeInitialRegisterEvent?.();
   }, [initialRegisterEvent, isLoadingData, teams]);
 
-  // Dynamic Campus Notices generated from real passes & activations
-  const [readNotices, setReadNotices] = useState({});
-  const notices = upcomingEvents.map((pass, i) => ({
-    id: `notice-${pass.id || i}`,
-    title: `Pass Confirmed: ${pass.title}`,
-    description: `Official Hall Pass #${pass.ticketId} is confirmed and active for gate entry at ${pass.venue}.`,
-    category: 'Pass Alert',
-    time: 'Confirmed',
-    unread: !readNotices[`notice-${pass.id || i}`],
-    iconType: 'pass',
-    actionEventId: pass.id,
-    actionLabel: 'View Entry Pass',
-  }));
+  // Dynamic Campus Notices generated from real passes & persisted read/deleted states
+  const noticeStorageKey = user?._id || user?.id || user?.email || 'student';
+  const [readNotices, setReadNotices] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`eventhub_read_notices_${noticeStorageKey}`);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [deletedNotices, setDeletedNotices] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`eventhub_deleted_notices_${noticeStorageKey}`);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`eventhub_read_notices_${noticeStorageKey}`, JSON.stringify(readNotices));
+    } catch {}
+  }, [readNotices, noticeStorageKey]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`eventhub_deleted_notices_${noticeStorageKey}`, JSON.stringify(deletedNotices));
+    } catch {}
+  }, [deletedNotices, noticeStorageKey]);
+
+  const notices = upcomingEvents
+    .map((pass, i) => ({
+      id: `notice-${pass.id || i}`,
+      title: `Pass Confirmed: ${pass.title}`,
+      description: `Official Hall Pass #${pass.ticketId} is confirmed and active for gate entry at ${pass.venue}.`,
+      category: 'Pass Alert',
+      time: 'Confirmed',
+      unread: !readNotices[`notice-${pass.id || i}`],
+      iconType: 'pass',
+      actionEventId: pass.id,
+      actionLabel: 'View Entry Pass',
+    }))
+    .filter((n) => !deletedNotices[n.id]);
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationFilter, setNotificationFilter] = useState('all');
   const unreadNoticesCount = notices.filter((n) => n.unread).length;
 
   const handleMarkAllNoticesRead = () => {
-    const updated = {};
+    const updated = { ...readNotices };
     notices.forEach((n) => {
       updated[n.id] = true;
     });
@@ -824,6 +866,18 @@ export default function StudentDashboard({
 
   const handleToggleNoticeRead = (id) => {
     setReadNotices((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleDeleteNotice = (id) => {
+    setDeletedNotices((prev) => ({ ...prev, [id]: true }));
+  };
+
+  const handleClearAllNotices = () => {
+    const updated = { ...deletedNotices };
+    notices.forEach((n) => {
+      updated[n.id] = true;
+    });
+    setDeletedNotices(updated);
   };
 
   // Handle successful team registration
@@ -1054,7 +1108,14 @@ export default function StudentDashboard({
 
                     {/* Notice items */}
                     <div className="mt-3 space-y-2.5 max-h-80 overflow-y-auto no-scrollbar">
-                      {notices.map((n) => (
+                      {notices.length === 0 ? (
+                        <div className="py-8 text-center text-xs text-slate-500">
+                          <Bell className="w-7 h-7 text-slate-300 mx-auto mb-1.5" />
+                          <p className="font-semibold text-slate-700">No notifications</p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">You&apos;re all caught up!</p>
+                        </div>
+                      ) : (
+                      notices.map((n) => (
                         <div
                           key={n.id}
                           className={`p-3 rounded-xl border transition-all ${n.unread
@@ -1079,9 +1140,19 @@ export default function StudentDashboard({
                                 <p className="text-xs font-bold text-slate-900 truncate">
                                   {n.title}
                                 </p>
-                                <span className="text-[9px] font-mono text-slate-400 whitespace-nowrap">
-                                  {n.time}
-                                </span>
+                                <div className="flex items-center gap-1 flex-shrink-0">
+                                  <span className="text-[9px] font-mono text-slate-400 whitespace-nowrap">
+                                    {n.time}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteNotice(n.id)}
+                                    className="p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                    title="Delete notification"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
                               </div>
                               <p className="text-[11px] text-slate-600 leading-snug line-clamp-2">
                                 {n.description}
@@ -1110,7 +1181,8 @@ export default function StudentDashboard({
                             </div>
                           </div>
                         </div>
-                      ))}
+                      ))
+                      )}
                     </div>
 
                     {/* Footer */}
@@ -2054,6 +2126,16 @@ export default function StudentDashboard({
                       <span>Mark all as read</span>
                     </button>
                   )}
+                  {notices.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearAllNotices}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Clear All</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -2081,7 +2163,14 @@ export default function StudentDashboard({
 
               {/* Notices List */}
               <div className="space-y-3.5">
-                {notices
+                {notices.length === 0 ? (
+                  <div className="p-10 text-center rounded-2xl border border-slate-200 bg-white space-y-1.5">
+                    <Bell className="w-9 h-9 text-slate-300 mx-auto" />
+                    <p className="text-sm font-bold text-slate-800">No campus notices</p>
+                    <p className="text-xs text-slate-400">Deleted notices remain hidden.</p>
+                  </div>
+                ) : (
+                notices
                   .filter((n) => {
                     if (notificationFilter === 'unread') return n.unread;
                     if (notificationFilter === 'team') return n.iconType === 'team';
@@ -2140,6 +2229,14 @@ export default function StudentDashboard({
                           </button>
                           <button
                             type="button"
+                            onClick={() => handleDeleteNotice(notice.id)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition-colors cursor-pointer"
+                            title="Delete notification"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => {
                               if (notice.actionTab) {
                                 setActiveTab(notice.actionTab);
@@ -2156,7 +2253,8 @@ export default function StudentDashboard({
                         </div>
                       </div>
                     </div>
-                  ))}
+                  ))
+                )}
               </div>
             </div>
           )}
@@ -2623,8 +2721,8 @@ export default function StudentDashboard({
                     </div>
 
                     <div className="space-y-1">
-                      {/* Name with Inline Update Option */}
-                      {isEditingName ? (
+                      {/* Name (locked once set) */}
+                      {!isNameLocked && isEditingName ? (
                         <form onSubmit={handleSaveName} className="flex items-center gap-2 flex-wrap">
                           <input
                             type="text"
@@ -2657,17 +2755,19 @@ export default function StudentDashboard({
                           <h2 className="text-2xl font-bold text-slate-900 tracking-tight">
                             {currentName}
                           </h2>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setNameInput(currentName);
-                              setIsEditingName(true);
-                            }}
-                            className="p-1 rounded-md text-slate-400 hover:text-[#FF6B00] hover:bg-orange-50 transition-colors cursor-pointer"
-                            title="Edit Name"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
+                          {!isNameLocked && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNameInput(currentName);
+                                setIsEditingName(true);
+                              }}
+                              className="p-1 rounded-md text-slate-400 hover:text-[#FF6B00] hover:bg-orange-50 transition-colors cursor-pointer"
+                              title="Add Name"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           {student.usn && /[A-Za-z]/.test(student.usn) && !/^[+]?[0-9]{7,15}$/.test(student.usn.replace(/[\s-]/g, '')) && (
                             <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-orange-50 text-[#FF6B00] border border-orange-200">
                               {student.usn}
@@ -2691,17 +2791,19 @@ export default function StudentDashboard({
 
                   {/* Right Action Tools */}
                   <div className="flex items-center gap-2 self-start sm:self-auto">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNameInput(currentName);
-                        setIsEditingName(!isEditingName);
-                      }}
-                      className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-[#FF6B00]" />
-                      <span>{isEditingName ? 'Close' : 'Edit Name'}</span>
-                    </button>
+                    {!isNameLocked && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNameInput(currentName);
+                          setIsEditingName(!isEditingName);
+                        }}
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 transition-colors shadow-2xs cursor-pointer flex items-center gap-1.5"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-[#FF6B00]" />
+                        <span>{isEditingName ? 'Close' : 'Add Name'}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={onLogout}
@@ -2755,32 +2857,34 @@ export default function StudentDashboard({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="profile-idcard-upload"
-                      type="file"
-                      accept="image/*,.pdf"
-                      className="hidden"
-                      onChange={handleIdCardUpload}
-                      disabled={isUploadingIdCard}
-                    />
-                    <label
-                      htmlFor="profile-idcard-upload"
-                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#FF6B00] hover:bg-[#EA5E00] text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                    >
-                      {isUploadingIdCard ? (
-                        <>
-                          <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-                          <span>Uploading...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="w-3.5 h-3.5" />
-                          <span>{currentIdCard ? 'Replace ID Card' : 'Upload ID Card'}</span>
-                        </>
-                      )}
-                    </label>
-                  </div>
+                  {!currentIdCard && (
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="profile-idcard-upload"
+                        type="file"
+                        accept="image/*,.pdf"
+                        className="hidden"
+                        onChange={handleIdCardUpload}
+                        disabled={isUploadingIdCard}
+                      />
+                      <label
+                        htmlFor="profile-idcard-upload"
+                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#FF6B00] hover:bg-[#EA5E00] text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        {isUploadingIdCard ? (
+                          <>
+                            <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                            <span>Uploading...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>Upload ID Card</span>
+                          </>
+                        )}
+                      </label>
+                    </div>
+                  )}
                 </div>
 
                 {/* ID Card Display or Empty State */}

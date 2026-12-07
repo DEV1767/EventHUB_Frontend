@@ -50,7 +50,7 @@ const renderInlineSegments = (text, isUser) =>
       return segment;
     });
 
-const renderStructuredMessage = (text, isUser) => {
+export const renderStructuredMessage = (text, isUser = false) => {
   const lines = String(text || '').split('\n');
   const blocks = [];
   let i = 0;
@@ -69,8 +69,8 @@ const renderStructuredMessage = (text, isUser) => {
       continue;
     }
 
-    if (/^#{1,4}\s+/.test(trimmed)) {
-      const heading = trimmed.replace(/^#{1,4}\s+/, '').replace(/\*\*/g, '');
+    if (/^#{1,6}\s+/.test(trimmed)) {
+      const heading = trimmed.replace(/^#{1,6}\s+/, '').replace(/\*\*/g, '');
       blocks.push(
         <div key={`h-${i}`} className="pt-0.5 pb-1 border-b border-orange-200/70">
           <h4 className={`text-[12.5px] font-bold tracking-tight ${isUser ? 'text-white' : 'text-slate-900'}`}>
@@ -691,26 +691,6 @@ export default function StudentRagChat({
                         <div className="space-y-2 font-normal">
                           {renderStructuredMessage(msg.text, isUser)}
                         </div>
-
-                        {!isUser && msg.source && (
-                          <div className="mt-2.5 pt-2 border-t border-slate-200/70 flex items-center gap-1.5 text-[10px] font-semibold text-slate-500">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
-                            <span>{msg.source}</span>
-                          </div>
-                        )}
-
-                        {/* Interactive Action: Open Entry Pass if event is associated */}
-                        {msg.relatedEvent && onOpenPassModal && (
-                          <button
-                            type="button"
-                            onClick={() => onOpenPassModal(msg.relatedEvent)}
-                            className="mt-2.5 w-full py-1.5 rounded-lg bg-orange-100 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 transition-all font-semibold text-[11px] flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-                          >
-                            <QrCode className="w-3 h-3" />
-                            <span>View Verified Lanyard Pass</span>
-                            <ArrowUpRight className="w-3 h-3" />
-                          </button>
-                        )}
                       </div>
 
                       <span className="text-[10px] font-mono text-slate-400 px-1">

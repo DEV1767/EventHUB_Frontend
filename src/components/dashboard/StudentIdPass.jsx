@@ -147,13 +147,18 @@ export default function StudentIdPass({
               <h4 className="text-[13px] font-extrabold text-slate-900 tracking-tight leading-tight truncate max-w-[200px]">
                 {studentData.name}
               </h4>
-              {studentData.usn && !/^[+]?[0-9]{10,15}$/.test(studentData.usn) && (
+              {studentData.usn && !/^[+]?[0-9]{10,15}$/.test(studentData.usn) ? (
                 <p className="text-[10px] font-mono font-bold text-[#FF6B00]">
                   {studentData.usn}
                 </p>
-              )}
+              ) : eventData.ticketId ? (
+                <p className="text-[10px] font-mono font-bold text-[#FF6B00]">
+                  {eventData.ticketId}
+                </p>
+              ) : null}
               <p className="text-[9px] text-slate-500 font-medium truncate max-w-[200px]">
-                {studentData.collegename} • {studentData.department}
+                {[studentData.collegename, studentData.department].filter(Boolean).join(' • ')}
+                {studentData.semester ? ` (${studentData.semester})` : ''}
               </p>
             </div>
 
@@ -178,9 +183,17 @@ export default function StudentIdPass({
 
             {/* Mini QR Preview & Ticket Tag */}
             <div className="flex items-center justify-between w-full px-1 pt-1 text-[9px] text-slate-500">
-              <div className="flex items-center gap-1">
-                <QrCode className="w-4 h-4 text-slate-700" />
-                <span className="font-mono text-[8.5px] font-semibold truncate max-w-[110px]">
+              <div className="flex items-center gap-1.5">
+                {typeof eventData.qrCodeVal === 'string' && eventData.qrCodeVal.startsWith('data:image/') ? (
+                  <img
+                    src={eventData.qrCodeVal}
+                    alt="Pass QR"
+                    className="w-5 h-5 rounded-xs border border-slate-200 object-contain"
+                  />
+                ) : (
+                  <QrCode className="w-4 h-4 text-slate-700" />
+                )}
+                <span className="font-mono text-[8.5px] font-semibold truncate max-w-[115px]">
                   {eventData.ticketId}
                 </span>
               </div>
@@ -339,13 +352,18 @@ export default function StudentIdPass({
                 <h3 className="text-base font-extrabold text-slate-900 tracking-tight leading-snug">
                   {studentData.name}
                 </h3>
-                {studentData.usn && !/^[+]?[0-9]{10,15}$/.test(studentData.usn) && (
+                {studentData.usn && !/^[+]?[0-9]{10,15}$/.test(studentData.usn) ? (
                   <p className="text-[11px] font-mono font-bold text-[#FF6B00] mt-0.5">
                     {studentData.usn}
                   </p>
-                )}
+                ) : eventData.ticketId ? (
+                  <p className="text-[11px] font-mono font-bold text-[#FF6B00] mt-0.5">
+                    Reg ID: {eventData.ticketId}
+                  </p>
+                ) : null}
                 <p className="text-[10px] text-slate-500 font-medium">
-                  {studentData.collegename} • {studentData.department} ({studentData.semester})
+                  {[studentData.collegename, studentData.department].filter(Boolean).join(' • ')}
+                  {studentData.semester ? ` (${studentData.semester})` : ''}
                 </p>
               </div>
 
@@ -382,7 +400,15 @@ export default function StudentIdPass({
 
               {/* Scannable QR Code */}
               <div className="p-2.5 bg-white rounded-xl border border-gray-200 shadow-inner flex flex-col items-center">
-                <QrCode className="w-24 h-24 text-slate-900" />
+                {typeof eventData.qrCodeVal === 'string' && eventData.qrCodeVal.startsWith('data:image/') ? (
+                  <img
+                    src={eventData.qrCodeVal}
+                    alt={`QR Pass ${eventData.ticketId}`}
+                    className="w-24 h-24 object-contain"
+                  />
+                ) : (
+                  <QrCode className="w-24 h-24 text-slate-900" />
+                )}
                 <span className="font-mono text-[8.5px] font-bold text-slate-600 mt-1 tracking-wider">
                   {eventData.ticketId}
                 </span>

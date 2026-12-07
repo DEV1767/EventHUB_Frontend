@@ -24,6 +24,7 @@ import {
   toggleEventAiChatApi,
   queryStudentRagApi
 } from '../../api/ai';
+import { renderStructuredMessage } from './StudentRagChat';
 
 export default function EventKnowledgeBaseModal({ event, isOpen, onClose, onEventUpdated }) {
   const [activeTab, setActiveTab] = useState('documents'); // 'documents' | 'notices' | 'test'
@@ -709,8 +710,8 @@ export default function EventKnowledgeBaseModal({ event, isOpen, onClose, onEven
                       <span className="text-slate-400">{testResponse.timestamp}</span>
                     </div>
 
-                    <div className="text-xs text-slate-800 leading-relaxed font-sans whitespace-pre-line">
-                      {testResponse.answer}
+                    <div className="text-xs text-slate-800 leading-relaxed font-sans space-y-2">
+                      {renderStructuredMessage(testResponse.answer, false)}
                     </div>
 
                     <div className="pt-2 border-t border-orange-200/60 flex items-center justify-between text-[10px] font-mono text-slate-500">
