@@ -270,7 +270,7 @@ export default function StudentDashboard({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedEventId(eventId);
-      setUpdateFeedback('Shareable event link copied to clipboard!');
+      setUpdateFeedback('Copy ho gaya, WhatsApp pe daal do');
       setTimeout(() => setCopiedEventId(null), 2000);
       setTimeout(() => setUpdateFeedback(''), 3000);
     } catch {
@@ -908,6 +908,8 @@ export default function StudentDashboard({
 
     // Switch to passes tab
     setActiveTab('passes');
+    setUpdateFeedback('Team set! Ab kaam kaun karega?');
+    setTimeout(() => setUpdateFeedback(''), 3500);
   };
 
   return (

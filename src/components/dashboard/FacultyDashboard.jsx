@@ -172,7 +172,7 @@ export default function FacultyDashboard({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedEventId(eventId);
-      setToastNotice('Shareable event link copied to clipboard!');
+      setToastNotice('Copy ho gaya, WhatsApp pe daal do');
       setTimeout(() => setCopiedEventId(null), 2000);
       setTimeout(() => setToastNotice(''), 3000);
     } catch {

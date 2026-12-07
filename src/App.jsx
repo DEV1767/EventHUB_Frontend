@@ -286,7 +286,7 @@ export default function App() {
     try {
       localStorage.clear();
     } catch {}
-    showAlert('Signed out successfully.', 'info');
+    showAlert('Chalo bye, ab assignment likho', 'info');
   };
 
   const handleSaveEvent = (savedEvent) => {
@@ -429,7 +429,7 @@ export default function App() {
               setUser(loggedInUser);
               setViewMode('dashboard');
               navigateToPath('/dashboard');
-              showAlert(`Welcome back, ${loggedInUser.name || 'User'}!`, 'success');
+              showAlert('Aa gaye guru! Welcome back', 'success');
             }}
           />
         </div>
@@ -462,7 +462,7 @@ export default function App() {
             if (newTeam) {
               setTeams((prev) => [newTeam, ...prev]);
             }
-            showAlert('Team registered successfully!', 'success');
+            showAlert('Team set! Ab kaam kaun karega?', 'success');
           }}
           onShareEvent={async (evt) => {
             const eventId = evt?._id || evt?.id;
@@ -480,7 +480,7 @@ export default function App() {
             } catch {}
             try {
               await navigator.clipboard.writeText(shareUrl);
-              showAlert('Shareable event link copied to clipboard!', 'success');
+              showAlert('Copy ho gaya, WhatsApp pe daal do', 'success');
             } catch {
               showAlert(`Share link: ${shareUrl}`, 'info');
             }

@@ -239,9 +239,10 @@ export default function Auth({
         otpRefs.current[0]?.focus();
       }, 100);
     } catch (err) {
+      const isOtpLimit = err?.statusCode === 429 || /limit|too many|allowed every/i.test(err?.message || '');
       setRegisterErrors((prev) => ({
         ...prev,
-        email: err.message || 'Failed to send OTP to your email',
+        email: isOtpLimit ? 'Bas kar bhai, itne OTP mat bhej' : (err.message || 'Failed to send OTP to your email'),
       }));
     } finally {
       setOtpLoading(false);
@@ -321,7 +322,8 @@ export default function Auth({
       startOtpCountdown(res?.data?.cooldownSeconds || 60);
       otpRefs.current[0]?.focus();
     } catch (err) {
-      setOtpError(err.message || 'Failed to resend OTP');
+      const isOtpLimit = err?.statusCode === 429 || /limit|too many|allowed every/i.test(err?.message || '');
+      setOtpError(isOtpLimit ? 'Bas kar bhai, itne OTP mat bhej' : (err.message || 'Failed to resend OTP'));
     } finally {
       setOtpLoading(false);
     }
