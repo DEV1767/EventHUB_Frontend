@@ -161,3 +161,49 @@ export async function sendShortlistEmailsApi(
   });
   return handleResponse(response);
 }
+
+/**
+ * Claim a meal pass slot using team QR payload (/api/v1/teams/claim-meal-pass)
+ */
+export async function claimMealPassApi(eventId, qrData, slotId) {
+  const response = await fetch(`${BASE_URL}/claim-meal-pass`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ eventId, qrData, slotId }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Fetch live meal slot claimed statistics (/api/v1/teams/events/:eventId/meal-stats/:slotId)
+ */
+export async function fetchMealStatsApi(eventId, slotId) {
+  const response = await fetch(`${BASE_URL}/events/${eventId}/meal-stats/${slotId}`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Pause or resume a meal slot (/api/v1/teams/events/:eventId/meal-slots/:slotId/toggle)
+ */
+export async function toggleMealSlotApi(eventId, slotId) {
+  const response = await fetch(`${BASE_URL}/events/${eventId}/meal-slots/${slotId}/toggle`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}

@@ -1990,10 +1990,20 @@ export default function FacultyDashboard({
                       Verify student credentials, issue badges, and record gate check-ins.
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold flex items-center gap-1.5 self-start sm:self-auto">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Scanners Online</span>
-                  </span>
+                  <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setFacultyScannerOpen(true)}
+                      className="px-3.5 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <QrCode className="w-4 h-4" />
+                      <span>Open Gate &amp; Meal QR Scanner</span>
+                    </button>
+                    <span className="px-2.5 py-1 rounded-lg text-xs font-mono bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                      <span>Scanners Online</span>
+                    </span>
+                  </div>
                 </div>
 
                 {/* Fast USN Entry Form */}
@@ -3224,10 +3234,17 @@ export default function FacultyDashboard({
       <QrCheckInModal
         isOpen={facultyScannerOpen}
         onClose={() => setFacultyScannerOpen(false)}
+        events={events}
         eventId={events[0]?._id || events[0]?.id || ''}
         eventTitle={events[0]?.title || 'Campus Event Operations'}
+        foodSlots={events[0]?.foodSlots || []}
+        isMealDistributionEnabled={events[0]?.isMealDistributionEnabled ?? true}
         onCheckInSuccess={(res) => {
-          setToastNotice(`Pass verified: ${res.teamName} checked in.`);
+          setToastNotice(
+            res?.purpose === 'meal'
+              ? `Meal verified (${res.slotName}): ${res.teamName}`
+              : `Pass verified: ${res.teamName} checked in.`
+          );
           setTimeout(() => setToastNotice(''), 3000);
         }}
       />

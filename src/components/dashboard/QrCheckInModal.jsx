@@ -15,9 +15,10 @@ import {
   Smartphone,
   RotateCcw,
   Volume2,
-  Flashlight
+  Flashlight,
+  Utensils
 } from 'lucide-react';
-import { verifyQrCheckInApi } from '../../api/teams';
+import { verifyQrCheckInApi, claimMealPassApi, fetchMealStatsApi, toggleMealSlotApi } from '../../api/teams';
 import { preloadEventDataApi } from '../../api/events';
 import jsQR from 'jsqr';
 
@@ -44,8 +45,20 @@ export default function QrCheckInModal({
   onClose,
   eventId = null,
   eventTitle = 'Campus Event Operations',
+  events = [],
+  foodSlots = [],
+  isMealDistributionEnabled = null,
+  initialPurpose = 'gate',
   onCheckInSuccess = null
 }) {
+  const [selectedEventId, setSelectedEventId] = useState(
+    () => eventId || events[0]?._id || events[0]?.id || ''
+  );
+  const [scanPurpose, setScanPurpose] = useState(initialPurpose); // 'gate' | 'meal'
+  const [selectedSlotId, setSelectedSlotId] = useState('');
+  const [slotStats, setSlotStats] = useState(null);
+  const [togglingSlot, setTogglingSlot] = useState(false);
+
   const [scanMode, setScanMode] = useState('camera'); // 'camera' | 'manual'
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(null);
@@ -55,13 +68,62 @@ export default function QrCheckInModal({
   const [verificationResult, setVerificationResult] = useState(null); // { team, status, message }
   const [recentCheckIns, setRecentCheckIns] = useState([]);
 
+  const activeEventId = selectedEventId || eventId || events[0]?._id || events[0]?.id || '';
+  const activeEvent =
+    events.find((ev) => String(ev?._id || ev?.id) === String(activeEventId)) || null;
+  const activeEventTitle = activeEvent?.title || eventTitle || 'Campus Event Operations';
+  const resolvedFoodSlots =
+    Array.isArray(activeEvent?.foodSlots) && activeEvent.foodSlots.length > 0
+      ? activeEvent.foodSlots
+      : Array.isArray(foodSlots)
+        ? foodSlots
+        : [];
+  const resolvedMealEnabled =
+    activeEvent !== null
+      ? activeEvent?.isMealDistributionEnabled !== false
+      : isMealDistributionEnabled !== false;
+  const hasFoodSlots = resolvedFoodSlots.length > 0;
+
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const scanIntervalRef = useRef(null);
   const isVerifyingRef = useRef(false);
   const lastScanRef = useRef({ code: '', at: 0 });
+  const scanConfigRef = useRef({ eventId: '', purpose: 'gate', slotId: '' });
   const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    scanConfigRef.current = {
+      eventId: activeEventId,
+      purpose: scanPurpose,
+      slotId: selectedSlotId,
+    };
+  }, [activeEventId, scanPurpose, selectedSlotId]);
+
+  // Sync selected event & meal slots when modal opens or props change
+  useEffect(() => {
+    if (!isOpen) return;
+    if (eventId && (!selectedEventId || events.length === 0)) {
+      setSelectedEventId(eventId);
+    } else if (!selectedEventId && events[0]) {
+      setSelectedEventId(events[0]._id || events[0].id || '');
+    }
+    setScanPurpose(initialPurpose || 'gate');
+  }, [isOpen, eventId, initialPurpose]);
+
+  useEffect(() => {
+    if (resolvedFoodSlots.length > 0) {
+      const stillExists = resolvedFoodSlots.some((s) => s.slotId === selectedSlotId);
+      if (!stillExists) {
+        const firstActive = resolvedFoodSlots.find((s) => s.isActive !== false) || resolvedFoodSlots[0];
+        setSelectedSlotId(firstActive?.slotId || '');
+      }
+    } else {
+      setSelectedSlotId('');
+      if (scanPurpose === 'meal') setScanPurpose('gate');
+    }
+  }, [activeEventId, resolvedFoodSlots.length]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -73,9 +135,23 @@ export default function QrCheckInModal({
 
   // Pre-warm confirmed team roster into Redis when scanner opens so check-ins run at cache speed
   useEffect(() => {
-    if (!isOpen || !eventId) return;
-    preloadEventDataApi(eventId).catch(() => {});
-  }, [isOpen, eventId]);
+    if (!isOpen || !activeEventId) return;
+    preloadEventDataApi(activeEventId).catch(() => {});
+  }, [isOpen, activeEventId]);
+
+  // Fetch live meal slot stats whenever Meal scanner is active
+  useEffect(() => {
+    if (!isOpen || scanPurpose !== 'meal' || !activeEventId || !selectedSlotId) return;
+    let active = true;
+    fetchMealStatsApi(activeEventId, selectedSlotId)
+      .then((res) => {
+        if (active && res?.data) setSlotStats(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, scanPurpose, activeEventId, selectedSlotId]);
 
   // Initialize camera when entering camera mode
   useEffect(() => {
@@ -277,53 +353,99 @@ export default function QrCheckInModal({
     setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'));
   };
 
-  // Verify pass by Ticket ID / QR Payload
+  // Verify pass by Ticket ID / QR Payload (Gate Entry OR Food/Meal Pass)
   const handleVerifyPass = async (queryCode) => {
     const code = (queryCode || manualInput).trim();
     if (!code || isVerifyingRef.current) return;
+
+    const { eventId: cfgEventId, purpose: cfgPurpose, slotId: cfgSlotId } = scanConfigRef.current;
+
+    if (cfgPurpose === 'meal' && !cfgSlotId) {
+      setVerificationResult({
+        success: false,
+        purpose: 'meal',
+        ticketId: extractTicketLabel(code),
+        message: 'Select a food slot before scanning a meal pass.',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+      return;
+    }
 
     isVerifyingRef.current = true;
     setIsVerifying(true);
     setVerificationResult(null);
 
     try {
-      const res = await verifyQrCheckInApi(eventId, code);
-      if (res?.data || res?.team) {
-        const teamData = res.data?.team || res.data || res.team;
+      if (cfgPurpose === 'meal') {
+        const res = await claimMealPassApi(cfgEventId, code, cfgSlotId);
+        const mealData = res?.data || {};
         const resultObj = {
           success: true,
-          ticketId: extractTicketLabel(code, teamData),
-          teamName: teamData.teamname || teamData.teamName || 'Registered Team',
-          leadName:
-            teamData.leaderName ||
-            teamData.leadname ||
-            teamData.leadName ||
-            'Verified Participant',
-          collegeId:
-            teamData.collegeid ||
-            teamData.collegeId ||
-            teamData.leaderPhone ||
-            '',
-          department: teamData.department || 'CAMPUS',
-          membersCount: teamData.members?.length || 1,
-          alreadyCheckedIn: res?.data?.alreadyCheckedIn || false,
+          purpose: 'meal',
+          ticketId: extractTicketLabel(code, mealData),
+          teamName: mealData.teamName || 'Registered Team',
+          leadName: mealData.leaderName || 'Verified Participant',
+          collegeId: '',
+          department: 'MEAL PASS',
+          membersCount: mealData.memberCount || 1,
+          slotId: mealData.slotId || cfgSlotId,
+          slotName: mealData.slotName || cfgSlotId,
+          alreadyCheckedIn: Boolean(mealData.alreadyClaimed),
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         };
 
         setVerificationResult(resultObj);
         addToRecent(resultObj);
+        setSlotStats((prev) =>
+          prev && prev.slotId === cfgSlotId
+            ? { ...prev, claimedCount: (prev.claimedCount || 0) + 1 }
+            : prev
+        );
         if (onCheckInSuccess) onCheckInSuccess(resultObj);
       } else {
-        setVerificationResult({
-          success: false,
-          ticketId: extractTicketLabel(code),
-          message: 'No registered team found with this QR pass.',
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        });
+        const res = await verifyQrCheckInApi(cfgEventId, code);
+        if (res?.data || res?.team) {
+          const teamData = res.data?.team || res.data || res.team;
+          const resultObj = {
+            success: true,
+            purpose: 'gate',
+            ticketId: extractTicketLabel(code, teamData),
+            teamName: teamData.teamname || teamData.teamName || 'Registered Team',
+            leadName:
+              teamData.leaderName ||
+              teamData.leadname ||
+              teamData.leadName ||
+              'Verified Participant',
+            collegeId:
+              teamData.collegeid ||
+              teamData.collegeId ||
+              teamData.leaderPhone ||
+              '',
+            department: teamData.department || 'CAMPUS',
+            membersCount: teamData.members?.length || 1,
+            alreadyCheckedIn: res?.data?.alreadyCheckedIn || false,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          };
+
+          setVerificationResult(resultObj);
+          addToRecent(resultObj);
+          if (onCheckInSuccess) onCheckInSuccess(resultObj);
+        } else {
+          setVerificationResult({
+            success: false,
+            purpose: 'gate',
+            ticketId: extractTicketLabel(code),
+            message: 'No registered team found with this QR pass.',
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          });
+        }
       }
     } catch (err) {
+      const alreadyClaimed = Boolean(err?.data?.data?.alreadyClaimed || err?.data?.alreadyClaimed);
       setVerificationResult({
         success: false,
+        purpose: cfgPurpose,
+        alreadyClaimed,
         ticketId: extractTicketLabel(code),
         message: err.message || 'Invalid or unregistered ticket QR pass.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -331,6 +453,20 @@ export default function QrCheckInModal({
     } finally {
       isVerifyingRef.current = false;
       setIsVerifying(false);
+    }
+  };
+
+  const handleToggleCurrentSlot = async () => {
+    if (!activeEventId || !selectedSlotId || togglingSlot) return;
+    setTogglingSlot(true);
+    try {
+      const res = await toggleMealSlotApi(activeEventId, selectedSlotId);
+      const nextActive = res?.data?.isActive;
+      setSlotStats((prev) => (prev ? { ...prev, isActive: nextActive } : prev));
+    } catch {
+      // Ignore toggle error if user lacks permission
+    } finally {
+      setTogglingSlot(false);
     }
   };
 
@@ -353,14 +489,14 @@ export default function QrCheckInModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-bold text-slate-900 truncate">
-                  Gate Scanner & Pass Verification
+                  {scanPurpose === 'meal' ? 'Food & Meal Pass Scanner' : 'Gate Scanner & Pass Verification'}
                 </h2>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 hidden sm:inline-block">
                   Live Scanner
                 </span>
               </div>
               <p className="text-xs text-slate-500 truncate mt-0.5">
-                {eventTitle} • Gate 2 Station
+                {activeEventTitle} • {scanPurpose === 'meal' ? 'Meal Counter' : 'Gate Station'}
               </p>
             </div>
           </div>
@@ -374,6 +510,121 @@ export default function QrCheckInModal({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Station Mode & Event Selector Bar */}
+        {(events.length > 1 || hasFoodSlots) && (
+          <div className="px-5 py-2.5 border-b border-slate-200 bg-orange-50/40 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+              <button
+                type="button"
+                onClick={() => {
+                  setScanPurpose('gate');
+                  setVerificationResult(null);
+                  lastScanRef.current = { code: '', at: 0 };
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  scanPurpose === 'gate'
+                    ? 'bg-[#FF6B00] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                <span>Gate Entry</span>
+              </button>
+
+              {hasFoodSlots && (
+                <button
+                  type="button"
+                  disabled={!resolvedMealEnabled}
+                  onClick={() => {
+                    setScanPurpose('meal');
+                    setVerificationResult(null);
+                    lastScanRef.current = { code: '', at: 0 };
+                  }}
+                  title={
+                    resolvedMealEnabled
+                      ? 'Scan student QR badges for meal counters'
+                      : 'Meal distribution is disabled for this event'
+                  }
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-40 ${
+                    scanPurpose === 'meal'
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <Utensils className="w-3.5 h-3.5" />
+                  <span>Food / Meal Pass</span>
+                </button>
+              )}
+            </div>
+
+            {events.length > 1 && (
+              <select
+                value={activeEventId}
+                onChange={(e) => {
+                  setSelectedEventId(e.target.value);
+                  setVerificationResult(null);
+                  lastScanRef.current = { code: '', at: 0 };
+                }}
+                className="px-2.5 py-1.5 rounded-xl text-xs bg-white border border-slate-200 text-slate-800 font-semibold max-w-[220px] truncate cursor-pointer focus:outline-none focus:border-[#FF6B00]"
+              >
+                {events.map((ev) => (
+                  <option key={ev._id || ev.id} value={ev._id || ev.id}>
+                    {ev.title}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
+        {/* Meal Slot Picker when Food/Meal Pass mode is selected */}
+        {scanPurpose === 'meal' && hasFoodSlots && (
+          <div className="px-5 py-2.5 border-b border-emerald-200 bg-emerald-50/70 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[11px] font-bold text-emerald-900 uppercase tracking-wider font-mono">
+                Meal Slot:
+              </span>
+              <select
+                value={selectedSlotId}
+                onChange={(e) => {
+                  setSelectedSlotId(e.target.value);
+                  setVerificationResult(null);
+                  lastScanRef.current = { code: '', at: 0 };
+                }}
+                className="px-2.5 py-1 rounded-lg text-xs bg-white border border-emerald-300 text-slate-900 font-semibold cursor-pointer focus:outline-none focus:border-emerald-600"
+              >
+                {resolvedFoodSlots.map((slot) => (
+                  <option key={slot.slotId} value={slot.slotId}>
+                    {slot.name}
+                    {slot.startTime ? ` (${slot.startTime}${slot.endTime ? ` - ${slot.endTime}` : ''})` : ''}
+                    {slot.isActive === false ? ' [Paused]' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {slotStats && (
+                <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-800 font-bold">
+                  Claimed: {slotStats.claimedCount ?? 0}
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={togglingSlot}
+                onClick={handleToggleCurrentSlot}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                  slotStats?.isActive === false
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                {slotStats?.isActive === false ? 'Resume Slot' : 'Pause Slot'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Tab Switcher: Camera Scanner vs Manual Input */}
         <div className="flex items-center border-b border-slate-200 bg-white px-5 gap-3">
@@ -558,7 +809,11 @@ export default function QrCheckInModal({
                                 : 'bg-emerald-200 text-emerald-900'
                             }`}
                           >
-                            {verificationResult.alreadyCheckedIn ? 'Duplicate Entry Notice' : 'Checked In ✓'}
+                            {verificationResult.purpose === 'meal'
+                              ? 'Meal Token Verified ✓'
+                              : verificationResult.alreadyCheckedIn
+                                ? 'Duplicate Entry Notice'
+                                : 'Checked In ✓'}
                           </span>
                         </div>
                         <p className="text-xs text-slate-600 font-mono mt-0.5">
@@ -575,20 +830,35 @@ export default function QrCheckInModal({
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1 border-t border-slate-200/60 font-mono">
                     <div className="p-2 rounded-lg bg-white/80 border border-slate-200/80">
-                      <span className="text-[10px] text-slate-500 uppercase block">Roster</span>
-                      <strong className="text-slate-800">{verificationResult.membersCount} Members</strong>
+                      <span className="text-[10px] text-slate-500 uppercase block">
+                        {verificationResult.purpose === 'meal' ? 'Plates / Count' : 'Roster'}
+                      </span>
+                      <strong className="text-slate-800">
+                        {verificationResult.membersCount}{' '}
+                        {verificationResult.purpose === 'meal' ? 'Servings' : 'Members'}
+                      </strong>
                     </div>
                     <div className="p-2 rounded-lg bg-white/80 border border-slate-200/80">
-                      <span className="text-[10px] text-slate-500 uppercase block">Dept</span>
-                      <strong className="text-slate-800">{verificationResult.department || 'CAMPUS'}</strong>
+                      <span className="text-[10px] text-slate-500 uppercase block">
+                        {verificationResult.purpose === 'meal' ? 'Meal Slot' : 'Dept'}
+                      </span>
+                      <strong className="text-slate-800 truncate block">
+                        {verificationResult.purpose === 'meal'
+                          ? verificationResult.slotName || 'Meal'
+                          : verificationResult.department || 'CAMPUS'}
+                      </strong>
                     </div>
                     <div className="p-2 rounded-lg bg-white/80 border border-slate-200/80">
                       <span className="text-[10px] text-slate-500 uppercase block">Payment</span>
                       <strong className="text-emerald-700">Confirmed ✓</strong>
                     </div>
                     <div className="p-2 rounded-lg bg-white/80 border border-slate-200/80">
-                      <span className="text-[10px] text-slate-500 uppercase block">Gate Access</span>
-                      <strong className="text-slate-800">Gate 2 Verified</strong>
+                      <span className="text-[10px] text-slate-500 uppercase block">
+                        {verificationResult.purpose === 'meal' ? 'Counter' : 'Gate Access'}
+                      </span>
+                      <strong className="text-slate-800">
+                        {verificationResult.purpose === 'meal' ? 'Food Verified' : 'Gate Verified'}
+                      </strong>
                     </div>
                   </div>
 

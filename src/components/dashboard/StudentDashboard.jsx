@@ -333,6 +333,8 @@ export default function StudentDashboard({
           department: ev.department || 'Engineering',
           status: ev.status || 'Active',
           submissionSettings: ev.submissionSettings || ev.raw?.submissionSettings || {},
+          isMealDistributionEnabled: ev.isMealDistributionEnabled !== false,
+          foodSlots: Array.isArray(ev.foodSlots) ? ev.foodSlots : [],
           delegatedRole: 'Student Coordinator',
           appointedBy: ev.createdBy?.name || 'Faculty Convener',
           appointedAt: ev.startDate || new Date().toISOString().split('T')[0],
@@ -700,6 +702,8 @@ export default function StudentDashboard({
             department: ev.department || 'Engineering',
             status: ev.status || (ev.registrationStatus === 'Closed' ? 'Ended' : 'Active'),
             submissionSettings: ev.submissionSettings || ev.raw?.submissionSettings || {},
+            isMealDistributionEnabled: ev.isMealDistributionEnabled !== false,
+            foodSlots: Array.isArray(ev.foodSlots) ? ev.foodSlots : [],
             delegatedRole: 'Student Coordinator',
             appointedBy: ev.createdBy?.name || 'Faculty Convener',
             appointedAt: ev.startDate || new Date().toISOString().split('T')[0],
@@ -2400,6 +2404,15 @@ export default function StudentDashboard({
                         )}
                         <button
                           type="button"
+                          onClick={() => setQrScannerOpen(true)}
+                          className="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          title="Open Gate Check-In & Meal Pass QR Scanner"
+                        >
+                          <QrCode className="w-4 h-4 text-[#FF6B00]" />
+                          <span>Gate &amp; Meal Scanner</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setFileClaimModalOpen(true)}
                           className="px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
                         >
@@ -3164,10 +3177,17 @@ export default function StudentDashboard({
       <QrCheckInModal
         isOpen={qrScannerOpen}
         onClose={() => setQrScannerOpen(false)}
+        events={assignedCoordinatorEvents}
         eventId={currentCoordEvent?._id || currentCoordEvent?.id || ''}
         eventTitle={currentCoordEvent?.title || 'Campus Event Operations'}
+        foodSlots={currentCoordEvent?.foodSlots || []}
+        isMealDistributionEnabled={currentCoordEvent?.isMealDistributionEnabled ?? true}
         onCheckInSuccess={(res) => {
-          setUpdateFeedback(`Checked in ${res?.teamName || 'attendee'} successfully!`);
+          setUpdateFeedback(
+            res?.purpose === 'meal'
+              ? `Served ${res.slotName || 'Meal'} to ${res?.teamName || 'attendee'}!`
+              : `Checked in ${res?.teamName || 'attendee'} successfully!`
+          );
           setTimeout(() => setUpdateFeedback(''), 3500);
         }}
       />
