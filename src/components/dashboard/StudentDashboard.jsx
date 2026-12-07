@@ -332,6 +332,7 @@ export default function StudentDashboard({
           category: ev.category || 'Campus Event',
           department: ev.department || 'Engineering',
           status: ev.status || 'Active',
+          submissionSettings: ev.submissionSettings || ev.raw?.submissionSettings || {},
           delegatedRole: 'Student Coordinator',
           appointedBy: ev.createdBy?.name || 'Faculty Convener',
           appointedAt: ev.startDate || new Date().toISOString().split('T')[0],
@@ -423,6 +424,9 @@ export default function StudentDashboard({
   const isCoordEventDeleted = !currentCoordEvent || currentCoordEvent.status === 'Deleted';
   const isCoordEventEnded = currentCoordEvent?.status === 'Ended' || currentCoordEvent?.status === 'Closed';
   const isCoordAccessDenied = isCoordEventDeleted || isCoordEventEnded;
+  const isCoordPptRequired = Boolean(
+    currentCoordEvent?.submissionSettings?.isRequired || currentCoordEvent?.raw?.submissionSettings?.isRequired
+  );
 
   // First active appointed event to easily recover from Ended/Deleted states
   const activeDelegationEvent = assignedCoordinatorEvents.find(
@@ -695,6 +699,7 @@ export default function StudentDashboard({
             category: ev.category || 'Campus Event',
             department: ev.department || 'Engineering',
             status: ev.status || (ev.registrationStatus === 'Closed' ? 'Ended' : 'Active'),
+            submissionSettings: ev.submissionSettings || ev.raw?.submissionSettings || {},
             delegatedRole: 'Student Coordinator',
             appointedBy: ev.createdBy?.name || 'Faculty Convener',
             appointedAt: ev.startDate || new Date().toISOString().split('T')[0],
@@ -2368,28 +2373,30 @@ export default function StudentDashboard({
                           <Sparkles className="w-4 h-4" />
                           <span>Update Knowledge Base</span>
                         </button>
-                        {coordCanReviewPpt ? (
-                          <button
-                            type="button"
-                            onClick={() => setShowCoordPptPanel((prev) => !prev)}
-                            className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
-                              showCoordPptPanel
-                                ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
-                                : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
-                            }`}
-                            title="Review PPT submissions & confirm shortlist emails"
-                          >
-                            <FileCheck2 className="w-4 h-4" />
-                            <span>PPT Review &amp; Shortlist</span>
-                          </button>
-                        ) : (
-                          <span
-                            className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5"
-                            title="Only faculty in-charge can grant PPT review access"
-                          >
-                            <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                            <span>PPT Review: Faculty Only</span>
-                          </span>
+                        {isCoordPptRequired && (
+                          coordCanReviewPpt ? (
+                            <button
+                              type="button"
+                              onClick={() => setShowCoordPptPanel((prev) => !prev)}
+                              className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                                showCoordPptPanel
+                                  ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
+                                  : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
+                              }`}
+                              title="Review PPT submissions & confirm shortlist emails"
+                            >
+                              <FileCheck2 className="w-4 h-4" />
+                              <span>PPT Review &amp; Shortlist</span>
+                            </button>
+                          ) : (
+                            <span
+                              className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5"
+                              title="Only faculty in-charge can grant PPT review access"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+                              <span>PPT Review: Faculty Only</span>
+                            </span>
+                          )
                         )}
                         <button
                           type="button"
@@ -2402,7 +2409,7 @@ export default function StudentDashboard({
                       </div>
                     </div>
 
-                    {coordCanReviewPpt && showCoordPptPanel && currentCoordEvent && (
+                    {isCoordPptRequired && coordCanReviewPpt && showCoordPptPanel && currentCoordEvent && (
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <h2 className="text-sm sm:text-base font-bold text-slate-900">

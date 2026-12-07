@@ -18,6 +18,7 @@ import {
   Flashlight
 } from 'lucide-react';
 import { verifyQrCheckInApi } from '../../api/teams';
+import { preloadEventDataApi } from '../../api/events';
 import jsQR from 'jsqr';
 
 const extractTicketLabel = (rawCode, teamData) => {
@@ -69,6 +70,12 @@ export default function QrCheckInModal({
       stopCamera();
     };
   }, []);
+
+  // Pre-warm confirmed team roster into Redis when scanner opens so check-ins run at cache speed
+  useEffect(() => {
+    if (!isOpen || !eventId) return;
+    preloadEventDataApi(eventId).catch(() => {});
+  }, [isOpen, eventId]);
 
   // Initialize camera when entering camera mode
   useEffect(() => {
@@ -200,13 +207,14 @@ export default function QrCheckInModal({
       }
     };
 
+    let frameCounter = 0;
     const decodeWithJsQr = (video) => {
       const vw = video.videoWidth;
       const vh = video.videoHeight;
       if (!vw || !vh) return null;
 
-      // Scale down very large camera feeds so dense QR payloads remain crisp and decode in a few ms
-      const maxDim = 960;
+      // Keep frame at <=640px wide and use single-polarity scan on most frames for fast mobile/desktop decoding
+      const maxDim = 640;
       const scale = Math.min(1, maxDim / Math.max(vw, vh));
       const width = Math.max(1, Math.round(vw * scale));
       const height = Math.max(1, Math.round(vh * scale));
@@ -222,8 +230,9 @@ export default function QrCheckInModal({
 
       ctx.drawImage(video, 0, 0, width, height);
       const imageData = ctx.getImageData(0, 0, width, height);
+      frameCounter = (frameCounter + 1) % 4;
       const result = jsQR(imageData.data, width, height, {
-        inversionAttempts: 'attemptBoth'
+        inversionAttempts: frameCounter === 0 ? 'attemptBoth' : 'dontInvert'
       });
       return result?.data || null;
     };
@@ -261,7 +270,7 @@ export default function QrCheckInModal({
       } finally {
         frameBusy = false;
       }
-    }, 250);
+    }, 150);
   };
 
   const toggleCameraFacing = () => {

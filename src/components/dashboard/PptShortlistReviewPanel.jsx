@@ -23,6 +23,9 @@ const getSafeSubmissionUrl = (team) => {
   return /^https?:\/\//i.test(trimmed) ? trimmed : '';
 };
 
+const isPptRequiredForEvent = (ev) =>
+  Boolean(ev?.submissionSettings?.isRequired || ev?.raw?.submissionSettings?.isRequired);
+
 const STATUS_BADGE = {
   shortlisted: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   rejected: 'bg-red-50 text-red-700 border-red-200',
@@ -38,10 +41,29 @@ export default function PptShortlistReviewPanel({
   showEventSelector = true,
   onNotify = () => {},
 }) {
+  const pptEvents = useMemo(() => events.filter(isPptRequiredForEvent), [events]);
+
   const [internalEventId, setInternalEventId] = useState(
-    () => controlledEventId || events[0]?._id || events[0]?.id || ''
+    () =>
+      controlledEventId ||
+      pptEvents[0]?._id ||
+      pptEvents[0]?.id ||
+      events[0]?._id ||
+      events[0]?.id ||
+      ''
   );
-  const activeEventId = controlledEventId || internalEventId || events[0]?._id || events[0]?.id || '';
+  const selectableEvents = pptEvents.length > 0 ? pptEvents : events;
+  const activeEventId =
+    controlledEventId ||
+    (pptEvents.some((ev) => String(ev._id || ev.id) === String(internalEventId))
+      ? internalEventId
+      : pptEvents[0]?._id || pptEvents[0]?.id || internalEventId || events[0]?._id || events[0]?.id || '');
+
+  const activeEvent = useMemo(
+    () => events.find((ev) => String(ev._id || ev.id) === String(activeEventId)) || null,
+    [events, activeEventId]
+  );
+  const isActiveEventPptRequired = isPptRequiredForEvent(activeEvent);
 
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -55,6 +77,7 @@ export default function PptShortlistReviewPanel({
   const [isSendingEmails, setIsSendingEmails] = useState(false);
 
   const eventTeams = useMemo(() => {
+    if (!isActiveEventPptRequired) return [];
     return teams.filter((t) => {
       const tEventId = t.eventId?._id || t.eventId?.id || t.eventId || '';
       if (activeEventId && String(tEventId) !== String(activeEventId)) return false;
@@ -63,7 +86,7 @@ export default function PptShortlistReviewPanel({
         (t.submissionStatus && t.submissionStatus !== 'not_required');
       return hasSubmission || Boolean(activeEventId);
     });
-  }, [teams, activeEventId]);
+  }, [teams, activeEventId, isActiveEventPptRequired]);
 
   const filteredTeams = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -115,6 +138,10 @@ export default function PptShortlistReviewPanel({
   };
 
   const handleReviewDecision = async (team, nextStatus) => {
+    if (!isActiveEventPptRequired) {
+      onNotify('PPT submission is not required for this event.');
+      return;
+    }
     const teamId = team._id || team.id;
     const note = reviewNotes[teamId] ?? team.submissionReview?.feedback ?? '';
     setReviewingTeamId(teamId);
@@ -151,6 +178,10 @@ export default function PptShortlistReviewPanel({
   };
 
   const handleConfirmSendEmails = async () => {
+    if (!isActiveEventPptRequired) {
+      onNotify('PPT shortlist emails are only available for events that require PPT submissions.');
+      return;
+    }
     if (!activeEventId || selectedIds.length === 0) return;
     setIsSendingEmails(true);
     try {
@@ -199,7 +230,7 @@ export default function PptShortlistReviewPanel({
       <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3.5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap flex-1">
-            {showEventSelector && events.length > 0 && (
+            {showEventSelector && selectableEvents.length > 0 && (
               <select
                 value={activeEventId}
                 onChange={(e) => {
@@ -208,9 +239,10 @@ export default function PptShortlistReviewPanel({
                 }}
                 className="px-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 font-semibold focus:outline-none focus:border-[#FF6B00] cursor-pointer"
               >
-                {events.map((ev) => (
+                {selectableEvents.map((ev) => (
                   <option key={ev._id || ev.id} value={ev._id || ev.id}>
                     {ev.title}
+                    {!isPptRequiredForEvent(ev) ? ' (PPT Not Required)' : ''}
                   </option>
                 ))}
               </select>
@@ -287,7 +319,17 @@ export default function PptShortlistReviewPanel({
       </div>
 
       {/* Team Submission Cards */}
-      {filteredTeams.length === 0 ? (
+      {!isActiveEventPptRequired ? (
+        <div className="p-10 text-center rounded-2xl border border-slate-200 bg-white space-y-2">
+          <FileText className="w-9 h-9 text-slate-300 mx-auto" />
+          <p className="text-xs font-bold text-slate-800">
+            PPT Submission Is Not Required for {activeEvent?.title || 'This Event'}
+          </p>
+          <p className="text-[11.5px] text-slate-500 max-w-md mx-auto">
+            Shortlist review and confirmation emails only apply to events where PPT / presentation submission is enabled.
+          </p>
+        </div>
+      ) : filteredTeams.length === 0 ? (
         <div className="p-10 text-center rounded-2xl border border-slate-200 bg-white space-y-1.5">
           <FileText className="w-9 h-9 text-slate-300 mx-auto" />
           <p className="text-xs font-bold text-slate-700">No submissions match this filter</p>

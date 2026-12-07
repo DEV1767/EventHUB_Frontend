@@ -1783,28 +1783,30 @@ export default function FacultyDashboard({
                   type="button"
                   onClick={() => setRosterSubView('list')}
                   className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    rosterSubView === 'list'
+                    rosterSubView !== 'ppt' || !events.some((ev) => Boolean(ev?.submissionSettings?.isRequired || ev?.raw?.submissionSettings?.isRequired))
                       ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-xs'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   All Team Rosters ({teams.length})
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setRosterSubView('ppt')}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
-                    rosterSubView === 'ppt'
-                      ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>PPT Review &amp; Shortlist Emails</span>
-                </button>
+                {events.some((ev) => Boolean(ev?.submissionSettings?.isRequired || ev?.raw?.submissionSettings?.isRequired)) && (
+                  <button
+                    type="button"
+                    onClick={() => setRosterSubView('ppt')}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                      rosterSubView === 'ppt'
+                        ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-xs'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>PPT Review &amp; Shortlist Emails</span>
+                  </button>
+                )}
               </div>
 
-              {rosterSubView === 'ppt' ? (
+              {rosterSubView === 'ppt' && events.some((ev) => Boolean(ev?.submissionSettings?.isRequired || ev?.raw?.submissionSettings?.isRequired)) ? (
                 <PptShortlistReviewPanel
                   events={events}
                   teams={teams}

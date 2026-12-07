@@ -232,3 +232,19 @@ export async function removeMentorApi(eventId, mentorId) {
   });
   return handleResponse(response);
 }
+
+/**
+ * Pre-warm confirmed event teams into Redis for fast gate QR check-in (/api/v1/events/:id/load-event-data)
+ */
+export async function preloadEventDataApi(eventId) {
+  if (!eventId) return null;
+  const response = await fetch(`${BASE_URL}/${eventId}/load-event-data`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
