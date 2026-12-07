@@ -174,7 +174,7 @@ export default function FacultyDashboard({
       setCopiedEventId(eventId);
       setToastNotice('Copy ho gaya, WhatsApp pe daal do');
       setTimeout(() => setCopiedEventId(null), 2000);
-      setTimeout(() => setToastNotice(''), 3000);
+      setTimeout(() => setToastNotice(''), 5500);
     } catch {
       setToastNotice(`Share link: ${shareUrl}`);
       setTimeout(() => setToastNotice(''), 4000);

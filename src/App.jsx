@@ -75,7 +75,7 @@ export default function App() {
     setAppAlert({ message, type });
     setTimeout(() => {
       setAppAlert((prev) => (prev?.message === message ? null : prev));
-    }, 3500);
+    }, 5500);
   };
 
   const navigateToPath = (path) => {

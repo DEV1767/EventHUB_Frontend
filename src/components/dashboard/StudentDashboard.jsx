@@ -272,7 +272,7 @@ export default function StudentDashboard({
       setCopiedEventId(eventId);
       setUpdateFeedback('Copy ho gaya, WhatsApp pe daal do');
       setTimeout(() => setCopiedEventId(null), 2000);
-      setTimeout(() => setUpdateFeedback(''), 3000);
+      setTimeout(() => setUpdateFeedback(''), 5500);
     } catch {
       setUpdateFeedback(`Share link: ${shareUrl}`);
       setTimeout(() => setUpdateFeedback(''), 4000);
@@ -909,7 +909,7 @@ export default function StudentDashboard({
     // Switch to passes tab
     setActiveTab('passes');
     setUpdateFeedback('Team set! Ab kaam kaun karega?');
-    setTimeout(() => setUpdateFeedback(''), 3500);
+    setTimeout(() => setUpdateFeedback(''), 5500);
   };
 
   return (

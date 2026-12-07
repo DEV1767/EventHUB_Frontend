@@ -39,7 +39,7 @@ export default function GlobalHomePage({
 
   const showToast = (message, type = 'success') => {
     setToastAlert({ message, type });
-    setTimeout(() => setToastAlert((prev) => (prev?.message === message ? null : prev)), 2800);
+    setTimeout(() => setToastAlert((prev) => (prev?.message === message ? null : prev)), 5500);
   };
 
   const handleShareEvent = async (event) => {
