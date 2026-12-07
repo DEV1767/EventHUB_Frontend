@@ -18,8 +18,25 @@ import {
   Flashlight
 } from 'lucide-react';
 import { verifyQrCheckInApi } from '../../api/teams';
+import jsQR from 'jsqr';
 
-const SAMPLE_PASSES = [];
+const extractTicketLabel = (rawCode, teamData) => {
+  if (teamData?.registrationNumber) return teamData.registrationNumber;
+  if (teamData?.ticketId) return teamData.ticketId;
+  if (typeof rawCode === 'string') {
+    const trimmed = rawCode.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        return parsed.reg || parsed.regNo || parsed.registrationNumber || trimmed;
+      } catch {
+        return trimmed;
+      }
+    }
+    return trimmed;
+  }
+  return '';
+};
 
 export default function QrCheckInModal({
   isOpen,
@@ -38,8 +55,10 @@ export default function QrCheckInModal({
   const [recentCheckIns, setRecentCheckIns] = useState([]);
 
   const videoRef = useRef(null);
+  const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const scanIntervalRef = useRef(null);
+  const isVerifyingRef = useRef(false);
   const lastScanRef = useRef({ code: '', at: 0 });
   const isMountedRef = useRef(true);
 
@@ -100,8 +119,8 @@ export default function QrCheckInModal({
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => {});
         setCameraActive(true);
+        await videoRef.current.play().catch(() => {});
         startBarcodeDetection();
       } else {
         stream.getTracks().forEach((track) => track.stop());
@@ -143,33 +162,106 @@ export default function QrCheckInModal({
     setCameraActive(false);
   };
 
-  // Barcode / QR continuous scan loop using native BarcodeDetector if available
-  const startBarcodeDetection = () => {
-    if (!('BarcodeDetector' in window)) return;
-    try {
-      const detector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39'] });
-      scanIntervalRef.current = setInterval(async () => {
-        if (!videoRef.current || videoRef.current.readyState < 2) return;
-        try {
-          const barcodes = await detector.detect(videoRef.current);
-          if (barcodes && barcodes.length > 0) {
-            const rawValue = (barcodes[0].rawValue || '').trim();
-            const now = Date.now();
-            if (
-              rawValue &&
-              (rawValue !== lastScanRef.current.code || now - lastScanRef.current.at > 3000)
-            ) {
-              lastScanRef.current = { code: rawValue, at: now };
-              handleVerifyPass(rawValue);
-            }
-          }
-        } catch {
-          // Frame analysis skipped
-        }
-      }, 450);
-    } catch (e) {
-      console.warn('BarcodeDetector not initialized:', e);
+  // Continuous QR / barcode detection using native BarcodeDetector (when QR is supported) + universal jsQR canvas fallback
+  const startBarcodeDetection = async () => {
+    if (scanIntervalRef.current) {
+      clearInterval(scanIntervalRef.current);
+      scanIntervalRef.current = null;
     }
+
+    let nativeDetector = null;
+    if ('BarcodeDetector' in window) {
+      try {
+        const formats =
+          typeof window.BarcodeDetector.getSupportedFormats === 'function'
+            ? await window.BarcodeDetector.getSupportedFormats()
+            : ['qr_code'];
+        if (Array.isArray(formats) && formats.includes('qr_code')) {
+          nativeDetector = new window.BarcodeDetector({
+            formats: formats.filter((f) => ['qr_code', 'code_128', 'code_39'].includes(f))
+          });
+        }
+      } catch {
+        nativeDetector = null;
+      }
+    }
+
+    if (!canvasRef.current) {
+      canvasRef.current = document.createElement('canvas');
+    }
+
+    const handleDetectedValue = (rawValue) => {
+      const cleaned = (rawValue || '').trim();
+      if (!cleaned || isVerifyingRef.current) return;
+      const now = Date.now();
+      if (cleaned !== lastScanRef.current.code || now - lastScanRef.current.at > 3500) {
+        lastScanRef.current = { code: cleaned, at: now };
+        handleVerifyPass(cleaned);
+      }
+    };
+
+    const decodeWithJsQr = (video) => {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return null;
+
+      // Scale down very large camera feeds so dense QR payloads remain crisp and decode in a few ms
+      const maxDim = 960;
+      const scale = Math.min(1, maxDim / Math.max(vw, vh));
+      const width = Math.max(1, Math.round(vw * scale));
+      const height = Math.max(1, Math.round(vh * scale));
+
+      const canvas = canvasRef.current;
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
+
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (!ctx) return null;
+
+      ctx.drawImage(video, 0, 0, width, height);
+      const imageData = ctx.getImageData(0, 0, width, height);
+      const result = jsQR(imageData.data, width, height, {
+        inversionAttempts: 'attemptBoth'
+      });
+      return result?.data || null;
+    };
+
+    let frameBusy = false;
+    scanIntervalRef.current = setInterval(async () => {
+      const video = videoRef.current;
+      if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+      if (frameBusy || isVerifyingRef.current) return;
+
+      frameBusy = true;
+      try {
+        let detected = null;
+
+        if (nativeDetector) {
+          try {
+            const barcodes = await nativeDetector.detect(video);
+            if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+              detected = barcodes[0].rawValue;
+            }
+          } catch {
+            nativeDetector = null; // Fall back purely to jsQR if native detector fails
+          }
+        }
+
+        if (!detected) {
+          detected = decodeWithJsQr(video);
+        }
+
+        if (detected) {
+          handleDetectedValue(detected);
+        }
+      } catch {
+        // Frame analysis skipped
+      } finally {
+        frameBusy = false;
+      }
+    }, 250);
   };
 
   const toggleCameraFacing = () => {
@@ -179,8 +271,9 @@ export default function QrCheckInModal({
   // Verify pass by Ticket ID / QR Payload
   const handleVerifyPass = async (queryCode) => {
     const code = (queryCode || manualInput).trim();
-    if (!code || isVerifying) return;
+    if (!code || isVerifyingRef.current) return;
 
+    isVerifyingRef.current = true;
     setIsVerifying(true);
     setVerificationResult(null);
 
@@ -190,10 +283,18 @@ export default function QrCheckInModal({
         const teamData = res.data?.team || res.data || res.team;
         const resultObj = {
           success: true,
-          ticketId: code,
+          ticketId: extractTicketLabel(code, teamData),
           teamName: teamData.teamname || teamData.teamName || 'Registered Team',
-          leadName: teamData.leadname || teamData.leadName || 'Verified Participant',
-          collegeId: teamData.collegeid || teamData.collegeId || '',
+          leadName:
+            teamData.leaderName ||
+            teamData.leadname ||
+            teamData.leadName ||
+            'Verified Participant',
+          collegeId:
+            teamData.collegeid ||
+            teamData.collegeId ||
+            teamData.leaderPhone ||
+            '',
           department: teamData.department || 'CAMPUS',
           membersCount: teamData.members?.length || 1,
           alreadyCheckedIn: res?.data?.alreadyCheckedIn || false,
@@ -206,7 +307,7 @@ export default function QrCheckInModal({
       } else {
         setVerificationResult({
           success: false,
-          ticketId: code,
+          ticketId: extractTicketLabel(code),
           message: 'No registered team found with this QR pass.',
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         });
@@ -214,11 +315,12 @@ export default function QrCheckInModal({
     } catch (err) {
       setVerificationResult({
         success: false,
-        ticketId: code,
+        ticketId: extractTicketLabel(code),
         message: err.message || 'Invalid or unregistered ticket QR pass.',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
     } finally {
+      isVerifyingRef.current = false;
       setIsVerifying(false);
     }
   };
@@ -325,7 +427,16 @@ export default function QrCheckInModal({
                       </div>
                     </div>
 
-                    {/* Camera Control Overlay Buttons */}
+                    {/* Camera Status & Control Overlay */}
+                    <div className="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-full bg-slate-900/80 border border-slate-700 text-[11px] font-mono text-white backdrop-blur-md">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          isVerifying ? 'bg-amber-400 animate-ping' : 'bg-emerald-400 animate-pulse'
+                        }`}
+                      />
+                      <span>{isVerifying ? 'Verifying Pass...' : 'Scanning for QR...'}</span>
+                    </div>
+
                     <div className="absolute top-3 right-3 flex items-center gap-2">
                       <button
                         type="button"
@@ -442,7 +553,8 @@ export default function QrCheckInModal({
                           </span>
                         </div>
                         <p className="text-xs text-slate-600 font-mono mt-0.5">
-                          Pass ID: {verificationResult.ticketId} • Lead: {verificationResult.leadName} ({verificationResult.collegeId})
+                          Pass ID: {verificationResult.ticketId} • Lead: {verificationResult.leadName}
+                          {verificationResult.collegeId ? ` (${verificationResult.collegeId})` : ''}
                         </p>
                       </div>
                     </div>
