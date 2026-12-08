@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import HangingLanyardCard from './HangingLanyardCard';
 import { MadeWithTeamAttribution } from './components/global/GlobalWatermarkFooter';
-import { compressImage } from './utils/imageCompressor';
+import { prepareConstrainedImage } from './utils/imageCompressor';
 import { sendOtp, verifyOtp, registerUser, loginUser } from './api/auth';
 import {
   ChevronLeft,
@@ -239,10 +239,9 @@ export default function Auth({
         otpRefs.current[0]?.focus();
       }, 100);
     } catch (err) {
-      const isOtpLimit = err?.statusCode === 429 || /limit|too many|allowed every/i.test(err?.message || '');
       setRegisterErrors((prev) => ({
         ...prev,
-        email: isOtpLimit ? 'Bas kar bhai, itne OTP mat bhej' : (err.message || 'Failed to send OTP to your email'),
+        email: err.message || 'Failed to send OTP to your email',
       }));
     } finally {
       setOtpLoading(false);
@@ -322,8 +321,7 @@ export default function Auth({
       startOtpCountdown(res?.data?.cooldownSeconds || 60);
       otpRefs.current[0]?.focus();
     } catch (err) {
-      const isOtpLimit = err?.statusCode === 429 || /limit|too many|allowed every/i.test(err?.message || '');
-      setOtpError(isOtpLimit ? 'Bas kar bhai, itne OTP mat bhej' : (err.message || 'Failed to resend OTP'));
+      setOtpError(err.message || 'Failed to resend OTP');
     } finally {
       setOtpLoading(false);
     }
@@ -355,8 +353,14 @@ export default function Auth({
     let finalFile = file;
     if (file.type && file.type.startsWith('image/')) {
       try {
-        finalFile = await compressImage(file, { maxWidth: 960, maxHeight: 960, targetMaxKB: 180, targetMinKB: 80 });
-      } catch {}
+        finalFile = await prepareConstrainedImage(file, { maxKB: 200, maxWidth: 960, maxHeight: 960 });
+      } catch (err) {
+        setRegisterErrors((prev) => ({
+          ...prev,
+          idProof: err?.message || 'Image size must not exceed 200KB',
+        }));
+        return;
+      }
     }
 
     setIdProofFile(finalFile);

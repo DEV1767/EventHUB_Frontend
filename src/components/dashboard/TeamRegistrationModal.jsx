@@ -16,7 +16,7 @@ import {
   UtensilsCrossed
 } from 'lucide-react';
 import { registerForEvent } from '../../api/teams';
-import { compressImage } from '../../utils/imageCompressor';
+import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
 export default function TeamRegistrationModal({
   isOpen,
@@ -567,10 +567,13 @@ export default function TeamRegistrationModal({
                       const f = e.target.files?.[0];
                       if (f) {
                         try {
-                          const compressed = await compressImage(f, { maxWidth: 960, maxHeight: 960, targetMaxKB: 180, targetMinKB: 80 });
+                          const compressed = await prepareConstrainedImage(f, { maxKB: 200, maxWidth: 960, maxHeight: 960 });
                           setSelectedIdCardFile(compressed);
-                        } catch {
-                          setSelectedIdCardFile(f);
+                          setErrorMsg('');
+                        } catch (err) {
+                          setSelectedIdCardFile(null);
+                          setErrorMsg(err?.message || 'ID card image must not exceed 200KB.');
+                          e.target.value = '';
                         }
                       }
                     }}

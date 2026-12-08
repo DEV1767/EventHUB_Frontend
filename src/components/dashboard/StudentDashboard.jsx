@@ -62,7 +62,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture, uploadIdCard } from '../../api/auth';
-import { compressImage } from '../../utils/imageCompressor';
+import { prepareConstrainedImage } from '../../utils/imageCompressor';
 import { fetchAllEvents } from '../../api/events';
 import { fetchEventExpensesApi } from '../../api/expenses';
 import { fetchMyRegistrations, verifyQrCheckInApi, fetchEventTeamsApi } from '../../api/teams';
@@ -270,7 +270,7 @@ export default function StudentDashboard({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedEventId(eventId);
-      setUpdateFeedback('Copy ho gaya, WhatsApp pe daal do');
+      setUpdateFeedback('Shareable event link copied to clipboard!');
       setTimeout(() => setCopiedEventId(null), 2000);
       setTimeout(() => setUpdateFeedback(''), 5500);
     } catch {
@@ -507,7 +507,7 @@ export default function StudentDashboard({
       try {
         setIsUploadingIdCard(true);
         setUpdateFeedback('Optimizing and compressing ID card image...');
-        const compressed = await compressImage(file, { maxWidth: 960, maxHeight: 960, targetMaxKB: 180, targetMinKB: 80 });
+        const compressed = await prepareConstrainedImage(file, { maxKB: 200, maxWidth: 960, maxHeight: 960 });
 
         const reader = new FileReader();
         reader.onload = (uploadEvent) => {
@@ -542,7 +542,7 @@ export default function StudentDashboard({
     if (file) {
       try {
         setUpdateFeedback('Optimizing profile photo...');
-        const compressed = await compressImage(file, { maxWidth: 600, maxHeight: 600, targetMaxKB: 150, targetMinKB: 60 });
+        const compressed = await prepareConstrainedImage(file, { maxKB: 200, maxWidth: 600, maxHeight: 600 });
 
         const reader = new FileReader();
         reader.onload = (uploadEvent) => {
@@ -908,7 +908,7 @@ export default function StudentDashboard({
 
     // Switch to passes tab
     setActiveTab('passes');
-    setUpdateFeedback('Team set! Ab kaam kaun karega?');
+    setUpdateFeedback('Team registered successfully!');
     setTimeout(() => setUpdateFeedback(''), 5500);
   };
 

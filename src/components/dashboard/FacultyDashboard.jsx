@@ -68,6 +68,7 @@ import { updateUserProfile, updateProfilePicture } from '../../api/auth';
 import { fetchApproverQueueApi, decideExpenseApi, settleExpenseApi } from '../../api/expenses';
 import { fetchAllEvents, deleteEventApi, preloadEventDataApi } from '../../api/events';
 import { fetchEventTeamsApi, fetchTeamWinnerBankApi } from '../../api/teams';
+import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
 export default function FacultyDashboard({
   user,
@@ -172,7 +173,7 @@ export default function FacultyDashboard({
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopiedEventId(eventId);
-      setToastNotice('Copy ho gaya, WhatsApp pe daal do');
+      setToastNotice('Shareable event link copied to clipboard!');
       setTimeout(() => setCopiedEventId(null), 2000);
       setTimeout(() => setToastNotice(''), 5500);
     } catch {
@@ -522,15 +523,21 @@ export default function FacultyDashboard({
     }
   };
 
-  // Profile Avatar Upload
+  // Profile Avatar Upload (restricted to <= 200KB)
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const localUrl = URL.createObjectURL(file);
-    setProfileAvatar(localUrl);
-    setUpdateFeedback('Uploading photo to server...');
+    setUpdateFeedback('Optimizing profile photo...');
     try {
-      const res = await updateProfilePicture(file);
+      const compressed = await prepareConstrainedImage(file, {
+        maxKB: 200,
+        maxWidth: 600,
+        maxHeight: 600,
+      });
+      const localUrl = URL.createObjectURL(compressed);
+      setProfileAvatar(localUrl);
+      setUpdateFeedback('Uploading photo to server...');
+      const res = await updateProfilePicture(compressed);
       const cloudUrl = res?.data?.profilePicture?.url || res?.data?.url;
       if (cloudUrl) {
         setProfileAvatar(cloudUrl);
@@ -547,9 +554,10 @@ export default function FacultyDashboard({
       setUpdateFeedback('Profile photo updated successfully!');
     } catch (err) {
       console.warn('Backend avatar upload notice:', err.message);
-      setUpdateFeedback(err.message || 'Photo upload notice');
+      setUpdateFeedback(err.message || 'Image size must not exceed 200KB.');
     }
-    setTimeout(() => setUpdateFeedback(''), 3500);
+    e.target.value = '';
+    setTimeout(() => setUpdateFeedback(''), 5500);
   };
 
   // Open Form Builder for new event

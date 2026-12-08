@@ -13,6 +13,7 @@ import {
   Tag
 } from 'lucide-react';
 import { submitExpenseClaimApi } from '../../api/expenses';
+import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
 const EXPENSE_CATEGORIES = [
   'Food',
@@ -75,22 +76,33 @@ export default function FileExpenseClaimModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg('File size exceeds 5MB limit. Please upload a smaller receipt.');
+    if (!file.type.startsWith('image/') && file.size > 5 * 1024 * 1024) {
+      setErrorMsg('PDF receipt size exceeds 5MB limit.');
       return;
     }
 
-    setBillFile(file);
+    let finalFile = file;
+    if (file.type.startsWith('image/')) {
+      try {
+        finalFile = await prepareConstrainedImage(file, { maxKB: 200, maxWidth: 1200, maxHeight: 1200 });
+      } catch (err) {
+        setErrorMsg(err?.message || 'Receipt image must not exceed 200KB.');
+        e.target.value = '';
+        return;
+      }
+    }
+
+    setBillFile(finalFile);
     setErrorMsg('');
 
-    if (file.type.startsWith('image/')) {
+    if (finalFile.type.startsWith('image/')) {
       const reader = new FileReader();
       reader.onload = () => setBillPreview(reader.result);
-      reader.readAsDataURL(file);
+      reader.readAsDataURL(finalFile);
     } else {
       setBillPreview(null);
     }

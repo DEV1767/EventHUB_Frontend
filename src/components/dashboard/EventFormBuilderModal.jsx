@@ -34,7 +34,7 @@ import {
   Link
 } from 'lucide-react';
 import { createEventApi, updateEventApi } from '../../api/events';
-import { compressImage } from '../../utils/imageCompressor';
+import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
 // Canonical Categories directly matching backend Mongoose EventSchema & Joi validator
 const DB_CATEGORIES = [
@@ -220,11 +220,10 @@ export default function EventFormBuilderModal({
     probeImg.src = objectUrl;
 
     try {
-      const compressed = await compressImage(file, {
+      const compressed = await prepareConstrainedImage(file, {
+        maxKB: 200,
         maxWidth: 1280,
         maxHeight: 720,
-        targetMaxKB: 250,
-        targetMinKB: 100,
       });
       setBannerFile(compressed);
       const reader = new FileReader();
@@ -232,13 +231,12 @@ export default function EventFormBuilderModal({
         setBannerPreview(reader.result);
       };
       reader.readAsDataURL(compressed);
-    } catch {
-      setBannerFile(file);
-      const reader = new FileReader();
-      reader.onload = () => {
-        setBannerPreview(reader.result);
-      };
-      reader.readAsDataURL(file);
+    } catch (err) {
+      setBannerSizeNote({
+        type: 'warn',
+        text: err?.message || 'Banner image must not exceed 200KB.',
+      });
+      e.target.value = '';
     }
   };
 
