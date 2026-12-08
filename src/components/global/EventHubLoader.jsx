@@ -145,61 +145,27 @@ export function ToastAlert({ alert, onClose }) {
   );
 }
 
-const EXTENDED_WAIT_LINES = [
-  'Ruko zara, sabar karo...',
-  'Abhi aaya, bas 2 min pakka',
-  'Bas ho gaya, 99.9% pe atka nahi hai',
-  'Chill maro, apna hi app hai',
-  'Traffic zyada hai gate pe, nikal rahe hai',
-];
-
-const pickRandomLineIndex = (excludeIdx = -1) => {
-  if (EXTENDED_WAIT_LINES.length <= 1) return 0;
-  let next = Math.floor(Math.random() * EXTENDED_WAIT_LINES.length);
-  if (next === excludeIdx) {
-    next = (next + 1) % EXTENDED_WAIT_LINES.length;
-  }
-  return next;
-};
-
 /**
  * Global non-blocking loading animation bar + friendly status pill
  */
 export function BackendActivityIndicator() {
   const { isLoading, startedAt } = useBackendActivity();
-  const [waitStage, setWaitStage] = useState('quick'); // 'quick' | 'preparing' | 'extended'
-  const [lineIdx, setLineIdx] = useState(() => pickRandomLineIndex());
+  const [isExtendedWait, setIsExtendedWait] = useState(false);
 
   useEffect(() => {
     if (!isLoading || !startedAt) {
-      setWaitStage('quick');
+      setIsExtendedWait(false);
       return;
     }
 
-    const elapsed = Date.now() - startedAt;
-    const prepDelay = Math.max(0, 3000 - elapsed);
-    const extDelay = Math.max(0, 5000 - elapsed);
-
-    const prepTimer = setTimeout(() => setWaitStage('preparing'), prepDelay);
-    const extTimer = setTimeout(() => {
-      setLineIdx((prev) => pickRandomLineIndex(prev));
-      setWaitStage('extended');
-    }, extDelay);
-
-    return () => {
-      clearTimeout(prepTimer);
-      clearTimeout(extTimer);
-    };
+    const remaining = Math.max(0, 3000 - (Date.now() - startedAt));
+    const timer = setTimeout(() => {
+      setIsExtendedWait(true);
+    }, remaining);
+    return () => clearTimeout(timer);
   }, [isLoading, startedAt]);
 
   if (!isLoading) return null;
-
-  let pillText = 'Just a sec...';
-  if (waitStage === 'preparing') {
-    pillText = 'Just a sec, we are getting things ready for you';
-  } else if (waitStage === 'extended') {
-    pillText = EXTENDED_WAIT_LINES[lineIdx];
-  }
 
   return (
     <div aria-live="polite" aria-busy="true">
@@ -216,7 +182,11 @@ export function BackendActivityIndicator() {
             <span className="w-1 h-full rounded-full bg-amber-400 animate-eq-2" />
             <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-3" />
           </span>
-          <span className="text-center leading-snug">{pillText}</span>
+          <span className="text-center leading-snug">
+            {isExtendedWait
+              ? 'Just a sec, we are getting things ready for you'
+              : 'Just a sec...'}
+          </span>
         </div>
       </div>
     </div>

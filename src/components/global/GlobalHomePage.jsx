@@ -62,7 +62,7 @@ export default function GlobalHomePage({
 
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showToast('Copy ho gaya, WhatsApp pe daal do');
+      showToast('Shareable event link copied to clipboard!');
     } catch {
       showToast(`Share link: ${shareUrl}`);
     }
