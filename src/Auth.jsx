@@ -412,7 +412,7 @@ export default function Auth({
       setOtpDigits(['', '', '', '', '', '']);
       setIsOtpSent(true);
       startOtpCountdown(res?.data?.cooldownSeconds || 60);
-      onNotify?.(`6-digit verification OTP sent to ${registerEmail.trim()}`, 'success');
+      onNotify?.(`6-digit verification OTP sent to ${registerEmail.trim()}. Check your inbox or spam folder.`, 'success');
       setTimeout(() => {
         otpRefs.current[0]?.focus();
       }, 100);
@@ -502,7 +502,7 @@ export default function Auth({
     try {
       const res = await sendOtp(registerEmail.trim());
       startOtpCountdown(res?.data?.cooldownSeconds || 60);
-      onNotify?.(`New OTP sent to ${registerEmail.trim()}`, 'success');
+      onNotify?.(`New OTP sent to ${registerEmail.trim()}. Check your inbox or spam folder.`, 'success');
       otpRefs.current[0]?.focus();
     } catch (err) {
       const msg = err.message || 'Failed to resend OTP';
@@ -1230,6 +1230,9 @@ export default function Auth({
 
                         <p className="text-[11px] text-gray-600 leading-tight">
                           Enter the 6-digit code sent to <span className="font-semibold text-gray-900">{registerEmail}</span>
+                        </p>
+                        <p className="text-[10.5px] text-gray-500 leading-tight">
+                          Check your spam/junk folder too if you don&apos;t see it in your inbox.
                         </p>
 
                         {/* 6 Auto-Advancing Input Boxes */}
