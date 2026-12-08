@@ -327,7 +327,7 @@ export default function Auth({
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [isOtpSent, setIsOtpSent] = useState(false);
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
-  const [otpTimer, setOtpTimer] = useState(30);
+  const [otpTimer, setOtpTimer] = useState(0);
   const [canResendOtp, setCanResendOtp] = useState(false);
   const [otpError, setOtpError] = useState('');
   const [otpLoading, setOtpLoading] = useState(false);
@@ -394,7 +394,11 @@ export default function Auth({
       return;
     }
 
-    if (otpLoading || (otpTimer > 0 && !canResendOtp)) return;
+    if (otpLoading) return;
+    if (isOtpSent && otpTimer > 0 && !canResendOtp) {
+      onNotify?.(`Please wait ${otpTimer}s before resending OTP.`, 'info');
+      return;
+    }
     setRegisterErrors((prev) => {
       const copy = { ...prev };
       delete copy.email;
@@ -742,6 +746,12 @@ export default function Auth({
       }, 1500);
     } catch (err) {
       const msg = err.message || 'Registration failed. Please check your details.';
+      if (/otp.*(expired|invalid|not requested)/i.test(msg)) {
+        setIsEmailVerified(false);
+        setIsOtpSent(false);
+        setOtpTimer(0);
+        setCanResendOtp(false);
+      }
       setRegisterErrors({
         server: msg,
       });
@@ -1140,6 +1150,14 @@ export default function Auth({
                         value={registerEmail}
                         onChange={(e) => {
                           setRegisterEmail(e.target.value);
+                          if (isOtpSent) {
+                            if (otpTimerRef.current) clearInterval(otpTimerRef.current);
+                            setIsOtpSent(false);
+                            setOtpTimer(0);
+                            setCanResendOtp(false);
+                            setOtpDigits(['', '', '', '', '', '']);
+                            setOtpError('');
+                          }
                           if (registerErrors.email) {
                             setRegisterErrors((prev) => {
                               const c = { ...prev };
@@ -1166,8 +1184,12 @@ export default function Auth({
                           <button
                             type="button"
                             onClick={() => {
+                              if (otpTimerRef.current) clearInterval(otpTimerRef.current);
                               setIsEmailVerified(false);
                               setIsOtpSent(false);
+                              setOtpTimer(0);
+                              setCanResendOtp(false);
+                              setOtpError('');
                               setOtpDigits(['', '', '', '', '', '']);
                             }}
                             className="text-[11px] text-gray-400 hover:text-[#FF6B00] font-medium px-2 py-1 hover:underline cursor-pointer"
@@ -1179,9 +1201,10 @@ export default function Auth({
                           <button
                             type="button"
                             onClick={handleSendOtp}
-                            className="px-3 py-1.5 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] active:scale-95 text-white text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center gap-1"
+                            disabled={otpLoading || (isOtpSent && otpTimer > 0 && !canResendOtp)}
+                            className="px-3 py-1.5 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] active:scale-95 text-white text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center gap-1 disabled:opacity-60 disabled:cursor-not-allowed"
                           >
-                            <span>{isOtpSent ? 'Resend' : 'Verify'}</span>
+                            <span>{otpLoading && !isOtpSent ? 'Sending...' : isOtpSent ? 'Resend' : 'Verify'}</span>
                           </button>
                         )}
                       </div>
