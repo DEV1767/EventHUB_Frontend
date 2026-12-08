@@ -412,7 +412,7 @@ export default function Auth({
       setOtpDigits(['', '', '', '', '', '']);
       setIsOtpSent(true);
       startOtpCountdown(res?.data?.cooldownSeconds || 60);
-      onNotify?.(`6-digit verification OTP sent to ${registerEmail.trim()}. Check your inbox or spam folder.`, 'success');
+      onNotify?.(`OTP sent to ${registerEmail.trim()} — check inbox or spam`, 'success');
       setTimeout(() => {
         otpRefs.current[0]?.focus();
       }, 100);
@@ -502,7 +502,7 @@ export default function Auth({
     try {
       const res = await sendOtp(registerEmail.trim());
       startOtpCountdown(res?.data?.cooldownSeconds || 60);
-      onNotify?.(`New OTP sent to ${registerEmail.trim()}. Check your inbox or spam folder.`, 'success');
+      onNotify?.(`New OTP sent to ${registerEmail.trim()} — check inbox or spam`, 'success');
       otpRefs.current[0]?.focus();
     } catch (err) {
       const msg = err.message || 'Failed to resend OTP';

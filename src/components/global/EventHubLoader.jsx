@@ -126,10 +126,10 @@ export function ToastAlert({ alert, onClose }) {
     <div className="fixed bottom-5 inset-x-4 z-[80] flex justify-center pointer-events-none">
       <div
         role="alert"
-        className={`pointer-events-auto w-auto max-w-full sm:max-w-md px-4 py-2.5 rounded-2xl sm:rounded-full border shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-bold animate-view-fade ${current.wrap}`}
+        className={`pointer-events-auto w-auto max-w-[92vw] sm:max-w-lg px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center gap-2.5 text-xs sm:text-[13px] font-semibold animate-view-fade ${current.wrap}`}
       >
         {current.icon}
-        <span className="leading-snug break-words">{alert.message}</span>
+        <span className="leading-snug break-words min-w-0">{alert.message}</span>
         {onClose && (
           <button
             type="button"
