@@ -65,7 +65,12 @@ import {
   Share2,
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture } from '../../api/auth';
-import { fetchApproverQueueApi, decideExpenseApi, settleExpenseApi } from '../../api/expenses';
+import {
+  fetchApproverQueueApi,
+  fetchEventExpensesApi,
+  decideExpenseApi,
+  settleExpenseApi,
+} from '../../api/expenses';
 import { fetchAllEvents, deleteEventApi, preloadEventDataApi } from '../../api/events';
 import { fetchEventTeamsApi, fetchTeamWinnerBankApi } from '../../api/teams';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
@@ -304,46 +309,126 @@ export default function FacultyDashboard({
   const [coordinatorsModalEvent, setCoordinatorsModalEvent] = useState(null);
   const [mentorsModalEvent, setMentorsModalEvent] = useState(null);
   const [selectedBudgetEventId, setSelectedBudgetEventId] = useState('');
+  const [liveBudgetByEventId, setLiveBudgetByEventId] = useState({});
   const [agentSelectedEventId, setAgentSelectedEventId] = useState('');
 
+  const getClaimEventId = (claim) =>
+    String(
+      claim?.eventId?._id ||
+        claim?.eventId?.id ||
+        (typeof claim?.eventId === 'string' ? claim.eventId : '') ||
+        claim?.event?._id ||
+        claim?.event?.id ||
+        ''
+    );
+
   // Selected event for budget scoping
-  const selectedBudgetEvent =
-    events.find((e) => (e._id || e.id) === selectedBudgetEventId) ||
-    (events.length > 0 ? events[0] : null);
+  const selectedBudgetEvent = selectedBudgetEventId
+    ? events.find((e) => String(e._id || e.id) === String(selectedBudgetEventId)) || null
+    : (events.length > 0 ? events[0] : null);
 
-  // Sync live approver queue from Express backend
-  useEffect(() => {
-    let isMounted = true;
-    fetchApproverQueueApi('pending')
-      .then((res) => {
-        if (isMounted && Array.isArray(res?.data)) {
-          setExpenseClaims(res.data);
+  // Sync live expense claims + DB budget summaries across faculty's events
+  const refreshBudgetExpenses = async (eventList = events) => {
+    try {
+      const targetEvents = Array.isArray(eventList) && eventList.length > 0 ? eventList : [];
+      if (targetEvents.length > 0) {
+        const results = await Promise.allSettled(
+          targetEvents.map((ev) => fetchEventExpensesApi(ev._id || ev.id))
+        );
+        const mergedClaims = [];
+        const seenIds = new Set();
+        const nextBudgetMap = {};
+
+        results.forEach((r, idx) => {
+          if (r.status !== 'fulfilled' || !r.value?.data) return;
+          const ev = targetEvents[idx];
+          const evId = String(ev._id || ev.id);
+          const { expenses: evExpenses, budgetSummary } = r.value.data;
+
+          if (budgetSummary) {
+            nextBudgetMap[evId] = {
+              totalAllocated: Number(budgetSummary.totalAllocated || 0),
+              totalSpent: Number(budgetSummary.totalSpent || 0),
+              categories: (budgetSummary.categories || []).map((c) => ({
+                name: c.name,
+                allocatedAmount: Number(c.allocatedAmount || 0),
+                spentAmount: Number(c.spentAmount || 0),
+              })),
+            };
+          }
+
+          if (Array.isArray(evExpenses)) {
+            evExpenses.forEach((item) => {
+              const cid = String(item._id || item.id);
+              if (!seenIds.has(cid)) {
+                seenIds.add(cid);
+                mergedClaims.push({
+                  ...item,
+                  eventName: item.eventName || item.eventId?.title || ev.title,
+                });
+              }
+            });
+          }
+        });
+
+        setExpenseClaims(mergedClaims.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0)));
+        if (Object.keys(nextBudgetMap).length > 0) {
+          setLiveBudgetByEventId((prev) => ({ ...prev, ...nextBudgetMap }));
         }
-      })
-      .catch(() => {});
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+        return;
+      }
 
-  // Budget calculations based on selected event
-  const activeBudgetConfig = selectedBudgetEvent?.budget || null;
-  const totalAllocatedBudget = Number(activeBudgetConfig?.totalAllocated) || (typeof selectedBudgetEvent?.budget === 'number' ? selectedBudgetEvent.budget : 0);
+      const res = await fetchApproverQueueApi('all');
+      if (Array.isArray(res?.data)) {
+        setExpenseClaims(res.data);
+      }
+    } catch (err) {
+      console.warn('Expense ledger sync notice:', err.message);
+    }
+  };
 
-  // Filter claims by selected event (or all if no specific event selected)
+  useEffect(() => {
+    refreshBudgetExpenses(events);
+  }, [events.length, activeTab === 'expenses']);
+
+  // Budget calculations based on selected event (or aggregate across all events when "All Events" selected)
+  const getEventBudget = (ev) => {
+    if (!ev) return null;
+    const evId = String(ev._id || ev.id || '');
+    return liveBudgetByEventId[evId] || (typeof ev.budget === 'object' ? ev.budget : null);
+  };
+
+  const activeBudgetConfig = selectedBudgetEventId
+    ? getEventBudget(selectedBudgetEvent)
+    : null;
+
+  const totalAllocatedBudget = selectedBudgetEventId
+    ? Number(activeBudgetConfig?.totalAllocated) ||
+      (typeof selectedBudgetEvent?.budget === 'number' ? selectedBudgetEvent.budget : 0)
+    : events.reduce((sum, ev) => {
+        const b = getEventBudget(ev);
+        return sum + (Number(b?.totalAllocated) || (typeof ev.budget === 'number' ? ev.budget : 0));
+      }, 0);
+
   const relevantClaims = selectedBudgetEventId
-    ? expenseClaims.filter((c) => (c.eventId || c.event?._id || c.event?.id) === selectedBudgetEventId)
+    ? expenseClaims.filter((c) => getClaimEventId(c) === String(selectedBudgetEventId))
     : expenseClaims;
 
   const approvedClaims = relevantClaims.filter(
-    (c) => c.approvalStatus === 'approved' || c.approvalStatus === 'reimbursed'
+    (c) =>
+      c.approvalStatus === 'approved' ||
+      c.approvalStatus === 'reimbursed' ||
+      c.paymentStatus === 'paid'
   );
-  const totalApprovedSpending = approvedClaims.reduce(
+  const claimsApprovedSpending = approvedClaims.reduce(
     (acc, c) => acc + Number(c.approvedAmount || c.requestedAmount || 0),
     0
   );
+  const dbTotalSpent = selectedBudgetEventId
+    ? Number(activeBudgetConfig?.totalSpent || 0)
+    : events.reduce((sum, ev) => sum + Number(getEventBudget(ev)?.totalSpent || 0), 0);
   const totalAllocated = totalAllocatedBudget;
-  const totalSpent = totalApprovedSpending;
+  const totalSpent = claimsApprovedSpending > 0 ? claimsApprovedSpending : dbTotalSpent;
   const remainingBudget = Math.max(0, totalAllocated - totalSpent);
   const overallUtilization = totalAllocated > 0 ? Number(((totalSpent / totalAllocated) * 100).toFixed(1)) : 0;
   const isBudgetAlarmTriggered = overallUtilization >= 90;
@@ -351,20 +436,33 @@ export default function FacultyDashboard({
   const pendingClaimsCount = pendingClaims.length;
 
   const categoryAllocations = useMemo(() => {
-    if (activeBudgetConfig?.categories && Array.isArray(activeBudgetConfig.categories) && activeBudgetConfig.categories.length > 0) {
-      return activeBudgetConfig.categories.map((c) => ({
-        name: c.name,
-        allocated: Number(c.allocatedAmount ?? c.allocated ?? 0),
-      }));
-    }
-    return [];
-  }, [activeBudgetConfig]);
+    const targetEventsForCats = selectedBudgetEventId
+      ? (selectedBudgetEvent ? [selectedBudgetEvent] : [])
+      : events;
+    const catMap = new Map();
+    targetEventsForCats.forEach((ev) => {
+      const b = getEventBudget(ev);
+      if (Array.isArray(b?.categories)) {
+        b.categories.forEach((c) => {
+          if (!c?.name) return;
+          const prev = catMap.get(c.name) || { name: c.name, allocated: 0, dbSpent: 0 };
+          catMap.set(c.name, {
+            name: c.name,
+            allocated: prev.allocated + Number(c.allocatedAmount ?? c.allocated ?? 0),
+            dbSpent: prev.dbSpent + Number(c.spentAmount ?? c.spent ?? 0),
+          });
+        });
+      }
+    });
+    return Array.from(catMap.values());
+  }, [selectedBudgetEventId, selectedBudgetEvent, events, liveBudgetByEventId]);
 
   const categoryGauges = useMemo(() => {
     return categoryAllocations.map((cat) => {
-      const spent = approvedClaims
-        .filter((c) => (c.category || '').toLowerCase().includes(cat.name.toLowerCase()))
+      const claimSpent = approvedClaims
+        .filter((c) => (c.category || '').toLowerCase() === cat.name.toLowerCase())
         .reduce((sum, c) => sum + Number(c.approvedAmount || c.requestedAmount || 0), 0);
+      const spent = claimSpent > 0 ? claimSpent : cat.dbSpent || 0;
       const util = cat.allocated > 0 ? Number(((spent / cat.allocated) * 100).toFixed(1)) : 0;
       return {
         name: cat.name,
@@ -381,38 +479,41 @@ export default function FacultyDashboard({
   const handleApproveExpense = async (expenseId, approvedAmount) => {
     try {
       await decideExpenseApi(expenseId, { action: 'approve', approvedAmount });
+      setExpenseClaims((prev) =>
+        prev.map((c) =>
+          (c._id === expenseId || c.id === expenseId)
+            ? { ...c, approvalStatus: 'approved', approvedAmount: Number(approvedAmount) }
+            : c
+        )
+      );
+      setToastNotice('Expense claim approved and budget updated.');
+      setInspectingExpense(null);
+      refreshBudgetExpenses(events);
+      fetchFacultyEvents();
     } catch (err) {
-      console.warn('Backend decision notice (synced locally):', err.message);
+      setToastNotice(err.message || 'Failed to approve expense claim.');
     }
-    setExpenseClaims((prev) =>
-      prev.map((c) =>
-        (c._id === expenseId || c.id === expenseId)
-          ? { ...c, approvalStatus: 'approved', approvedAmount: Number(approvedAmount) }
-          : c
-      )
-    );
-    setToastNotice('Expense claim approved and queued for reimbursement.');
-    setTimeout(() => setToastNotice(''), 3500);
-    setInspectingExpense(null);
+    setTimeout(() => setToastNotice(''), 4500);
   };
 
   // Reject claim handler
   const handleRejectExpense = async (expenseId, reason) => {
     try {
       await decideExpenseApi(expenseId, { action: 'reject', rejectionReason: reason });
+      setExpenseClaims((prev) =>
+        prev.map((c) =>
+          (c._id === expenseId || c.id === expenseId)
+            ? { ...c, approvalStatus: 'rejected', rejectionReason: reason }
+            : c
+        )
+      );
+      setToastNotice('Claim marked as rejected.');
+      setInspectingExpense(null);
+      refreshBudgetExpenses(events);
     } catch (err) {
-      console.warn('Backend reject notice (synced locally):', err.message);
+      setToastNotice(err.message || 'Failed to reject expense claim.');
     }
-    setExpenseClaims((prev) =>
-      prev.map((c) =>
-        (c._id === expenseId || c.id === expenseId)
-          ? { ...c, approvalStatus: 'rejected', rejectionReason: reason }
-          : c
-      )
-    );
-    setToastNotice('Claim marked as rejected.');
-    setTimeout(() => setToastNotice(''), 3500);
-    setInspectingExpense(null);
+    setTimeout(() => setToastNotice(''), 4500);
   };
 
   // Settle claim handler
@@ -422,13 +523,15 @@ export default function FacultyDashboard({
         (c._id === expenseId || c.id === expenseId)
           ? {
             ...c,
-            approvalStatus: 'reimbursed',
+            approvalStatus: 'approved',
+            paymentStatus: 'paid',
             settlementTransactionId: utr,
-            reimbursedAt: new Date().toISOString(),
+            paidAt: new Date().toISOString(),
           }
           : c
       )
     );
+    refreshBudgetExpenses(events);
     setToastNotice(`Reimbursement settled successfully! Bank UTR: ${utr}`);
     setTimeout(() => setToastNotice(''), 4000);
   };
@@ -492,17 +595,22 @@ export default function FacultyDashboard({
   };
 
   const filteredExpenseClaims = useMemo(() => {
-    return expenseClaims.filter((c) => {
+    return relevantClaims.filter((c) => {
+      const isPaid = c.paymentStatus === 'paid' || c.approvalStatus === 'reimbursed' || c.status === 'Reimbursed';
       const matchStatus =
         expenseStatusFilter === 'all' ||
-        c.approvalStatus?.toLowerCase() === expenseStatusFilter.toLowerCase() ||
-        c.status?.toLowerCase() === expenseStatusFilter.toLowerCase();
+        (expenseStatusFilter === 'reimbursed'
+          ? isPaid
+          : expenseStatusFilter === 'approved'
+            ? c.approvalStatus === 'approved' && !isPaid
+            : c.approvalStatus?.toLowerCase() === expenseStatusFilter.toLowerCase() ||
+              c.status?.toLowerCase() === expenseStatusFilter.toLowerCase());
       const matchCat =
         expenseCategoryFilter === 'All' ||
         (c.category || '').toLowerCase() === expenseCategoryFilter.toLowerCase();
       return matchStatus && matchCat;
     });
-  }, [expenseClaims, expenseStatusFilter, expenseCategoryFilter]);
+  }, [relevantClaims, expenseStatusFilter, expenseCategoryFilter]);
 
   // Profile Save Name
   const handleSaveName = async (e) => {
@@ -2451,9 +2559,9 @@ export default function FacultyDashboard({
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {filteredExpenseClaims.map((claim) => {
+                            const isReimbursed = claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed' || claim.status === 'Reimbursed';
                             const isPending = claim.approvalStatus === 'pending' || claim.status === 'Pending';
-                            const isApproved = claim.approvalStatus === 'approved' || claim.status === 'Approved';
-                            const isReimbursed = claim.approvalStatus === 'reimbursed' || claim.status === 'Reimbursed';
+                            const isApproved = !isReimbursed && (claim.approvalStatus === 'approved' || claim.status === 'Approved');
                             const isRejected = claim.approvalStatus === 'rejected' || claim.status === 'Rejected';
 
                             return (
@@ -2499,7 +2607,7 @@ export default function FacultyDashboard({
                                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                                       }`}
                                   >
-                                    {claim.approvalStatus || claim.status || 'Pending'}
+                                    {isReimbursed ? 'Reimbursed' : (claim.approvalStatus || claim.status || 'Pending')}
                                   </span>
                                   {isReimbursed && claim.settlementTransactionId && (
                                     <p className="text-[9.5px] font-mono text-emerald-600 mt-0.5">
@@ -2565,9 +2673,9 @@ export default function FacultyDashboard({
                     {/* Mobile View: Dedicated Structured Card List (Zero Mess, Crisp Readability) */}
                     <div className="block md:hidden space-y-3">
                       {filteredExpenseClaims.map((claim) => {
+                        const isReimbursed = claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed' || claim.status === 'Reimbursed';
                         const isPending = claim.approvalStatus === 'pending' || claim.status === 'Pending';
-                        const isApproved = claim.approvalStatus === 'approved' || claim.status === 'Approved';
-                        const isReimbursed = claim.approvalStatus === 'reimbursed' || claim.status === 'Reimbursed';
+                        const isApproved = !isReimbursed && (claim.approvalStatus === 'approved' || claim.status === 'Approved');
                         const isRejected = claim.approvalStatus === 'rejected' || claim.status === 'Rejected';
 
                         return (
@@ -2592,7 +2700,7 @@ export default function FacultyDashboard({
                                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                                       }`}
                                   >
-                                    {claim.approvalStatus || claim.status || 'Pending'}
+                                    {isReimbursed ? 'Reimbursed' : (claim.approvalStatus || claim.status || 'Pending')}
                                   </span>
                                 </div>
                                 <h4 className="text-sm font-bold text-slate-900 leading-snug">
