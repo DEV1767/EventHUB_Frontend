@@ -114,7 +114,7 @@ export default function GlobalWatermarkFooter() {
 
         <div className="relative w-full pt-4 pb-2 select-none pointer-events-none overflow-hidden">
           <div
-            className="text-[clamp(3.2rem,15vw,12rem)] font-black tracking-tight text-gray-200/55 select-none text-center leading-none watermark-mask"
+            className="text-[clamp(3.2rem,15vw,12rem)] font-black tracking-tight text-slate-300/85 select-none text-center leading-none watermark-mask"
             style={{
               fontFamily: "'Plus Jakarta Sans', sans-serif",
               letterSpacing: '-0.04em'
