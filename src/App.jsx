@@ -15,28 +15,33 @@ import { getCurrentUser, logoutUser, setAuthToken, refreshAuthSession } from './
 
 function getRouteContext() {
   if (typeof window === 'undefined') {
-    return { view: 'global', sharedEventId: null };
+    return { view: 'global', sharedEventId: null, resetToken: null };
   }
   const path = window.location.pathname || '/';
   const params = new URLSearchParams(window.location.search);
+
+  const resetMatch = path.match(/^\/reset-password\/([^/]+)\/?$/i);
+  if (resetMatch?.[1]) {
+    return { view: 'auth', sharedEventId: null, resetToken: decodeURIComponent(resetMatch[1]) };
+  }
 
   const eventMatch = path.match(/^\/events\/([^/]+)\/?$/i);
   const queryEventId = params.get('event');
   const sharedEventId = eventMatch?.[1] || queryEventId || null;
 
   if (sharedEventId) {
-    return { view: 'global', sharedEventId };
+    return { view: 'global', sharedEventId, resetToken: null };
   }
   if (path.toLowerCase().startsWith('/host')) {
-    return { view: 'host', sharedEventId: null };
+    return { view: 'host', sharedEventId: null, resetToken: null };
   }
   if (path.toLowerCase().startsWith('/login')) {
-    return { view: 'auth', sharedEventId: null };
+    return { view: 'auth', sharedEventId: null, resetToken: null };
   }
   if (path.toLowerCase().startsWith('/dashboard')) {
-    return { view: 'dashboard', sharedEventId: null };
+    return { view: 'dashboard', sharedEventId: null, resetToken: null };
   }
-  return { view: 'global', sharedEventId: null };
+  return { view: 'global', sharedEventId: null, resetToken: null };
 }
 
 export default function App() {
@@ -53,6 +58,7 @@ export default function App() {
 
   const initialRoute = getRouteContext();
   const [viewMode, setViewMode] = useState(() => {
+    if (initialRoute.resetToken) return 'auth';
     if (isFacultyRole(user) && !initialRoute.sharedEventId) return 'dashboard';
     if (initialRoute.view === 'dashboard' && user) return 'dashboard';
     if (initialRoute.view === 'auth' && !user) return 'auth';
@@ -63,6 +69,7 @@ export default function App() {
   const [pendingRegisterEvent, setPendingRegisterEvent] = useState(null);
   const [sharedEvent, setSharedEvent] = useState(null);
   const [sharedEventIdFromUrl, setSharedEventIdFromUrl] = useState(initialRoute.sharedEventId);
+  const [resetPasswordTokenFromUrl, setResetPasswordTokenFromUrl] = useState(initialRoute.resetToken || null);
 
   // Central live state for all events & registered teams fetched from backend
   const [events, setEvents] = useState([]);
@@ -123,7 +130,10 @@ export default function App() {
         window.history.replaceState({}, '', '/dashboard');
         return;
       }
-      if (ctx.view === 'dashboard' && user) {
+      setResetPasswordTokenFromUrl(ctx.resetToken || null);
+      if (ctx.resetToken) {
+        setViewMode('auth');
+      } else if (ctx.view === 'dashboard' && user) {
         setViewMode('dashboard');
       } else if (ctx.view === 'auth' && !user) {
         setViewMode('auth');
@@ -328,6 +338,7 @@ export default function App() {
       navigateToPath('/dashboard');
       return;
     }
+    setResetPasswordTokenFromUrl(null);
     setAuthMode(mode);
     setViewMode('auth');
     navigateToPath('/login');
@@ -409,18 +420,28 @@ export default function App() {
 
   const renderContent = () => {
     // Auth View (Sign In / Create Account)
-    if (viewMode === 'auth' && !user) {
+    if (viewMode === 'auth' && (!user || resetPasswordTokenFromUrl)) {
       return (
         <div className="w-full h-[100dvh] min-h-[100dvh] overflow-hidden bg-white selection:bg-[#FF6B00] selection:text-white">
           <Auth
             initialMode={authMode}
+            initialResetToken={resetPasswordTokenFromUrl}
+            onClearResetToken={() => {
+              setResetPasswordTokenFromUrl(null);
+              if (!user) {
+                navigateToPath('/login');
+              }
+            }}
+            onNotify={showAlert}
             pendingEventTitle={pendingRegisterEvent?.title || ''}
             onBack={() => {
               setPendingRegisterEvent(null);
+              setResetPasswordTokenFromUrl(null);
               setViewMode('global');
               navigateToPath('/');
             }}
             onLoginSuccess={(loggedInUser) => {
+              setResetPasswordTokenFromUrl(null);
               localStorage.setItem('eventhub_user', JSON.stringify(loggedInUser));
               if (loggedInUser.accessToken || loggedInUser.token) {
                 setAuthToken(loggedInUser.accessToken || loggedInUser.token);

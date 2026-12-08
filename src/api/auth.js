@@ -267,3 +267,47 @@ export async function logoutUser() {
     } catch {}
   }
 }
+
+export async function sendPasswordResetOtpApi(email) {
+  return safeFetch(`${BASE_URL}/forgot-password-otp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPasswordWithOtpApi({ email, otp, password }) {
+  return safeFetch(`${BASE_URL}/reset-password-otp`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ email, otp, password }),
+  });
+}
+
+export async function forgotPasswordLinkApi(email) {
+  return safeFetch(`${BASE_URL}/forgot-password`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPasswordWithTokenApi(token, password) {
+  return safeFetch(`${BASE_URL}/reset-password/${encodeURIComponent(token)}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ password }),
+  });
+}

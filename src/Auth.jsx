@@ -2,7 +2,15 @@ import React, { useState, useRef, useEffect } from 'react';
 import HangingLanyardCard from './HangingLanyardCard';
 import { MadeWithTeamAttribution } from './components/global/GlobalWatermarkFooter';
 import { prepareConstrainedImage } from './utils/imageCompressor';
-import { sendOtp, verifyOtp, registerUser, loginUser } from './api/auth';
+import {
+  sendOtp,
+  verifyOtp,
+  registerUser,
+  loginUser,
+  sendPasswordResetOtpApi,
+  resetPasswordWithOtpApi,
+  resetPasswordWithTokenApi,
+} from './api/auth';
 import {
   ChevronLeft,
   Eye,
@@ -27,6 +35,9 @@ import {
 export default function Auth({
   previewMode = 'desktop',
   initialMode = 'signin',
+  initialResetToken = null,
+  onClearResetToken = null,
+  onNotify = null,
   pendingEventTitle = '',
   onBack = null,
   onLoginSuccess,
@@ -148,6 +159,168 @@ export default function Auth({
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginSuccess, setLoginSuccess] = useState(false);
 
+  // --- FORGOT / RESET PASSWORD MODAL STATES ---
+  const [showForgotModal, setShowForgotModal] = useState(() => Boolean(initialResetToken));
+  const [forgotStep, setForgotStep] = useState(() => (initialResetToken ? 'token' : 'email')); // 'email' | 'otp' | 'token'
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotOtp, setForgotOtp] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotAlert, setForgotAlert] = useState(null); // { type: 'error' | 'success' | 'info', message: string }
+  const [forgotResendTimer, setForgotResendTimer] = useState(0);
+  const forgotTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (initialResetToken) {
+      setIsLoginView(true);
+      setShowForgotModal(true);
+      setForgotStep('token');
+      setForgotAlert({
+        type: 'info',
+        message: 'Enter a new password below to complete your reset link.',
+      });
+    }
+  }, [initialResetToken]);
+
+  useEffect(() => {
+    return () => {
+      if (forgotTimerRef.current) clearInterval(forgotTimerRef.current);
+    };
+  }, []);
+
+  const startForgotCountdown = (seconds = 60) => {
+    const initial = Math.max(1, Number(seconds) || 60);
+    setForgotResendTimer(initial);
+    if (forgotTimerRef.current) clearInterval(forgotTimerRef.current);
+    forgotTimerRef.current = setInterval(() => {
+      setForgotResendTimer((prev) => {
+        if (prev <= 1) {
+          clearInterval(forgotTimerRef.current);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  const openForgotPasswordModal = () => {
+    setForgotEmail((prev) => loginEmail.trim() || prev || '');
+    setForgotOtp('');
+    setForgotNewPassword('');
+    setForgotConfirmPassword('');
+    setForgotAlert(null);
+    setForgotStep(initialResetToken ? 'token' : 'email');
+    setShowForgotModal(true);
+  };
+
+  const closeForgotPasswordModal = () => {
+    setShowForgotModal(false);
+    setForgotAlert(null);
+    setForgotLoading(false);
+    if (initialResetToken) {
+      onClearResetToken?.();
+    }
+  };
+
+  const handleForgotSendOtp = async (e) => {
+    if (e) e.preventDefault();
+    const cleanEmail = forgotEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      const msg = 'Please enter a valid registered email address.';
+      setForgotAlert({ type: 'error', message: msg });
+      onNotify?.(msg, 'error');
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotAlert(null);
+    try {
+      const res = await sendPasswordResetOtpApi(cleanEmail);
+      const cooldown = res?.data?.cooldownSeconds || 60;
+      const expiry = res?.data?.expiryMinutes || 10;
+      const msg = `6-digit reset OTP sent to ${cleanEmail}. Valid for ${expiry} minutes.`;
+      setForgotStep('otp');
+      setForgotOtp('');
+      startForgotCountdown(cooldown);
+      setForgotAlert({ type: 'success', message: msg });
+      onNotify?.(msg, 'success');
+    } catch (err) {
+      const msg = err.message || 'Could not send password reset OTP.';
+      setForgotAlert({ type: 'error', message: msg });
+      onNotify?.(msg, 'error');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleForgotResetSubmit = async (e) => {
+    e.preventDefault();
+    if (forgotStep === 'otp') {
+      const cleanOtp = forgotOtp.replace(/\D/g, '');
+      if (cleanOtp.length !== 6) {
+        const msg = 'Please enter the 6-digit OTP sent to your email.';
+        setForgotAlert({ type: 'error', message: msg });
+        onNotify?.(msg, 'error');
+        return;
+      }
+    }
+
+    if (!forgotNewPassword || forgotNewPassword.length < 6) {
+      const msg = 'New password must be at least 6 characters.';
+      setForgotAlert({ type: 'error', message: msg });
+      onNotify?.(msg, 'error');
+      return;
+    }
+
+    if (forgotNewPassword !== forgotConfirmPassword) {
+      const msg = 'Passwords do not match. Please re-enter carefully.';
+      setForgotAlert({ type: 'error', message: msg });
+      onNotify?.(msg, 'error');
+      return;
+    }
+
+    setForgotLoading(true);
+    setForgotAlert(null);
+    try {
+      if (forgotStep === 'token' && initialResetToken) {
+        await resetPasswordWithTokenApi(initialResetToken, forgotNewPassword);
+      } else {
+        await resetPasswordWithOtpApi({
+          email: forgotEmail.trim().toLowerCase(),
+          otp: forgotOtp.replace(/\D/g, ''),
+          password: forgotNewPassword,
+        });
+      }
+
+      const successMsg = 'Password reset successfully! You can now log in with your new password.';
+      setForgotAlert({ type: 'success', message: successMsg });
+      onNotify?.(successMsg, 'success');
+      if (forgotEmail.trim()) {
+        setLoginEmail(forgotEmail.trim().toLowerCase());
+      }
+      setLoginPassword('');
+      setForgotNewPassword('');
+      setForgotConfirmPassword('');
+      setForgotOtp('');
+
+      setTimeout(() => {
+        setShowForgotModal(false);
+        setIsLoginView(true);
+        if (initialResetToken) {
+          onClearResetToken?.();
+        }
+      }, 1300);
+    } catch (err) {
+      const msg = err.message || 'Password reset failed. Please verify your OTP or link and try again.';
+      setForgotAlert({ type: 'error', message: msg });
+      onNotify?.(msg, 'error');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
   // --- CREATE ACCOUNT FORM STATES ---
   const [fullName, setFullName] = useState('');
   const [registerEmail, setRegisterEmail] = useState('');
@@ -235,14 +408,17 @@ export default function Auth({
       setOtpDigits(['', '', '', '', '', '']);
       setIsOtpSent(true);
       startOtpCountdown(res?.data?.cooldownSeconds || 60);
+      onNotify?.(`6-digit verification OTP sent to ${registerEmail.trim()}`, 'success');
       setTimeout(() => {
         otpRefs.current[0]?.focus();
       }, 100);
     } catch (err) {
+      const msg = err.message || 'Failed to send OTP to your email';
       setRegisterErrors((prev) => ({
         ...prev,
-        email: err.message || 'Failed to send OTP to your email',
+        email: msg,
       }));
+      onNotify?.(msg, 'error');
     } finally {
       setOtpLoading(false);
     }
@@ -304,8 +480,11 @@ export default function Auth({
         delete copy.otp;
         return copy;
       });
+      onNotify?.('Email verified! Complete your registration details.', 'success');
     } catch (err) {
-      setOtpError(err.message || 'Invalid or expired OTP. Please try again.');
+      const msg = err.message || 'Invalid or expired OTP. Please try again.';
+      setOtpError(msg);
+      onNotify?.(msg, 'error');
     } finally {
       setOtpLoading(false);
     }
@@ -319,9 +498,12 @@ export default function Auth({
     try {
       const res = await sendOtp(registerEmail.trim());
       startOtpCountdown(res?.data?.cooldownSeconds || 60);
+      onNotify?.(`New OTP sent to ${registerEmail.trim()}`, 'success');
       otpRefs.current[0]?.focus();
     } catch (err) {
-      setOtpError(err.message || 'Failed to resend OTP');
+      const msg = err.message || 'Failed to resend OTP';
+      setOtpError(msg);
+      onNotify?.(msg, 'error');
     } finally {
       setOtpLoading(false);
     }
@@ -413,6 +595,7 @@ export default function Auth({
 
     if (Object.keys(errors).length > 0) {
       setLoginErrors(errors);
+      onNotify?.(Object.values(errors)[0], 'error');
       return;
     }
 
@@ -426,6 +609,7 @@ export default function Auth({
       });
 
       setLoginSuccess(true);
+      onNotify?.('Login successful! Redirecting...', 'success');
       const backendUser = response?.data?.user;
       const isFacultyLogin =
         backendUser?.role === 'faculty' ||
@@ -448,9 +632,11 @@ export default function Auth({
       }
       setTimeout(() => setLoginSuccess(false), 3500);
     } catch (err) {
+      const msg = err.message || 'Invalid email or password';
       setLoginErrors({
-        server: err.message || 'Invalid email or password',
+        server: msg,
       });
+      onNotify?.(msg, 'error');
     } finally {
       setLoginLoading(false);
     }
@@ -511,6 +697,7 @@ export default function Auth({
 
     if (Object.keys(errors).length > 0) {
       setRegisterErrors(errors);
+      onNotify?.(Object.values(errors)[0], 'error');
       return;
     }
 
@@ -532,7 +719,9 @@ export default function Auth({
 
       await registerUser(payload);
 
-      setRegisterSuccess(`Account created successfully for ${fullName.trim()}! Switching to login...`);
+      const successMsg = `Account created successfully for ${fullName.trim()}! Switching to login...`;
+      setRegisterSuccess(successMsg);
+      onNotify?.(successMsg, 'success');
       setLoginEmail(registerEmail.trim());
 
       // Reset registration form
@@ -552,9 +741,11 @@ export default function Auth({
         setRegisterSuccess('');
       }, 1500);
     } catch (err) {
+      const msg = err.message || 'Registration failed. Please check your details.';
       setRegisterErrors({
-        server: err.message || 'Registration failed. Please check your details.',
+        server: msg,
       });
+      onNotify?.(msg, 'error');
     } finally {
       setRegisterLoading(false);
     }
@@ -783,12 +974,13 @@ export default function Auth({
                       <label className="block text-xs font-semibold text-[#4B5563]">
                         Password
                       </label>
-                      <a
-                        href="#forgot"
-                        className="text-xs text-[#FF6B00] hover:underline font-semibold"
+                      <button
+                        type="button"
+                        onClick={openForgotPasswordModal}
+                        className="text-xs text-[#FF6B00] hover:underline font-semibold cursor-pointer"
                       >
                         Forgot password?
-                      </a>
+                      </button>
                     </div>
                     <div className="relative">
                       <input
@@ -1535,6 +1727,220 @@ export default function Auth({
             </footer>
           </div>
         </div>
+
+        {/* FORGOT / RESET PASSWORD MODAL */}
+        {showForgotModal && (
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm animate-fadeIn">
+            <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#EFEAE6] overflow-hidden">
+              <div className="px-6 py-5 border-b border-[#F3F4F6] flex items-center justify-between bg-[#FFFDFB]">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-[#FF6B00]/10 text-[#FF6B00] flex items-center justify-center">
+                    <KeyRound className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-[#1A1D20]">
+                      {forgotStep === 'token' ? 'Set New Password' : 'Reset Password'}
+                    </h3>
+                    <p className="text-xs text-[#6B7280]">
+                      {forgotStep === 'email'
+                        ? 'We will send a 6-digit OTP to your registered email.'
+                        : forgotStep === 'otp'
+                          ? `Enter the 6-digit OTP sent to ${forgotEmail}`
+                          : 'Choose a new password for your EventHub account.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeForgotPasswordModal}
+                  aria-label="Close password reset modal"
+                  className="p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-4">
+                {forgotAlert && (
+                  <div
+                    role="alert"
+                    className={`rounded-xl px-4 py-3 text-xs font-medium flex items-start gap-2.5 border ${
+                      forgotAlert.type === 'success'
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : forgotAlert.type === 'info'
+                          ? 'bg-amber-50 border-amber-200 text-amber-800'
+                          : 'bg-red-50 border-red-200 text-red-800'
+                    }`}
+                  >
+                    {forgotAlert.type === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                    ) : (
+                      <AlertCircle
+                        className={`w-4 h-4 shrink-0 mt-0.5 ${
+                          forgotAlert.type === 'info' ? 'text-amber-600' : 'text-red-600'
+                        }`}
+                      />
+                    )}
+                    <span>{forgotAlert.message}</span>
+                  </div>
+                )}
+
+                {forgotStep === 'email' ? (
+                  <form onSubmit={handleForgotSendOtp} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4B5563] mb-1.5">
+                        Registered Email Address
+                      </label>
+                      <input
+                        type="email"
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        placeholder="you@college.edu"
+                        autoFocus
+                        className="w-full h-12 px-4 rounded-xl text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={closeForgotPasswordModal}
+                        className="px-4 py-2.5 rounded-full text-xs font-semibold text-[#6B7280] hover:bg-gray-100 transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={forgotLoading}
+                        className="px-6 py-2.5 rounded-full bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2 disabled:opacity-65 cursor-pointer"
+                      >
+                        {forgotLoading ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            Sending OTP...
+                          </>
+                        ) : (
+                          'Send Reset OTP'
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <form onSubmit={handleForgotResetSubmit} className="space-y-4">
+                    {forgotStep === 'otp' && (
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block text-xs font-semibold text-[#4B5563]">
+                            6-Digit OTP Code
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setForgotStep('email');
+                              setForgotAlert(null);
+                            }}
+                            className="text-[11px] font-semibold text-[#FF6B00] hover:underline cursor-pointer"
+                          >
+                            Change email
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={forgotOtp}
+                          onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          placeholder="Enter 6-digit code"
+                          autoFocus
+                          className="w-full h-12 px-4 rounded-xl text-center tracking-[0.35em] font-mono text-base font-bold bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-sm placeholder-gray-400 focus:outline-none transition-all"
+                        />
+                        <div className="flex items-center justify-between mt-1.5 text-[11px] text-[#6B7280]">
+                          <span>Check spam/junk folder if not in inbox.</span>
+                          {forgotResendTimer > 0 ? (
+                            <span className="font-semibold text-[#6B7280]">
+                              Resend in {forgotResendTimer}s
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={forgotLoading}
+                              onClick={() => handleForgotSendOtp()}
+                              className="font-semibold text-[#FF6B00] hover:underline cursor-pointer disabled:opacity-50"
+                            >
+                              Resend OTP
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4B5563] mb-1.5">
+                        New Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showForgotPassword ? 'text' : 'password'}
+                          value={forgotNewPassword}
+                          onChange={(e) => setForgotNewPassword(e.target.value)}
+                          placeholder="Minimum 6 characters"
+                          className="w-full h-12 pl-4 pr-11 rounded-xl text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowForgotPassword(!showForgotPassword)}
+                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 cursor-pointer"
+                        >
+                          {showForgotPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#4B5563] mb-1.5">
+                        Confirm New Password
+                      </label>
+                      <input
+                        type={showForgotPassword ? 'text' : 'password'}
+                        value={forgotConfirmPassword}
+                        onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                        placeholder="Re-enter new password"
+                        className="w-full h-12 px-4 rounded-xl text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={closeForgotPasswordModal}
+                        className="px-4 py-2.5 rounded-full text-xs font-semibold text-[#6B7280] hover:bg-gray-100 transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={forgotLoading}
+                        className="px-6 py-2.5 rounded-full bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2 disabled:opacity-65 cursor-pointer"
+                      >
+                        {forgotLoading ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            Resetting...
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="w-3.5 h-3.5" />
+                            Update Password
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
   );
 }
