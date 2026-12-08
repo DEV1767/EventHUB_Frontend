@@ -93,40 +93,32 @@ function MarkdownRenderer({ content }) {
 
   const flushTable = (keyPrefix) => {
     if (tableRows.length === 0) return;
-    const headerRow = tableRows[0];
-    const dataRows = tableRows.slice(2); // Skip separator row
+    const cleanedRows = tableRows
+      .filter((row) => !row.every((c) => /^[:\s-]+$/.test(c.trim())))
+      .map((row) => row.map((c) => c.trim().replace(/\*\*/g, '')).filter(Boolean))
+      .filter((row) => row.length > 0);
 
-    elements.push(
-      <div key={`tbl-${keyPrefix}`} className="my-2.5 rounded-xl border border-slate-200 overflow-hidden shadow-2xs bg-white">
-        <div className="overflow-x-auto scrollbar-thin">
-          <table className="w-full text-xs text-left border-collapse min-w-[480px]">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold text-[11px]">
-                {headerRow.map((cell, cIdx) => (
-                  <th key={cIdx} className="py-2 px-3 whitespace-nowrap">
-                    {cell.trim().replace(/^\*\*|\*\*$/g, '')}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {dataRows.map((row, rIdx) => (
-                <tr key={rIdx} className="hover:bg-slate-50/60 transition-colors">
-                  {row.map((cell, cIdx) => {
-                    const cellContent = cell.trim();
-                    return (
-                      <td key={cIdx} className="py-2 px-3 whitespace-nowrap font-medium text-slate-800">
-                        {renderInlineFormatted(cellContent)}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    if (cleanedRows.length > 0) {
+      const hasSeparator = tableRows.length >= 2 && tableRows[1].every((c) => /^[:\s-]+$/.test(c.trim()));
+      const headerRow = hasSeparator ? cleanedRows[0] : null;
+      const dataRows = hasSeparator ? cleanedRows.slice(1) : cleanedRows;
+
+      elements.push(
+        <div key={`tbl-${keyPrefix}`} className="my-1.5 space-y-1">
+          {dataRows.map((row, rIdx) => {
+            const lineText =
+              headerRow && headerRow.length === row.length
+                ? row.map((cell, cIdx) => `${headerRow[cIdx]}: ${cell}`).join(' • ')
+                : row.join(' — ');
+            return (
+              <p key={rIdx} className="text-xs sm:text-[13px] text-slate-800 leading-relaxed">
+                {renderInlineFormatted(lineText)}
+              </p>
+            );
+          })}
         </div>
-      </div>
-    );
+      );
+    }
     tableRows = [];
     inTable = false;
   };

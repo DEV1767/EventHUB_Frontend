@@ -90,34 +90,32 @@ export const renderStructuredMessage = (text, isUser = false) => {
       }
       const rows = tableLines
         .filter((row) => !/^\|[\s:-]+\|$/.test(row.replace(/\|[\s:-]+/g, '|---')))
-        .map((row) => row.slice(1, -1).split('|').map((c) => c.trim()));
+        .map((row) =>
+          row
+            .slice(1, -1)
+            .split('|')
+            .map((c) => c.trim().replace(/\*\*/g, ''))
+            .filter(Boolean)
+        )
+        .filter((row) => row.length > 0);
       if (rows.length > 0) {
-        const [header, ...body] = rows;
+        const hasHeader = tableLines.length >= 2 && /^\|[\s:-]+\|$/.test(tableLines[1].replace(/\|[\s:-]+/g, '|---'));
+        const [header, ...body] = hasHeader ? rows : [null, ...rows];
+        const plainItems = body.map((row) => {
+          if (header && header.length === row.length) {
+            return row.map((cell, cIdx) => `${header[cIdx]}: ${cell}`).join(' • ');
+          }
+          return row.join(' — ');
+        });
         blocks.push(
-          <div key={`tbl-${i}`} className="overflow-x-auto rounded-xl border border-slate-200 bg-white my-1">
-            <table className="w-full text-left border-collapse text-[11px]">
-              <thead>
-                <tr className="bg-orange-50/70 border-b border-slate-200">
-                  {header.map((cell, cIdx) => (
-                    <th key={cIdx} className="px-2.5 py-1.5 font-bold text-slate-900">
-                      {renderInlineSegments(cell, false)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {body.map((row, rIdx) => (
-                  <tr key={rIdx} className="border-b last:border-b-0 border-slate-100">
-                    {row.map((cell, cIdx) => (
-                      <td key={cIdx} className="px-2.5 py-1.5 text-slate-700">
-                        {renderInlineSegments(cell, false)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul key={`tbl-${i}`} className="space-y-1 pl-0.5">
+            {plainItems.map((lineText, idx) => (
+              <li key={idx} className="flex items-start gap-2 leading-relaxed">
+                <span className={`mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${isUser ? 'bg-white' : 'bg-[#FF6B00]'}`} />
+                <span className="flex-1 min-w-0">{renderInlineSegments(lineText, isUser)}</span>
+              </li>
+            ))}
+          </ul>
         );
         continue;
       }
