@@ -10,6 +10,7 @@ import AssignMentorModal from './AssignMentorModal';
 import QrCheckInModal from './QrCheckInModal';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
+import { isEventRegistrationClosed } from '../../utils/eventRegistration';
 import {
   Home,
   User,
@@ -1870,6 +1871,10 @@ export default function StudentDashboard({
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                               <span>View Pass</span>
                             </button>
+                          ) : isEventRegistrationClosed(ev) ? (
+                            <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-xs font-semibold cursor-not-allowed select-none">
+                              Closed
+                            </span>
                           ) : ev.isTeamEvent ? (
                             <button
                               type="button"

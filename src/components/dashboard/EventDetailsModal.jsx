@@ -25,6 +25,7 @@ import {
   Check
 } from 'lucide-react';
 import { fetchEventById } from '../../api/events';
+import { isEventRegistrationClosed } from '../../utils/eventRegistration';
 
 const CATEGORY_DEFAULT_BANNERS = {
   Hackathon: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=1200&auto=format&fit=crop&q=80',
@@ -797,24 +798,36 @@ export default function EventDetailsModal({
                 <span>View Hall Pass</span>
               </button>
             ) : !hideRegister && onRegister ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onRegister?.(ev);
-                }}
-                className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <span>
-                  {actionLabel ||
-                    (isFacultyView || ['faculty', 'admin', 'principal'].includes(student?.role)
-                      ? 'Edit Event'
-                      : isTeam
-                        ? 'Register Team'
-                        : 'Register Now')}
-                </span>
-                <ArrowUpRight className="w-4 h-4" />
-              </button>
+              !(isFacultyView || ['faculty', 'admin', 'principal'].includes(student?.role)) &&
+              !actionLabel &&
+              isEventRegistrationClosed(ev) ? (
+                <button
+                  type="button"
+                  disabled
+                  className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-xs font-bold flex items-center justify-center cursor-not-allowed"
+                >
+                  <span>Closed</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onRegister?.(ev);
+                  }}
+                  className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <span>
+                    {actionLabel ||
+                      (isFacultyView || ['faculty', 'admin', 'principal'].includes(student?.role)
+                        ? 'Edit Event'
+                        : isTeam
+                          ? 'Register Team'
+                          : 'Register Now')}
+                  </span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              )
             ) : null}
           </div>
         </div>

@@ -25,6 +25,7 @@ import StudentRagChat from '../dashboard/StudentRagChat';
 import TeamRegistrationModal from '../dashboard/TeamRegistrationModal';
 import NormalLoader from './EventHubLoader';
 import { fetchEventById } from '../../api/events';
+import { isEventRegistrationClosed } from '../../utils/eventRegistration';
 
 export default function EventDetailPage({
   event,
@@ -278,10 +279,17 @@ export default function EventDetailPage({
                     {ev.department}
                   </span>
                 )}
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                  {ev.registrationStatus || ev.status || 'Open'}
-                </span>
+                {isEventRegistrationClosed(ev) ? (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                    Closed
+                  </span>
+                ) : (
+                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    {ev.registrationStatus || ev.status || 'Open'}
+                  </span>
+                )}
               </div>
 
               <h1 className="text-2xl sm:text-4xl font-black text-[#0F172A] tracking-tight leading-tight">
@@ -608,6 +616,14 @@ export default function EventDetailPage({
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Registered • View Hall Pass</span>
+                  </button>
+                ) : isEventRegistrationClosed(ev) ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-3.5 px-5 rounded-2xl bg-slate-100 text-slate-500 border border-slate-200 text-sm sm:text-base font-extrabold flex items-center justify-center gap-2 cursor-not-allowed"
+                  >
+                    <span>Closed</span>
                   </button>
                 ) : (
                   <button

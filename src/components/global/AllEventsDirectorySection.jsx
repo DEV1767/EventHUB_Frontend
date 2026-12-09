@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { EventCardSkeleton } from './EventHubLoader';
+import { isEventRegistrationClosed } from '../../utils/eventRegistration';
 
 export default function AllEventsDirectorySection({
   events = [],
@@ -440,6 +441,15 @@ export default function AllEventsDirectorySection({
                       >
                         <Check size={15} strokeWidth={3} className="flex-shrink-0" />
                         <span className="truncate">View Pass</span>
+                      </button>
+                    ) : isEventRegistrationClosed(evt) ? (
+                      <button
+                        type="button"
+                        disabled
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-xs sm:text-sm font-bold flex items-center justify-center whitespace-nowrap cursor-not-allowed"
+                      >
+                        <span className="truncate">Closed</span>
                       </button>
                     ) : (
                       <button
