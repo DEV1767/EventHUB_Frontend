@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { EventCardSkeleton } from './EventHubLoader';
-import { isEventRegistrationClosed } from '../../utils/eventRegistration';
+import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
 
 export default function AllEventsDirectorySection({
   events = [],
@@ -74,7 +74,7 @@ export default function AllEventsDirectorySection({
       evtCat === selCat ||
       evtCat.includes(selCat);
 
-    const evtStatus = (evt.status || 'Upcoming').toLowerCase();
+    const evtStatus = getEffectiveEventStatus(evt).toLowerCase();
     const matchesStatus =
       selectedStatus === 'All' || evtStatus === selectedStatus.toLowerCase();
 
@@ -329,7 +329,7 @@ export default function AllEventsDirectorySection({
                         {evt.department || 'CAMPUS'} • {evt.category || 'Event'}
                       </span>
                       <div className="flex items-center gap-1.5 flex-shrink-0">
-                        <StatusBadge status={evt.status || 'Upcoming'} size="xs" />
+                        <StatusBadge status={getEffectiveEventStatus(evt)} size="xs" />
                         <button
                           type="button"
                           onClick={(e) => handleShare(e, evt)}
