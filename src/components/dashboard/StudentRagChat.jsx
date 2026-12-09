@@ -207,7 +207,23 @@ export default function StudentRagChat({
   const [isTyping, setIsTyping] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [liveNotices, setLiveNotices] = useState([]);
+  const [trafficAlert, setTrafficAlert] = useState(null); // { level: 'high' | 'limit', message: string }
+  const [rpmCooldownSec, setRpmCooldownSec] = useState(0);
   const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    if (rpmCooldownSec <= 0) return;
+    const timer = setInterval(() => {
+      setRpmCooldownSec((prev) => {
+        if (prev <= 1) {
+          setTrafficAlert((cur) => (cur?.level === 'limit' ? null : cur));
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [rpmCooldownSec]);
 
   // Sync internalScopeEvent when activeEvent prop changes
   useEffect(() => {
@@ -348,6 +364,13 @@ export default function StudentRagChat({
   // Execute RAG Query (Attempts backend API, falls back gracefully to smart local event knowledge engine)
   const handleAskRag = async (queryText, eventScope = currentScopeEvent) => {
     if (!queryText.trim()) return;
+    if (rpmCooldownSec > 0) {
+      setTrafficAlert({
+        level: 'limit',
+        message: `High chatbot traffic (30 req/min limit reached). Please wait ${rpmCooldownSec}s.`,
+      });
+      return;
+    }
 
     const userMsg = {
       id: `user-${Date.now()}`,
@@ -392,8 +415,17 @@ export default function StudentRagChat({
           ? resolvedEventId
           : 'all';
 
+      let rateLimitErr = null;
       try {
         const res = await queryStudentRagApi(ragTargetId, queryText);
+        if (res?.data?.trafficNotice) {
+          setTrafficAlert({
+            level: 'high',
+            message: res.data.trafficNotice.message || `High AI traffic (${res.data.trafficNotice.rpmUsed}/${res.data.trafficNotice.rpmLimit} req/min).`,
+          });
+        } else {
+          setTrafficAlert(null);
+        }
         const ans = res?.data?.answer || res?.answer;
         if (ans) {
           botResponse = {
@@ -402,8 +434,25 @@ export default function StudentRagChat({
             relatedEvent: targetEvent || (events.length === 1 ? events[0] : null),
           };
         }
-      } catch {
-        // Backend offline or error, continue to local fallback engine
+      } catch (apiErr) {
+        if (apiErr?.statusCode === 429) {
+          rateLimitErr = apiErr;
+        }
+        // Backend offline or non-429 error, continue to local fallback engine
+      }
+
+      if (rateLimitErr) {
+        const waitSec = Number(rateLimitErr?.data?.retryAfterSec) || 30;
+        const limitMsg =
+          rateLimitErr?.message ||
+          `AI assistant is currently busy (30 requests/min capacity reached). Please wait ${waitSec}s and try again.`;
+        setRpmCooldownSec(waitSec);
+        setTrafficAlert({ level: 'limit', message: limitMsg });
+        botResponse = {
+          text: `⚠️ **High Traffic Alert:** ${limitMsg}`,
+          source: 'EventHub Traffic Guard',
+          relatedEvent: targetEvent || null,
+        };
       }
 
       // 2. Intelligent Local Event Knowledge Engine
@@ -650,6 +699,34 @@ export default function StudentRagChat({
                 </div>
               )}
 
+              {/* Live Traffic / 30 RPM Alert Banner */}
+              {(trafficAlert || rpmCooldownSec > 0) && (
+                <div
+                  className={`px-3.5 py-2 border-b flex items-center justify-between gap-2 flex-shrink-0 text-[11px] font-semibold ${
+                    rpmCooldownSec > 0 || trafficAlert?.level === 'limit'
+                      ? 'bg-red-50 border-red-200 text-red-800'
+                      : 'bg-amber-50 border-amber-200 text-amber-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                    <span className="truncate">
+                      {rpmCooldownSec > 0
+                        ? `Traffic limit reached (30/min) — retry in ${rpmCooldownSec}s`
+                        : trafficAlert?.message}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTrafficAlert(null)}
+                    className="opacity-70 hover:opacity-100 cursor-pointer flex-shrink-0"
+                    aria-label="Dismiss traffic alert"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+
               {/* Live Event-Day Updates Ticker (PRD FR-03) */}
               {liveNotices.length > 0 && (
                 <div className="px-3.5 py-2 bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-200/80 flex items-center justify-between gap-2 flex-shrink-0">
@@ -753,10 +830,15 @@ export default function StudentRagChat({
                 />
                 <button
                   type="submit"
-                  disabled={!input.trim() || isTyping}
+                  disabled={!input.trim() || isTyping || rpmCooldownSec > 0}
                   className="w-9 h-9 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] disabled:opacity-40 disabled:hover:bg-[#FF6B00] text-white flex items-center justify-center cursor-pointer transition-colors shadow-md shadow-orange-500/20 flex-shrink-0"
+                  title={rpmCooldownSec > 0 ? `Wait ${rpmCooldownSec}s (30 req/min limit)` : 'Send'}
                 >
-                  <Send className="w-4 h-4" />
+                  {rpmCooldownSec > 0 ? (
+                    <span className="text-[10px] font-mono font-bold">{rpmCooldownSec}s</span>
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
                 </button>
               </form>
             </>
