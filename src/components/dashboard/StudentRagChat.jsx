@@ -41,6 +41,24 @@ const getOrCreateSessionThreadId = () => {
   }
 };
 
+const buildLocalFollowUpSuggestions = (queryText = '', targetEvent = null) => {
+  const q = String(queryText || '').toLowerCase();
+  if (!targetEvent) {
+    return [
+      'Which events are upcoming or ongoing?',
+      'How do I register for an event?',
+      'How do gate passes work?',
+    ].filter((s) => !q.includes(s.slice(0, 12).toLowerCase())).slice(0, 3);
+  }
+  const pool = [
+    { match: /schedule|timing|date|time/, text: 'What is the schedule and timing?' },
+    { match: /venue|location|gate|hall/, text: 'Where is the venue and entry gate?' },
+    { match: /rule|eligib|team/, text: 'What are the rules and eligibility?' },
+    { match: /fee|prize|free/, text: 'What is the registration fee and prize pool?' },
+  ];
+  return pool.filter((item) => !item.match.test(q)).slice(0, 3).map((item) => item.text);
+};
+
 const CAMPUS_KNOWLEDGE_BASE = {};
 
 const renderInlineSegments = (text, isUser) =>
@@ -473,6 +491,9 @@ export default function StudentRagChat({
             text: ans,
             source: res?.data?.source || 'EventHub Live RAG',
             relatedEvent: targetEvent || (events.length === 1 ? events[0] : null),
+            followUpSuggestions: Array.isArray(res?.data?.followUpSuggestions)
+              ? res.data.followUpSuggestions
+              : buildLocalFollowUpSuggestions(queryText, targetEvent),
           };
         }
       } catch (apiErr) {
@@ -564,6 +585,9 @@ export default function StudentRagChat({
           text: botResponse.text,
           source: botResponse.source || '',
           relatedEvent: botResponse.relatedEvent,
+          followUpSuggestions: Array.isArray(botResponse.followUpSuggestions)
+            ? botResponse.followUpSuggestions
+            : buildLocalFollowUpSuggestions(queryText, botResponse.relatedEvent),
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
@@ -809,8 +833,12 @@ export default function StudentRagChat({
 
               {/* Message Thread */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs leading-relaxed no-scrollbar bg-white">
-                {messages.map((msg) => {
+                {messages.map((msg, msgIdx) => {
                   const isUser = msg.sender === 'user';
+                  const isLatestBot = !isUser && msgIdx === messages.length - 1;
+                  const followUps = isLatestBot && !isTyping && Array.isArray(msg.followUpSuggestions)
+                    ? msg.followUpSuggestions
+                    : [];
                   return (
                     <div
                       key={msg.id}
@@ -828,6 +856,22 @@ export default function StudentRagChat({
                           {renderStructuredMessage(msg.text, isUser)}
                         </div>
                       </div>
+
+                      {followUps.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 max-w-[92%] pt-1">
+                          {followUps.map((qText) => (
+                            <button
+                              key={qText}
+                              type="button"
+                              disabled={rpmCooldownSec > 0}
+                              onClick={() => handleAskRag(qText)}
+                              className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-orange-50/90 hover:bg-orange-100 text-[#C2410C] border border-orange-200/90 transition-colors cursor-pointer disabled:opacity-40 text-left"
+                            >
+                              ↳ {qText}
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                       <span className="text-[10px] font-mono text-slate-400 px-1">
                         {msg.timestamp}
