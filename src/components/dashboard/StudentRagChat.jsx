@@ -22,6 +22,24 @@ import {
 } from 'lucide-react';
 import { queryStudentRagApi } from '../../api/ai';
 
+const RAG_THREAD_STORAGE_KEY = 'eh_rag_thread_id';
+const RAG_MESSAGES_STORAGE_KEY = 'eh_rag_messages_v1';
+
+const createRagThreadId = () =>
+  `rag_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+const getOrCreateSessionThreadId = () => {
+  try {
+    const existing = window.sessionStorage.getItem(RAG_THREAD_STORAGE_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{6,64}$/.test(existing)) return existing;
+    const next = createRagThreadId();
+    window.sessionStorage.setItem(RAG_THREAD_STORAGE_KEY, next);
+    return next;
+  } catch {
+    return createRagThreadId();
+  }
+};
+
 const CAMPUS_KNOWLEDGE_BASE = {};
 
 const renderInlineSegments = (text, isUser) =>
@@ -195,14 +213,26 @@ export default function StudentRagChat({
   const [internalScopeEvent, setInternalScopeEvent] = useState(null);
   const currentScopeEvent = activeEvent || internalScopeEvent;
 
-  const [messages, setMessages] = useState([
-    {
-      id: 'init-1',
-      sender: 'bot',
-      text: `Hi ${student?.name?.split(' ')[0] || 'there'}! I'm your **EventHub Assistant**.\n\nHow can I help you with campus events, schedules, or passes today?`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    },
-  ]);
+  const buildWelcomeMessage = () => ({
+    id: 'init-1',
+    sender: 'bot',
+    text: `Hi ${student?.name?.split(' ')[0] || 'there'}! I'm your **EventHub Assistant**.\n\nHow can I help you with campus events, schedules, or passes today?`,
+    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  });
+
+  const [threadId, setThreadId] = useState(() => getOrCreateSessionThreadId());
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = window.sessionStorage.getItem(RAG_MESSAGES_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [buildWelcomeMessage()];
+  });
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
@@ -236,6 +266,16 @@ export default function StudentRagChat({
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    try {
+      if (Array.isArray(messages) && messages.length > 0) {
+        window.sessionStorage.setItem(RAG_MESSAGES_STORAGE_KEY, JSON.stringify(messages.slice(-20)));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [messages]);
 
   useEffect(() => {
     if (isOpen) {
@@ -417,7 +457,7 @@ export default function StudentRagChat({
 
       let rateLimitErr = null;
       try {
-        const res = await queryStudentRagApi(ragTargetId, queryText);
+        const res = await queryStudentRagApi(ragTargetId, queryText, threadId);
         if (res?.data?.trafficNotice) {
           setTrafficAlert({
             level: 'high',
@@ -554,6 +594,18 @@ export default function StudentRagChat({
     if (onClearActiveEvent) onClearActiveEvent();
   };
 
+  const handleResetChat = () => {
+    const nextThread = createRagThreadId();
+    setThreadId(nextThread);
+    try {
+      window.sessionStorage.setItem(RAG_THREAD_STORAGE_KEY, nextThread);
+      window.sessionStorage.removeItem(RAG_MESSAGES_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setMessages([buildWelcomeMessage()]);
+  };
+
   // Preset suggestion chips based on active scope
   const quickChips = currentScopeEvent
     ? [
@@ -653,6 +705,14 @@ export default function StudentRagChat({
 
             {/* Window Controls */}
             <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={handleResetChat}
+                title="New Chat Thread"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
               <button
                 type="button"
                 onClick={() => setIsMinimized(!isMinimized)}

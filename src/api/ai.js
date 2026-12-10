@@ -56,20 +56,25 @@ export async function queryOperationsAgentApi(eventId, query, threadId = null) {
  * Query student grounded vector RAG assistant
  * PRD FR-03, Section 8.5
  */
-export async function queryStudentRagApi(eventId, query) {
+export async function queryStudentRagApi(eventId, query, threadId = null) {
   const headers = {
     'Content-Type': 'application/json',
     ...getAuthHeaders(),
   };
 
+  const payload = {
+    eventId: String(eventId),
+    query: String(query).trim(),
+  };
+  if (threadId) {
+    payload.threadId = String(threadId);
+  }
+
   const response = await fetch(`${BASE_URL}/rag/chat`, {
     method: 'POST',
     headers,
     credentials: 'include',
-    body: JSON.stringify({
-      eventId: String(eventId),
-      query: String(query).trim(),
-    }),
+    body: JSON.stringify(payload),
   });
 
   return handleResponse(response);
