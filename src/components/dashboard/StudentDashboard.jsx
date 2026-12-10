@@ -10,7 +10,7 @@ import AssignMentorModal from './AssignMentorModal';
 import QrCheckInModal from './QrCheckInModal';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
-import { isEventRegistrationClosed } from '../../utils/eventRegistration';
+import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
 import {
   Home,
   User,
@@ -145,7 +145,22 @@ export function mapBackendEvent(ev) {
     isMealDistributionEnabled: ev.isMealDistributionEnabled !== false,
     foodSlots: ev.foodSlots || [],
     mentors: ev.mentors || [],
-    status: ev.status === 'Upcoming' ? 'Open for Registration' : ev.status || 'Active',
+    startDate: ev.startDate || null,
+    endDate: ev.endDate || null,
+    registrationStartDate: ev.registrationStartDate || null,
+    registrationEndDate: ev.registrationEndDate || null,
+    registrationStatus: ev.registrationStatus || 'Open',
+    isRegistrationClosed: Boolean(ev.isRegistrationClosed),
+    registeredCount: Number(ev.registeredCount || 0),
+    status: isEventRegistrationClosed(ev)
+      ? getEffectiveEventStatus(ev) === 'Completed'
+        ? 'Completed'
+        : 'Registration Closed'
+      : getEffectiveEventStatus(ev) === 'Ongoing'
+        ? 'Ongoing • Open'
+        : ev.status === 'Upcoming'
+          ? 'Open for Registration'
+          : ev.status || 'Active',
     isTeamEvent: ev.participationType === 'Team' || ev.isTeamEvent,
     participationType: ev.participationType || (ev.isTeamEvent ? 'Team' : 'Individual'),
     teamSize: ev.teamSize || { min: 1, max: 1 },
@@ -217,6 +232,12 @@ export default function StudentDashboard({
   const [teamRegEvent, setTeamRegEvent] = useState(null);
 
   const handleOpenTeamRegistration = (event) => {
+    if (!event) return;
+    if (isEventRegistrationClosed(event)) {
+      setUpdateFeedback(`Registration is closed for "${event?.title || 'this event'}".`);
+      setTimeout(() => setUpdateFeedback(''), 3000);
+      return;
+    }
     if (isUserRegisteredForEvent(event)) {
       const existingPass = getPassForEvent(event);
       if (existingPass) {
@@ -798,6 +819,13 @@ export default function StudentDashboard({
 
     const mapped = initialRegisterEvent.raw ? initialRegisterEvent : mapBackendEvent(initialRegisterEvent);
     const targetEv = mapped || initialRegisterEvent;
+
+    if (isEventRegistrationClosed(targetEv)) {
+      setUpdateFeedback(`Registration is closed for "${targetEv?.title || 'this event'}".`);
+      setTimeout(() => setUpdateFeedback(''), 3000);
+      onConsumeInitialRegisterEvent?.();
+      return;
+    }
 
     if (isUserRegisteredForEvent(targetEv)) {
       const existingPass = getPassForEvent(targetEv);
@@ -1839,9 +1867,19 @@ export default function StudentDashboard({
 
                       <div className="mt-5 pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
                         <span className={`text-xs font-mono font-medium truncate ${
-                          isUserRegisteredForEvent(ev) ? 'text-emerald-600 font-bold' : 'text-slate-600'
+                          isUserRegisteredForEvent(ev)
+                            ? 'text-emerald-600 font-bold'
+                            : isEventRegistrationClosed(ev)
+                              ? 'text-slate-400'
+                              : 'text-slate-600'
                         }`}>
-                          {isUserRegisteredForEvent(ev) ? '✓ Registered' : ev.status}
+                          {isUserRegisteredForEvent(ev)
+                            ? '✓ Registered'
+                            : isEventRegistrationClosed(ev)
+                              ? getEffectiveEventStatus(ev) === 'Completed'
+                                ? 'Completed'
+                                : 'Registration Closed'
+                              : ev.status}
                         </span>
                         <div className="flex items-center gap-2 flex-shrink-0">
                           <button
@@ -1954,20 +1992,32 @@ export default function StudentDashboard({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleOpenTeamRegistration(
-                      directoryEvents.find(
-                        (e) => e.status !== 'Team Registered' && e.isTeamEvent
-                      ) || directoryEvents[0]
-                    )
+                {(() => {
+                  const openTeamEvent =
+                    directoryEvents.find(
+                      (e) => !isUserRegisteredForEvent(e) && !isEventRegistrationClosed(e) && e.isTeamEvent
+                    ) ||
+                    directoryEvents.find(
+                      (e) => !isUserRegisteredForEvent(e) && !isEventRegistrationClosed(e)
+                    );
+                  if (!openTeamEvent) {
+                    return (
+                      <span className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-xs font-semibold self-start sm:self-auto select-none">
+                        Registration Closed
+                      </span>
+                    );
                   }
-                  className="px-4 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold transition-all shadow-md shadow-orange-500/20 flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
-                >
-                  <UserPlus className="w-4 h-4" />
-                  <span>Register New Team</span>
-                </button>
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenTeamRegistration(openTeamEvent)}
+                      className="px-4 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold transition-all shadow-md shadow-orange-500/20 flex items-center gap-1.5 self-start sm:self-auto cursor-pointer"
+                    >
+                      <UserPlus className="w-4 h-4" />
+                      <span>Register New Team</span>
+                    </button>
+                  );
+                })()}
               </div>
 
               {teams.length === 0 ? (
@@ -1979,19 +2029,28 @@ export default function StudentDashboard({
                   <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
                     You haven't registered or joined any collaboration teams yet. Form a team for hackathons and group competitions.
                   </p>
-                  {directoryEvents.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleOpenTeamRegistration(
-                          directoryEvents.find((e) => e.isTeamEvent) || directoryEvents[0]
-                        )
-                      }
-                      className="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-[#FF6B00] text-white hover:bg-[#EA5E00] transition-colors cursor-pointer"
-                    >
-                      Register New Team
-                    </button>
-                  )}
+                  {(() => {
+                    const openTeamEvent =
+                      directoryEvents.find(
+                        (e) => !isUserRegisteredForEvent(e) && !isEventRegistrationClosed(e) && e.isTeamEvent
+                      ) ||
+                      directoryEvents.find(
+                        (e) => !isUserRegisteredForEvent(e) && !isEventRegistrationClosed(e)
+                      );
+                    return openTeamEvent ? (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenTeamRegistration(openTeamEvent)}
+                        className="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-[#FF6B00] text-white hover:bg-[#EA5E00] transition-colors cursor-pointer"
+                      >
+                        Register New Team
+                      </button>
+                    ) : (
+                      <div className="mt-4 inline-block px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+                        All event registrations are currently closed
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

@@ -3,13 +3,14 @@
  * from event dates while preserving terminal statuses.
  */
 export function getEffectiveEventStatus(ev) {
-  if (!ev) return 'Upcoming';
-  const raw = ev.status;
+  const target = ev?.raw || ev;
+  if (!target) return 'Upcoming';
+  const raw = target.status;
   if (['Cancelled', 'Deleted', 'Draft'].includes(raw)) return raw;
 
   const nowMs = Date.now();
-  const startMs = ev.startDate ? new Date(ev.startDate).getTime() : null;
-  const endMs = ev.endDate ? new Date(ev.endDate).getTime() : null;
+  const startMs = target.startDate ? new Date(target.startDate).getTime() : null;
+  const endMs = target.endDate ? new Date(target.endDate).getTime() : null;
 
   if (raw === 'Completed' || (endMs && Number.isFinite(endMs) && nowMs > endMs)) {
     return 'Completed';
@@ -24,21 +25,22 @@ export function getEffectiveEventStatus(ev) {
  * Determines whether an event's registration window has closed (by deadline, status, or capacity).
  */
 export function isEventRegistrationClosed(ev) {
-  if (!ev) return false;
-  if (ev.isRegistrationClosed === true) return true;
-  if (ev.registrationStatus === 'Closed') return true;
-  const effectiveStatus = getEffectiveEventStatus(ev);
+  const target = ev?.raw || ev;
+  if (!target) return false;
+  if (target.isRegistrationClosed === true || ev?.isRegistrationClosed === true) return true;
+  if (target.registrationStatus === 'Closed' || ev?.registrationStatus === 'Closed') return true;
+  const effectiveStatus = getEffectiveEventStatus(target);
   if (['Completed', 'Cancelled', 'Deleted'].includes(effectiveStatus)) return true;
 
-  if (ev.registrationEndDate) {
-    const endMs = new Date(ev.registrationEndDate).getTime();
+  if (target.registrationEndDate) {
+    const endMs = new Date(target.registrationEndDate).getTime();
     if (Number.isFinite(endMs) && Date.now() > endMs) {
       return true;
     }
   }
 
-  const maxCap = Number(ev.maxParticipants);
-  const regCount = Number(ev.registeredCount || 0);
+  const maxCap = Number(target.maxParticipants);
+  const regCount = Number(target.registeredCount || 0);
   if (maxCap > 0 && regCount >= maxCap) {
     return true;
   }
