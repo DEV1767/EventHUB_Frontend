@@ -153,6 +153,7 @@ export default function FacultyDashboard({
   const [eventToDelete, setEventToDelete] = useState(null);
   const [exportingEventId, setExportingEventId] = useState(null);
   const [exportedBeforeDelete, setExportedBeforeDelete] = useState(false);
+  const [deleteConfirmChecked, setDeleteConfirmChecked] = useState(false);
   const [deletingEvent, setDeletingEvent] = useState(false);
   const [knowledgeBaseModalEvent, setKnowledgeBaseModalEvent] = useState(null);
   const [facultyScannerOpen, setFacultyScannerOpen] = useState(false);
@@ -686,6 +687,7 @@ export default function FacultyDashboard({
 
   const handleOpenDeleteModal = (ev) => {
     setExportedBeforeDelete(false);
+    setDeleteConfirmChecked(false);
     setEventToDelete(ev);
   };
 
@@ -774,22 +776,34 @@ export default function FacultyDashboard({
     }
   };
 
-  // Delete event confirmation (Connected to Backend API)
+  // Delete event confirmation (Connected to Backend API — 3-day soft-delete in Trash)
   const handleConfirmDeleteEvent = async () => {
-    if (!eventToDelete || deletingEvent) return;
-    const targetId = eventToDelete._id || eventToDelete.id;
+    if (!eventToDelete || deletingEvent || !deleteConfirmChecked) return;
+    const targetId = String(eventToDelete._id || eventToDelete.id);
+    const targetTitle = String(eventToDelete.title || '').trim().toLowerCase();
     setDeletingEvent(true);
     try {
       await deleteEventApi(targetId);
-      setEvents((prev) => prev.filter((e) => (e._id || e.id) !== targetId));
-      setToastNotice(`Event "${eventToDelete.title}" deleted successfully.`);
+      setEvents((prev) => prev.filter((e) => String(e._id || e.id) !== targetId));
+      setTeams((prev) =>
+        prev.filter((t) => {
+          const tEvId = String(t?.eventId?._id || t?.eventId?.id || t?.eventId || '');
+          const tTitle = String(t?.event || t?.eventTitle || '').trim().toLowerCase();
+          return tEvId !== targetId && (!targetTitle || tTitle !== targetTitle);
+        })
+      );
+      setExpenseClaims((prev) =>
+        prev.filter((ex) => String(ex?.eventId?._id || ex?.eventId || '') !== targetId)
+      );
+      setToastNotice(`"${eventToDelete.title}" & team details moved to Trash (Admin can recover within 3 days).`);
       setEventToDelete(null);
       setExportedBeforeDelete(false);
+      setDeleteConfirmChecked(false);
     } catch (err) {
       setToastNotice(err.message || 'Failed to delete event.');
     } finally {
       setDeletingEvent(false);
-      setTimeout(() => setToastNotice(''), 3500);
+      setTimeout(() => setToastNotice(''), 4500);
     }
   };
 
@@ -3334,7 +3348,7 @@ export default function FacultyDashboard({
             <div className="text-center space-y-1">
               <h3 className="text-base font-bold text-slate-900">Export Backup &amp; Delete Event?</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Deleting <strong className="text-slate-800 font-semibold">{eventToDelete.title}</strong> permanently removes the event, its registered rosters, and coordinator links. Download a full CSV backup first if you need records.
+                Deleting <strong className="text-slate-800 font-semibold">{eventToDelete.title}</strong> removes the event and all its team details &amp; hall passes from dashboards. It stays in <strong className="text-slate-700">Admin Trash for 3 days</strong> so an admin can recover it if deleted by mistake.
               </p>
             </div>
 
@@ -3342,7 +3356,7 @@ export default function FacultyDashboard({
               <div className="text-left min-w-0">
                 <p className="text-xs font-bold text-slate-800">Event Data Backup</p>
                 <p className="text-[11px] text-slate-500">
-                  {exportedBeforeDelete ? 'Backup CSV downloaded and ready.' : 'Includes event details, teams & expenses.'}
+                  {exportedBeforeDelete ? 'Backup CSV downloaded and ready.' : 'Download event details, teams & expenses first.'}
                 </p>
               </div>
               <button
@@ -3356,6 +3370,18 @@ export default function FacultyDashboard({
               </button>
             </div>
 
+            <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deleteConfirmChecked}
+                onChange={(e) => setDeleteConfirmChecked(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-red-600 rounded cursor-pointer"
+              />
+              <span className="text-xs text-slate-700 leading-snug">
+                Confirm deletion: move <strong>{eventToDelete.title}</strong> and its registered team details to Trash (auto-deletes permanently after 3 days).
+              </span>
+            </label>
+
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
@@ -3366,11 +3392,11 @@ export default function FacultyDashboard({
               </button>
               <button
                 type="button"
-                disabled={deletingEvent}
+                disabled={deletingEvent || !deleteConfirmChecked}
                 onClick={handleConfirmDeleteEvent}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
-                {deletingEvent ? 'Deleting...' : 'Delete Event'}
+                {deletingEvent ? 'Deleting...' : 'Confirm Delete Event'}
               </button>
             </div>
           </div>
