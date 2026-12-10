@@ -69,9 +69,16 @@ import { fetchEventExpensesApi } from '../../api/expenses';
 import { fetchMyRegistrations, verifyQrCheckInApi, fetchEventTeamsApi } from '../../api/teams';
 import { fetchEventCoordinatorsApi } from '../../api/events';
 
+const isTeamForActiveEvent = (team) =>
+  Boolean(
+    team &&
+    team.eventId &&
+    (typeof team.eventId !== 'object' || team.eventId.status !== 'Deleted')
+  );
+
 // Mapper: Converts Backend Registered Team to UI Pass Object
 export function mapTeamToPass(team) {
-  if (!team) return null;
+  if (!isTeamForActiveEvent(team)) return null;
   const eventObj = (typeof team.eventId === 'object' && team.eventId) ? team.eventId : {};
   const rawEventId = (typeof team.eventId === 'string')
     ? team.eventId
@@ -641,7 +648,9 @@ export default function StudentDashboard({
   };
 
   // Live Teams & Events state
-  const [teams, setTeams] = useState(() => (Array.isArray(sharedTeams) ? sharedTeams : []));
+  const [teams, setTeams] = useState(() =>
+    Array.isArray(sharedTeams) ? sharedTeams.filter(isTeamForActiveEvent) : []
+  );
   const [directoryEvents, setDirectoryEvents] = useState(() =>
     Array.isArray(sharedEvents) ? sharedEvents.map(mapBackendEvent).filter(Boolean) : []
   );
@@ -656,7 +665,7 @@ export default function StudentDashboard({
   // Sync when sharedTeams prop changes
   useEffect(() => {
     if (Array.isArray(sharedTeams)) {
-      setTeams(sharedTeams);
+      setTeams(sharedTeams.filter(isTeamForActiveEvent));
     }
   }, [sharedTeams]);
 
@@ -678,7 +687,7 @@ export default function StudentDashboard({
         try {
           const regRes = await fetchMyRegistrations();
           if (active && regRes?.data) {
-            setTeams(regRes.data);
+            setTeams(Array.isArray(regRes.data) ? regRes.data.filter(isTeamForActiveEvent) : []);
           }
         } catch {
           // handled
