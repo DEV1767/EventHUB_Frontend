@@ -15,14 +15,14 @@ import { getCurrentUser, logoutUser, setAuthToken, refreshAuthSession } from './
 
 function getRouteContext() {
   if (typeof window === 'undefined') {
-    return { view: 'global', sharedEventId: null, resetToken: null };
+    return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
   }
   const path = window.location.pathname || '/';
   const params = new URLSearchParams(window.location.search);
 
   const resetMatch = path.match(/^\/reset-password\/([^/]+)\/?$/i);
   if (resetMatch?.[1]) {
-    return { view: 'auth', sharedEventId: null, resetToken: decodeURIComponent(resetMatch[1]) };
+    return { view: 'auth', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: decodeURIComponent(resetMatch[1]) };
   }
 
   const eventMatch = path.match(/^\/events\/([^/]+)\/?$/i);
@@ -30,18 +30,24 @@ function getRouteContext() {
   const sharedEventId = eventMatch?.[1] || queryEventId || null;
 
   if (sharedEventId) {
-    return { view: 'global', sharedEventId, resetToken: null };
+    return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId, resetToken: null };
+  }
+  if (/^\/host\/(signup|register)\b/i.test(path)) {
+    return { view: 'auth', authMode: 'signup', hostMode: true, sharedEventId: null, resetToken: null };
+  }
+  if (/^\/host\/login\b/i.test(path)) {
+    return { view: 'auth', authMode: 'signin', hostMode: true, sharedEventId: null, resetToken: null };
   }
   if (path.toLowerCase().startsWith('/host')) {
-    return { view: 'host', sharedEventId: null, resetToken: null };
+    return { view: 'host', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
   }
   if (path.toLowerCase().startsWith('/login')) {
-    return { view: 'auth', sharedEventId: null, resetToken: null };
+    return { view: 'auth', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
   }
   if (path.toLowerCase().startsWith('/dashboard')) {
-    return { view: 'dashboard', sharedEventId: null, resetToken: null };
+    return { view: 'dashboard', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
   }
-  return { view: 'global', sharedEventId: null, resetToken: null };
+  return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
 }
 
 export default function App() {
@@ -65,7 +71,8 @@ export default function App() {
     if (initialRoute.view === 'host' && (!user || isFacultyRole(user))) return 'host';
     return 'global';
   });
-  const [authMode, setAuthMode] = useState('signin');
+  const [authMode, setAuthMode] = useState(() => initialRoute.authMode || 'signin');
+  const [authHostMode, setAuthHostMode] = useState(() => Boolean(initialRoute.hostMode));
   const [pendingRegisterEvent, setPendingRegisterEvent] = useState(null);
   const [sharedEvent, setSharedEvent] = useState(null);
   const [sharedEventIdFromUrl, setSharedEventIdFromUrl] = useState(initialRoute.sharedEventId);
@@ -132,10 +139,13 @@ export default function App() {
       }
       setResetPasswordTokenFromUrl(ctx.resetToken || null);
       if (ctx.resetToken) {
+        setAuthHostMode(false);
         setViewMode('auth');
       } else if (ctx.view === 'dashboard' && user) {
         setViewMode('dashboard');
       } else if (ctx.view === 'auth' && !user) {
+        setAuthMode(ctx.authMode || 'signin');
+        setAuthHostMode(Boolean(ctx.hostMode));
         setViewMode('auth');
       } else if (ctx.view === 'auth' && user) {
         setViewMode('global');
@@ -332,16 +342,22 @@ export default function App() {
     navigateToPath('/');
   };
 
-  const handleOpenAuth = (mode = 'signin') => {
+  const handleOpenAuth = (mode = 'signin', options = {}) => {
     if (user) {
       setViewMode('dashboard');
       navigateToPath('/dashboard');
       return;
     }
+    const isHostAuth = Boolean(options?.hostMode);
     setResetPasswordTokenFromUrl(null);
     setAuthMode(mode);
+    setAuthHostMode(isHostAuth);
     setViewMode('auth');
-    navigateToPath('/login');
+    if (isHostAuth) {
+      navigateToPath(mode === 'signup' ? '/host/signup' : '/host/login');
+    } else {
+      navigateToPath('/login');
+    }
   };
 
   const handleNavigateHost = (targetSection = 'top') => {
@@ -398,6 +414,7 @@ export default function App() {
       setPendingRegisterEvent(evt);
       setSharedEvent(null);
       setSharedEventIdFromUrl(null);
+      setAuthHostMode(false);
       setAuthMode('signin');
       setViewMode('auth');
       navigateToPath('/login');
@@ -425,20 +442,30 @@ export default function App() {
         <div className="w-full h-[100dvh] min-h-[100dvh] overflow-hidden bg-white selection:bg-[#FF6B00] selection:text-white">
           <Auth
             initialMode={authMode}
+            allowFacultySignup={authHostMode}
+            defaultRole={authHostMode ? 'faculty' : 'student'}
+            backLabel={authHostMode ? 'Back to Host Guide' : 'Back to Events'}
             initialResetToken={resetPasswordTokenFromUrl}
             onClearResetToken={() => {
               setResetPasswordTokenFromUrl(null);
               if (!user) {
-                navigateToPath('/login');
+                navigateToPath(authHostMode ? '/host/login' : '/login');
               }
             }}
             onNotify={showAlert}
             pendingEventTitle={pendingRegisterEvent?.title || ''}
+            onOpenHost={() => handleNavigateHost('top')}
             onBack={() => {
               setPendingRegisterEvent(null);
               setResetPasswordTokenFromUrl(null);
-              setViewMode('global');
-              navigateToPath('/');
+              if (authHostMode) {
+                setAuthHostMode(false);
+                setViewMode('host');
+                navigateToPath('/host');
+              } else {
+                setViewMode('global');
+                navigateToPath('/');
+              }
             }}
             onLoginSuccess={(loggedInUser) => {
               setResetPasswordTokenFromUrl(null);
@@ -549,6 +576,7 @@ export default function App() {
           user={user}
           onBackHome={handleBackFromHost}
           onOpenAuth={handleOpenAuth}
+          onOpenHostAuth={(mode = 'signup') => handleOpenAuth(mode, { hostMode: true })}
           onOpenDashboard={() => {
             if (user) {
               setViewMode('dashboard');

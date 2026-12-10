@@ -21,6 +21,7 @@ export default function HostGuidePage({
   user,
   onBackHome,
   onOpenAuth,
+  onOpenHostAuth = null,
   onOpenDashboard,
   onLogout
 }) {
@@ -69,11 +70,13 @@ export default function HostGuidePage({
     },
   ];
 
-  const handleStartHosting = () => {
+  const handleStartHosting = (mode = 'signup') => {
     if (user) {
       onOpenDashboard?.();
+    } else if (onOpenHostAuth) {
+      onOpenHostAuth(mode);
     } else {
-      onOpenAuth?.('signup');
+      onOpenAuth?.(mode);
     }
   };
 
@@ -143,12 +146,22 @@ export default function HostGuidePage({
             <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3">
               <button
                 type="button"
-                onClick={handleStartHosting}
+                onClick={() => handleStartHosting('signup')}
                 className="px-6 sm:px-8 py-3.5 rounded-full bg-[#FF6B00] hover:bg-[#E65100] text-white text-sm sm:text-base font-extrabold shadow-orange-glow transition-all flex items-center justify-center gap-2 group cursor-pointer"
               >
-                <span>{user ? 'Open Host Console' : 'Start Hosting Free'}</span>
+                <span>{user ? 'Open Host Console' : 'Create Faculty Account'}</span>
                 <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
               </button>
+
+              {!user && (
+                <button
+                  type="button"
+                  onClick={() => handleStartHosting('signin')}
+                  className="px-6 sm:px-7 py-3.5 rounded-full bg-white hover:bg-orange-50 border border-orange-200 text-[#111827] text-sm sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer"
+                >
+                  Faculty Login
+                </button>
+              )}
 
               <button
                 type="button"
@@ -227,7 +240,7 @@ export default function HostGuidePage({
       </section>
 
       {/* Subscription Plans */}
-      <SubscriptionPlansSection onSelectPlan={handleStartHosting} />
+      <SubscriptionPlansSection onSelectPlan={() => handleStartHosting('signup')} />
 
       {/* Talk to Us / College Onboarding CTA */}
       <section
@@ -262,10 +275,10 @@ export default function HostGuidePage({
             <div className="flex flex-col sm:flex-row lg:flex-col gap-3 flex-shrink-0">
               <button
                 type="button"
-                onClick={handleStartHosting}
+                onClick={() => handleStartHosting('signup')}
                 className="px-6 py-3.5 rounded-xl bg-[#FF6B00] hover:bg-[#E65100] text-white text-sm sm:text-base font-extrabold shadow-orange-glow transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
-                <span>{user ? 'Go to Dashboard' : 'Create Host Account'}</span>
+                <span>{user ? 'Go to Dashboard' : 'Create Faculty Account'}</span>
                 <ArrowRight size={16} />
               </button>
               <button
