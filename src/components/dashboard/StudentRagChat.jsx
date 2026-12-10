@@ -21,6 +21,7 @@ import {
   Radio
 } from 'lucide-react';
 import { queryStudentRagApi } from '../../api/ai';
+import { AiThinkingBubble } from '../global/EventHubLoader';
 
 const RAG_THREAD_STORAGE_KEY = 'eh_rag_thread_id';
 const RAG_MESSAGES_STORAGE_KEY = 'eh_rag_messages_v1';
@@ -835,25 +836,8 @@ export default function StudentRagChat({
                   );
                 })}
 
-                {/* Animated Typing Indicator */}
-                {isTyping && (
-                  <div className="flex items-start gap-2">
-                    <div className="p-2.5 px-3.5 rounded-2xl bg-slate-50 border border-slate-200 rounded-bl-xs flex items-center gap-1.5 shadow-xs">
-                      <span className="text-xs text-slate-500 mr-1">
-                        Thinking...
-                      </span>
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce"></span>
-                      <span
-                        className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce"
-                        style={{ animationDelay: '0.15s' }}
-                      ></span>
-                      <span
-                        className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce"
-                        style={{ animationDelay: '0.3s' }}
-                      ></span>
-                    </div>
-                  </div>
-                )}
+                {/* Multi-stage Animated AI Loader */}
+                {isTyping && <AiThinkingBubble compact />}
 
                 <div ref={messagesEndRef} />
               </div>

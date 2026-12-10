@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, AlertCircle, Info, X, Loader2 } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Info, X, Loader2, Sparkles } from 'lucide-react';
 import { useBackendActivity } from '../../utils/networkActivity';
 
 /**
@@ -145,50 +145,135 @@ export function ToastAlert({ alert, onClose }) {
   );
 }
 
+const DEFAULT_AI_STAGES = [
+  { label: 'Thinking...', sub: 'Understanding your question' },
+  { label: 'Fetching event details...', sub: 'Checking schedules, rules & notices' },
+  { label: 'Generating answer...', sub: 'Crafting verified reply' },
+];
+
 /**
- * Global non-blocking loading animation bar + friendly status pill
+ * Polished multi-stage AI chat loader bubble (Thinking -> Fetching -> Generating)
+ */
+export function AiThinkingBubble({ stages = DEFAULT_AI_STAGES, compact = false }) {
+  const [stageIdx, setStageIdx] = useState(0);
+
+  useEffect(() => {
+    setStageIdx(0);
+    if (!Array.isArray(stages) || stages.length <= 1) return undefined;
+    const t1 = setTimeout(() => setStageIdx(1), 750);
+    const t2 = stages.length > 2 ? setTimeout(() => setStageIdx(2), 2100) : null;
+    return () => {
+      clearTimeout(t1);
+      if (t2) clearTimeout(t2);
+    };
+  }, [stages]);
+
+  const activeStage = stages[Math.min(stageIdx, stages.length - 1)] || DEFAULT_AI_STAGES[0];
+
+  return (
+    <div className="flex items-start gap-2 animate-view-fade">
+      <div
+        className={`eh-ai-shimmer border border-orange-200/80 rounded-2xl rounded-bl-xs shadow-xs ${
+          compact ? 'px-3.5 py-2.5' : 'px-4 py-3'
+        }`}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-orange-100 text-[#FF6B00] flex-shrink-0">
+            <span className="absolute inset-0 rounded-full bg-orange-400/25 animate-ping" />
+            <Sparkles className="relative w-3.5 h-3.5" />
+          </span>
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-slate-800 tracking-tight">
+                {activeStage.label}
+              </span>
+              <span className="flex items-end gap-0.5 h-3 flex-shrink-0" aria-hidden="true">
+                <span className="w-0.5 h-full rounded-full bg-[#FF6B00] animate-eq-1" />
+                <span className="w-0.5 h-full rounded-full bg-amber-400 animate-eq-2" />
+                <span className="w-0.5 h-full rounded-full bg-[#FF6B00] animate-eq-3" />
+              </span>
+            </div>
+            {activeStage.sub && (
+              <div className="text-[10.5px] text-slate-500 mt-0.5 leading-tight">
+                {activeStage.sub}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {stages.length > 1 && (
+          <div className="flex items-center gap-1 mt-2 pl-8">
+            {stages.map((s, idx) => (
+              <span
+                key={s.label}
+                className={`h-1 rounded-full transition-all duration-300 ${
+                  idx === stageIdx
+                    ? 'w-5 bg-[#FF6B00]'
+                    : idx < stageIdx
+                      ? 'w-2.5 bg-orange-300'
+                      : 'w-2.5 bg-slate-200'
+                }`}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Global non-blocking loading animation bar (only shows cold-start pill after 3s)
  */
 export function BackendActivityIndicator() {
   const { isLoading, startedAt } = useBackendActivity();
+  const [showBar, setShowBar] = useState(false);
   const [isExtendedWait, setIsExtendedWait] = useState(false);
 
   useEffect(() => {
     if (!isLoading || !startedAt) {
+      setShowBar(false);
       setIsExtendedWait(false);
       return;
     }
 
-    const remaining = Math.max(0, 3000 - (Date.now() - startedAt));
-    const timer = setTimeout(() => {
-      setIsExtendedWait(true);
-    }, remaining);
-    return () => clearTimeout(timer);
+    const elapsed = Date.now() - startedAt;
+    const barDelay = Math.max(0, 650 - elapsed);
+    const pillDelay = Math.max(0, 3000 - elapsed);
+
+    const barTimer = setTimeout(() => setShowBar(true), barDelay);
+    const pillTimer = setTimeout(() => setIsExtendedWait(true), pillDelay);
+    return () => {
+      clearTimeout(barTimer);
+      clearTimeout(pillTimer);
+    };
   }, [isLoading, startedAt]);
 
-  if (!isLoading) return null;
+  if (!isLoading || !showBar) return null;
 
   return (
     <div aria-live="polite" aria-busy="true">
-      {/* Top edge smooth shimmer progress bar */}
+      {/* Subtle top edge shimmer bar for slow requests (>650ms) */}
       <div className="fixed top-0 inset-x-0 z-[95] h-1 bg-orange-100/90 overflow-hidden pointer-events-none">
         <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-[#FF6B00] via-amber-400 to-[#FF6B00] animate-backend-bar" />
       </div>
 
-      {/* Clean animated status pill */}
-      <div className="fixed top-3.5 inset-x-4 z-[95] flex justify-center pointer-events-none">
-        <div className="max-w-full px-4 py-2 rounded-full bg-[#111827]/95 text-white border border-orange-500/40 shadow-xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-view-fade transition-all duration-300">
-          <span className="flex items-end gap-0.5 h-3.5 flex-shrink-0" aria-hidden="true">
-            <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-1" />
-            <span className="w-1 h-full rounded-full bg-amber-400 animate-eq-2" />
-            <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-3" />
-          </span>
-          <span className="text-center leading-snug">
-            {isExtendedWait
-              ? 'Just a sec, we are getting things ready for you'
-              : 'Just a sec...'}
-          </span>
+      {/* Show friendly pill ONLY on cold-start / extended waits (>= 3s) */}
+      {isExtendedWait && (
+        <div className="fixed top-3.5 inset-x-4 z-[95] flex justify-center pointer-events-none">
+          <div className="max-w-full px-4 py-2 rounded-full bg-[#111827]/95 text-white border border-orange-500/40 shadow-xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-view-fade transition-all duration-300">
+            <span className="flex items-end gap-0.5 h-3.5 flex-shrink-0" aria-hidden="true">
+              <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-1" />
+              <span className="w-1 h-full rounded-full bg-amber-400 animate-eq-2" />
+              <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-3" />
+            </span>
+            <span className="text-center leading-snug">
+              Waking server, almost ready...
+            </span>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

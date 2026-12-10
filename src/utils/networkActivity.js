@@ -30,6 +30,9 @@ function isBackendApiRequest(input) {
     url = input.url;
   }
   if (!url) return false;
+  if (url.includes('/api/v1/ai/') || url.includes('/rag/chat') || url.includes('/agent/query') || url.includes('/public/status')) {
+    return false;
+  }
   const configuredApiUrl = import.meta.env.VITE_API_URL || '';
   return (
     url.includes('/api/') ||

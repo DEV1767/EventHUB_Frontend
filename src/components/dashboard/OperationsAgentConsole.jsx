@@ -18,6 +18,13 @@ import {
   CheckCheck
 } from 'lucide-react';
 import { queryOperationsAgentApi } from '../../api/ai';
+import { AiThinkingBubble } from '../global/EventHubLoader';
+
+const OPS_AGENT_STAGES = [
+  { label: 'Analyzing query...', sub: 'Verifying scope & permissions' },
+  { label: 'Fetching live records...', sub: 'Querying registrations, passes & budget' },
+  { label: 'Generating summary...', sub: 'Formatting coordinator report' },
+];
 
 const FACULTY_SUGGESTIONS = [
   {
@@ -653,22 +660,13 @@ export default function OperationsAgentConsole({
           );
         })}
 
-        {/* WhatsApp Typing Bubble */}
+        {/* Multi-stage Animated Ops Agent Loader */}
         {isLoading && (
-          <div className="flex gap-2.5 items-center justify-start animate-view-fade">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-orange-100 text-[#FF6B00] flex items-center justify-center flex-shrink-0 shadow-2xs">
+          <div className="flex gap-2.5 items-start justify-start animate-view-fade">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-orange-100 text-[#FF6B00] flex items-center justify-center flex-shrink-0 shadow-2xs mt-1">
               <Bot className="w-4 h-4 stroke-[2.2] animate-pulse" />
             </div>
-            <div className="px-4 py-2.5 rounded-2xl rounded-tl-xs bg-white border border-slate-200/90 shadow-2xs flex items-center gap-2">
-              <div className="flex gap-1 items-center">
-                <div className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce"></div>
-                <div className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce [animation-delay:0.2s]"></div>
-                <div className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-bounce [animation-delay:0.4s]"></div>
-              </div>
-              <span className="text-xs text-slate-500 font-medium">
-                Searching event records...
-              </span>
-            </div>
+            <AiThinkingBubble stages={OPS_AGENT_STAGES} compact />
           </div>
         )}
 

@@ -341,3 +341,25 @@
   transform-origin: bottom;
   animation: eqWave 0.9s ease-in-out infinite 0.36s;
 }
+
+@keyframes aiShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.eh-ai-shimmer {
+  background: linear-gradient(
+    110deg,
+    #f8fafc 25%,
+    #fff7ed 45%,
+    #ffedd5 50%,
+    #fff7ed 55%,
+    #f8fafc 75%
+  );
+  background-size: 220% 100%;
+  animation: aiShimmer 2.1s ease-in-out infinite;
+}
