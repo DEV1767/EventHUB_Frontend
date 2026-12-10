@@ -106,6 +106,21 @@ export async function updateEventApi(eventId, eventData) {
 }
 
 /**
+ * Export full event data (summary, teams, expenses) before deletion
+ */
+export async function exportEventDataApi(eventId) {
+  const response = await fetch(`${BASE_URL}/${eventId}/export`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
  * Delete event by ID (Faculty/Admin only)
  */
 export async function deleteEventApi(eventId) {
