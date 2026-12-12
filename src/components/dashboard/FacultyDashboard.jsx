@@ -3474,6 +3474,7 @@ export default function FacultyDashboard({
          ======================================================== */}
       {formBuilderOpen && (
         <EventFormBuilderModal
+          key={editingEvent?._id || editingEvent?.id || 'create-event'}
           isOpen={formBuilderOpen}
           onClose={() => {
             setFormBuilderOpen(false);

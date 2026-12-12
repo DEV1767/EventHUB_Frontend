@@ -715,6 +715,11 @@ export default function EventFormBuilderModal({
         maxParticipants: Number(maxParticipants),
         registrationFee: numFee,
         paymentUpiId: paymentUpiId.trim(),
+        eligibility: eligibility.trim() || 'Open to all students',
+        certificate: {
+          isProvided: Boolean(certificateProvided),
+          type: certificateProvided ? certificateType : 'None',
+        },
         prizes: prizesPayload,
         collectWinnerBankDetails: totalPrizePool > 0 ? Boolean(collectWinnerBankDetails) : false,
         rules,
@@ -838,6 +843,7 @@ export default function EventFormBuilderModal({
         maxParticipants: createdEvent.maxParticipants || Number(maxParticipants),
         registeredCount: createdEvent.registeredCount || 0,
         registrationFee: createdEvent.registrationFee !== undefined ? createdEvent.registrationFee : numFee,
+        paymentUpiId: createdEvent.paymentUpiId !== undefined ? createdEvent.paymentUpiId : paymentUpiId.trim(),
         prizes: createdEvent.prizes || prizesPayload,
         collectWinnerBankDetails:
           createdEvent.collectWinnerBankDetails !== undefined
@@ -846,34 +852,31 @@ export default function EventFormBuilderModal({
         status: createdEvent.status || 'Upcoming',
         registrationStatus: createdEvent.registrationStatus || 'Open',
         rules: createdEvent.rules || rules,
-        termsAndConditions: createdEvent.termsAndConditions || termsAndConditions.trim(),
-        eligibility: eligibility.trim(),
+        termsAndConditions: createdEvent.termsAndConditions !== undefined ? createdEvent.termsAndConditions : termsAndConditions.trim(),
+        eligibility: createdEvent.eligibility || eligibility.trim(),
         budget: createdEvent.budget || {
           totalAllocated: numBudget,
           totalSpent: 0,
           categories: budgetCategories.filter((c) => (c.allocated || 0) > 0),
         },
-        submissionSettings: createdEvent.submissionSettings || {
-          isRequired: Boolean(requireSubmissionDoc),
-          facultyNote: submissionNote.trim(),
-          maxSizeMB: Number(maxDocSizeMB),
-        },
-        certificate: {
-          isProvided: Boolean(certificateProvided),
-          type: certificateType,
-        },
+        submissionSettings: createdEvent.submissionSettings || payload.submissionSettings,
+        certificate: createdEvent.certificate || payload.certificate,
+        isAiChatEnabled:
+          createdEvent.isAiChatEnabled !== undefined
+            ? Boolean(createdEvent.isAiChatEnabled)
+            : Boolean(isAiChatEnabled),
+        isMealDistributionEnabled:
+          createdEvent.isMealDistributionEnabled !== undefined
+            ? Boolean(createdEvent.isMealDistributionEnabled)
+            : Boolean(isMealDistributionEnabled),
+        foodSlots: createdEvent.foodSlots || foodSlots,
+        customQuestions: createdEvent.customQuestions || customQuestions,
         banner: createdEvent.banner || {
           url: bannerPreview || bannerUrl,
           public_id: '',
         },
         bannerUrl: createdEvent.banner?.url || bannerPreview || bannerUrl,
-        formConfiguration: {
-          requireUsn,
-          requirePhone,
-          requireDepartment,
-          requireRole,
-          customQuestions,
-        },
+        formConfiguration: createdEvent.formConfiguration || payload.formConfiguration,
         organizer: createdEvent.organizer || `${facultyUser?.name || 'Faculty Convener'} (${department})`,
         organizerRole: 'Faculty In-Charge',
         organizerEmail: facultyUser?.email || 'faculty@campus.edu',
