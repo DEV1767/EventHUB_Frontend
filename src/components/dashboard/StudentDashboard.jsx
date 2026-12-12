@@ -487,9 +487,6 @@ export default function StudentDashboard({
     (ev) => ev.status !== 'Ended' && ev.status !== 'Closed' && ev.status !== 'Deleted'
   );
 
-  // Interactive Academic Calendar state (for Overview)
-  const [selectedCalendarDay, setSelectedCalendarDay] = useState(24);
-
   // Dynamic User Profile state (backed by real user prop and localStorage)
   const initialName = user?.name || user?.fullname || user?.username || user?.email?.split('@')[0] || 'Student';
   const initialAvatar =
@@ -1484,10 +1481,9 @@ export default function StudentDashboard({
                 })}
               </div>
 
-              {/* TWO-COLUMN DASHBOARD GRID */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-                {/* ================= LEFT MAIN COLUMN: 7 COLS ================= */}
-                <div className="lg:col-span-7 space-y-5">
+              {/* REGISTERED EVENTS & PASSES SECTION */}
+              <div className="space-y-5">
+                <div className="space-y-5">
                   {/* Card: My Event Registrations & Passes */}
                   <div className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                     <div className="flex items-start sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-200">
@@ -1645,201 +1641,6 @@ export default function StudentDashboard({
                       )}
                     </div>
                   </div>
-                </div>
-
-                {/* ================= RIGHT COLUMN: 5 COLS ================= */}
-                <div className="lg:col-span-5 space-y-5">
-                  {/* Card: Academic Calendar (Interactive Schedule Matrix) */}
-                  <div className="p-5 rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-                    {/* Calendar Header */}
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                        Academic Calendar
-                      </h2>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-                        <span className="font-semibold text-slate-800">November 2026</span>
-                        <div className="flex items-center gap-0.5 ml-1">
-                          <button
-                            type="button"
-                            className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                            title="Previous Month"
-                          >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            className="p-1 rounded text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-                            title="Next Month"
-                          >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Day-of-week headers (MO, TU, WE, TH, FR, SA, SU) */}
-                    <div className="grid grid-cols-7 gap-1 text-center mb-2">
-                      {['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'].map((d) => (
-                        <span key={d} className="text-[10px] font-mono font-bold text-slate-400 py-1">
-                          {d}
-                        </span>
-                      ))}
-                    </div>
-
-                    {/* Calendar Days Matrix (Nov 2026: Nov 1 is Sunday) */}
-                    <div className="grid grid-cols-7 gap-1 text-center">
-                      {/* Empty cells for Mon-Sat before Nov 1 */}
-                      {Array.from({ length: 6 }).map((_, i) => (
-                        <div key={`empty-${i}`} className="h-8"></div>
-                      ))}
-                      {/* Days 1 to 30 */}
-                      {Array.from({ length: 30 }).map((_, i) => {
-                        const day = i + 1;
-                        const isSelected = selectedCalendarDay === day;
-                        const dayEvents = (directoryEvents || []).concat(upcomingEvents || []).filter((ev) => {
-                          const rawD = ev?.startDate || ev?.date || ev?.dateStr;
-                          if (!rawD) return false;
-                          const d = new Date(rawD);
-                          return !isNaN(d.getTime()) && d.getDate() === day;
-                        });
-                        const hasRealEvents = dayEvents.length > 0;
-
-                        return (
-                          <button
-                            key={day}
-                            type="button"
-                            onClick={() => setSelectedCalendarDay(day)}
-                            className={`h-8 rounded-lg text-xs font-mono font-medium flex items-center justify-center transition-all cursor-pointer relative ${
-                              isSelected
-                                ? 'bg-[#FF6B00] text-white font-bold shadow-xs'
-                                : hasRealEvents
-                                  ? 'border border-[#FF6B00] text-[#FF6B00] font-bold hover:bg-orange-50'
-                                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                            }`}
-                          >
-                            <span>{day}</span>
-                            {hasRealEvents && !isSelected && (
-                              <span className="absolute bottom-1 w-1 h-1 rounded-full bg-[#FF6B00]"></span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Selected Day Commitment */}
-                    <div className="mt-4 pt-3.5 border-t border-slate-200">
-                      <p className="text-[10px] font-mono uppercase text-slate-500 font-bold tracking-wider mb-2">
-                        {`Commitment on Nov ${selectedCalendarDay}:`}
-                      </p>
-
-                      {(() => {
-                        const dayEvents = (directoryEvents || []).concat(upcomingEvents || []).filter((ev) => {
-                          const rawD = ev?.startDate || ev?.date || ev?.dateStr;
-                          if (!rawD) return false;
-                          const d = new Date(rawD);
-                          return !isNaN(d.getTime()) && d.getDate() === selectedCalendarDay;
-                        });
-
-                        // Deduplicate by id or title
-                        const uniqueEvents = [];
-                        const seenIds = new Set();
-                        dayEvents.forEach((ev) => {
-                          const key = ev._id || ev.id || ev.title;
-                          if (!seenIds.has(key)) {
-                            seenIds.add(key);
-                            uniqueEvents.push(ev);
-                          }
-                        });
-
-                        if (uniqueEvents.length > 0) {
-                          return (
-                            <div className="space-y-2">
-                              {uniqueEvents.map((ev, idx) => {
-                                const isRegistered = isUserRegisteredForEvent(ev);
-                                const passItem = getPassForEvent(ev) || ev;
-
-                                return (
-                                  <div
-                                    key={ev._id || ev.id || idx}
-                                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2.5"
-                                  >
-                                    <div className="min-w-0">
-                                      <p className="text-xs font-bold text-slate-900 truncate">
-                                        {ev.title || 'Campus Event'}
-                                      </p>
-                                      <p className="text-[10px] font-mono text-slate-500 mt-0.5 truncate">
-                                        {ev.time || '10:00 AM – 05:00 PM'} • {ev.venue || 'Main Auditorium'}
-                                      </p>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={(e) => handleShareEvent(e, ev)}
-                                        className="p-1.5 rounded-lg text-slate-500 hover:text-[#FF6B00] bg-white hover:bg-orange-50 border border-slate-200 transition-colors cursor-pointer"
-                                        title="Copy shareable event link"
-                                      >
-                                        {copiedEventId === (ev._id || ev.id) ? (
-                                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                        ) : (
-                                          <Share2 className="w-3.5 h-3.5" />
-                                        )}
-                                      </button>
-                                      {isRegistered ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => setSelectedPassEvent(passItem)}
-                                          className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#FF6B00] bg-orange-100 hover:bg-[#FF6B00] hover:text-white border border-orange-200 transition-all flex items-center gap-1 flex-shrink-0 cursor-pointer"
-                                        >
-                                          <span>Pass</span>
-                                          <ArrowUpRight className="w-3 h-3" />
-                                        </button>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleInitiateRegistration(ev)}
-                                          className="px-2.5 py-1 rounded-lg text-xs font-semibold text-white bg-[#FF6B00] hover:bg-[#EA5E00] shadow-xs transition-all flex items-center gap-1 flex-shrink-0 cursor-pointer"
-                                        >
-                                          <span>Register</span>
-                                          <ArrowUpRight className="w-3 h-3" />
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          );
-                        }
-
-                        // Collect days that actually have events
-                        const daysWithEvents = Array.from(new Set(
-                          (directoryEvents || []).concat(upcomingEvents || [])
-                            .map((ev) => {
-                              const rawD = ev?.startDate || ev?.date || ev?.dateStr;
-                              if (!rawD) return null;
-                              const d = new Date(rawD);
-                              return !isNaN(d.getTime()) ? d.getDate() : null;
-                            })
-                            .filter(Boolean)
-                        )).sort((a, b) => a - b);
-
-                        return (
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
-                            <p className="text-[11px] text-slate-500">
-                              No campus commitments scheduled on November {selectedCalendarDay}.
-                              {daysWithEvents.length > 0 && (
-                                <span className="block mt-1 text-[10.5px] text-[#FF6B00] font-medium">
-                                  Scheduled event date(s): Nov {daysWithEvents.join(', ')}
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  </div>
-
-
                 </div>
               </div>
             </>
