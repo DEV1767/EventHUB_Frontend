@@ -342,11 +342,11 @@ export default function Auth({
   const [customDepartment, setCustomDepartment] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
-  const [role, setRole] = useState(() => (allowFacultySignup ? (defaultRole || 'faculty') : 'student')); // 'student' | 'faculty'
+  const [role, setRole] = useState(() => (allowFacultySignup ? 'faculty' : 'student')); // 'student' | 'faculty'
 
   useEffect(() => {
-    setRole(allowFacultySignup ? (defaultRole || 'faculty') : 'student');
-  }, [allowFacultySignup, defaultRole]);
+    setRole(allowFacultySignup ? 'faculty' : 'student');
+  }, [allowFacultySignup]);
   const [idNumber, setIdNumber] = useState('');
   const [idProofFile, setIdProofFile] = useState(null);
   const [idProofPreview, setIdProofPreview] = useState(null);
@@ -1149,7 +1149,7 @@ export default function Auth({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-[#4B5563]">
-                      College / Student Email
+                      {allowFacultySignup ? 'Faculty / Institutional Email' : 'College / Student Email'}
                     </label>
                     {isEmailVerified && (
                       <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
@@ -1182,7 +1182,7 @@ export default function Auth({
                           });
                         }
                       }}
-                      placeholder="e.g., student@college.edu"
+                      placeholder={allowFacultySignup ? 'e.g., faculty@college.edu' : 'e.g., student@college.edu'}
                       className={`w-full h-11 pl-3.5 pr-24 rounded-xl text-sm ${isEmailVerified
                         ? 'bg-emerald-50/50 border-emerald-300 text-gray-800'
                         : 'bg-white border-[#E5E7EB]'
@@ -1478,88 +1478,15 @@ export default function Auth({
                   </div>
                 </div>
 
-                {/* Role Display / Selector: Student-only on /login; Faculty/Host when coming from /host */}
+                {/* Fixed Role Display: Faculty-only on /host/signup; Student-only on /login */}
                 {allowFacultySignup ? (
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-xs font-semibold text-[#374151]">
-                        Host Account Role
-                      </label>
-                      <span className="text-[11px] font-medium text-[#FF6B00]">* Required</span>
+                  <div className="p-3 rounded-2xl border border-orange-200 bg-[#FFF7ED] flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-[#FF6B00] text-white flex items-center justify-center flex-shrink-0">
+                      <Briefcase className="w-4 h-4" />
                     </div>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {/* Faculty Card */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRole('faculty');
-                          setRegisterErrors((prev) => {
-                            const copy = { ...prev };
-                            delete copy.role;
-                            return copy;
-                          });
-                        }}
-                        className={`p-3 rounded-2xl border text-left transition-all relative flex flex-col justify-between cursor-pointer ${role === 'faculty'
-                          ? 'border-[#FF6B00] bg-[#FFF7ED] ring-1 ring-[#FF6B00] shadow-sm'
-                          : 'border-[#E5E7EB] bg-white hover:border-gray-300'
-                          }`}
-                      >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${role === 'faculty' ? 'bg-[#FF6B00] text-white' : 'bg-gray-100 text-gray-600'
-                              }`}
-                          >
-                            <Briefcase className="w-4 h-4" />
-                          </div>
-                          <div
-                            className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${role === 'faculty' ? 'border-[#FF6B00] bg-[#FF6B00]' : 'border-gray-300 bg-white'
-                              }`}
-                          >
-                            {role === 'faculty' && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-gray-900">Faculty</div>
-                        </div>
-                      </button>
-
-                      {/* Student Card */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRole('student');
-                          setRegisterErrors((prev) => {
-                            const copy = { ...prev };
-                            delete copy.role;
-                            delete copy.idNumber;
-                            delete copy.idProof;
-                            return copy;
-                          });
-                        }}
-                        className={`p-3 rounded-2xl border text-left transition-all relative flex flex-col justify-between cursor-pointer ${role === 'student'
-                          ? 'border-[#FF6B00] bg-[#FFF7ED] ring-1 ring-[#FF6B00] shadow-sm'
-                          : 'border-[#E5E7EB] bg-white hover:border-gray-300'
-                          }`}
-                      >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <div
-                            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${role === 'student' ? 'bg-[#FF6B00] text-white' : 'bg-gray-100 text-gray-600'
-                              }`}
-                          >
-                            <GraduationCap className="w-4 h-4" />
-                          </div>
-                          <div
-                            className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center ${role === 'student' ? 'border-[#FF6B00] bg-[#FF6B00]' : 'border-gray-300 bg-white'
-                              }`}
-                          >
-                            {role === 'student' && <div className="w-1.5 h-1.5 rounded-full bg-white"></div>}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-gray-900">Student</div>
-                        </div>
-                      </button>
+                    <div>
+                      <div className="text-xs font-bold text-gray-900">Faculty / Organizer Account</div>
+                      <div className="text-[11px] text-gray-600">Dedicated event host &amp; convener registration</div>
                     </div>
                   </div>
                 ) : (
