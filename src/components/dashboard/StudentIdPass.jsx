@@ -205,7 +205,7 @@ export default function StudentIdPass({
                 </p>
               ) : null}
               <p className="text-[9px] text-slate-500 font-medium truncate max-w-[200px]">
-                {[studentData.collegename, studentData.department].filter(Boolean).join(' • ')}
+                {[String(studentData.collegename || '').toUpperCase(), studentData.department].filter(Boolean).join(' • ')}
                 {studentData.semester ? ` (${studentData.semester})` : ''}
               </p>
             </div>
@@ -422,7 +422,7 @@ export default function StudentIdPass({
                   </p>
                 ) : null}
                 <p className="text-[10px] text-slate-500 font-medium">
-                  {[studentData.collegename, studentData.department].filter(Boolean).join(' • ')}
+                  {[String(studentData.collegename || '').toUpperCase(), studentData.department].filter(Boolean).join(' • ')}
                   {studentData.semester ? ` (${studentData.semester})` : ''}
                 </p>
               </div>
@@ -459,7 +459,9 @@ export default function StudentIdPass({
                     Team:
                   </span>
                   <span className="font-bold text-slate-900">
-                    {eventData.teamName ? `${eventData.teamName} (Lead)` : 'Individual Attendee'}
+                    {eventData.teamName
+                      ? `${eventData.teamName} (${eventData.teamRole === 'Team Member' ? 'Member' : 'Lead'})`
+                      : 'Individual Attendee'}
                   </span>
                 </div>
               </div>

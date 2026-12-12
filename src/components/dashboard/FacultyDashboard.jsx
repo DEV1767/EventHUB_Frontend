@@ -202,7 +202,7 @@ export default function FacultyDashboard({
     name: currentName,
     email: user?.email || 'faculty@college.edu',
     department: user?.department || 'Artificial Intelligence & Machine Learning',
-    collegename: user?.collegename || 'Campus Portal',
+    collegename: (user?.collegename || 'Campus Portal').toUpperCase(),
     employeeId: sanitizedEmpId,
     designation: user?.designation || 'Associate Professor & Event Convener',
     avatar: profileAvatar,

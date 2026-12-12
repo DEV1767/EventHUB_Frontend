@@ -1356,14 +1356,14 @@ export default function Auth({
                   {/* College Name */}
                   <div>
                     <label className="block text-xs font-semibold text-[#4B5563] mb-1">
-                      College Name
+                      College Name (Short Form)
                     </label>
                     <div className="relative">
                       <input
                         type="text"
                         value={collegeName}
                         onChange={(e) => {
-                          setCollegeName(e.target.value);
+                          setCollegeName(e.target.value.toUpperCase());
                           if (registerErrors.collegeName) {
                             setRegisterErrors((prev) => {
                               const c = { ...prev };
@@ -1372,14 +1372,17 @@ export default function Auth({
                             });
                           }
                         }}
-                        placeholder="e.g., RVCE, NITK, MIT..."
-                        className={`w-full h-11 pl-9 pr-3 rounded-xl text-sm bg-white border ${registerErrors.collegeName
+                        placeholder="e.g., MIT, RVCE, NITK..."
+                        className={`w-full h-11 pl-9 pr-3 rounded-xl text-sm uppercase bg-white border ${registerErrors.collegeName
                           ? 'border-red-500 focus:ring-red-200'
                           : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
                           } text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all shadow-sm`}
                       />
                       <Building2 className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Use short form (e.g., Manipal Institute of Technology → <span className="font-bold text-gray-700">MIT</span>)
+                    </p>
                     {registerErrors.collegeName && (
                       <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
                         <AlertCircle className="w-3.5 h-3.5" />

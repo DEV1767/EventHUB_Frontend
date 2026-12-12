@@ -79,7 +79,7 @@ const isTeamForActiveEvent = (team) =>
   );
 
 // Mapper: Converts Backend Registered Team to UI Pass Object
-export function mapTeamToPass(team) {
+export function mapTeamToPass(team, currentUserId = '') {
   if (!isTeamForActiveEvent(team)) return null;
   const eventObj = (typeof team.eventId === 'object' && team.eventId) ? team.eventId : {};
   const rawEventId = (typeof team.eventId === 'string')
@@ -88,6 +88,9 @@ export function mapTeamToPass(team) {
   const eventDate = eventObj.startDate ? new Date(eventObj.startDate) : new Date(team.createdAt || Date.now());
   const monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+
+  const leaderIdStr = String(team.leaderId?._id || team.leaderId || '');
+  const resolvedRole = team.role || (currentUserId && leaderIdStr && leaderIdStr !== String(currentUserId) ? 'Team Member' : 'Team Lead');
 
   const derivedPassStatus = team.checkedIn
     ? 'Checked In'
@@ -128,6 +131,7 @@ export function mapTeamToPass(team) {
     attendanceRequired: 'ID Verification at Entry',
     prerequisites: 'Carry student ID',
     teamName: team.teamName || team.name,
+    teamRole: resolvedRole,
     domainTrack: team.domainTrack || '',
     projectConcept: team.projectConcept || '',
     members: team.members || [],
@@ -656,7 +660,7 @@ export default function StudentDashboard({
   const student = {
     name: currentName,
     email: user?.email || '',
-    collegename: user?.collegename || user?.college || 'Campus Portal',
+    collegename: (user?.collegename || user?.college || 'Campus Portal').toUpperCase(),
     department: user?.department || 'Department Student',
     deptShort: user?.department ? user.department.split(' ').map((w) => w[0]).join('') : '',
     usn: sanitizedUsn,
@@ -771,7 +775,7 @@ export default function StudentDashboard({
   }, [directoryEvents, user, student]);
 
   // Live Hall Passes derived strictly from real registered teams/passes
-  const upcomingEvents = teams.map(mapTeamToPass).filter(Boolean);
+  const upcomingEvents = teams.map((t) => mapTeamToPass(t, user?._id || user?.id || '')).filter(Boolean);
 
   // Helper to verify if the student is already registered for an event
   const isUserRegisteredForEvent = (ev) => {
@@ -1125,7 +1129,7 @@ export default function StudentDashboard({
       >
         {/* TOP BAR */}
         <header className="flex-shrink-0 z-20 h-14 px-4 sm:px-8 flex items-center justify-between border-b bg-white/95 border-slate-200/90 backdrop-blur-md transition-colors">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
@@ -1133,6 +1137,11 @@ export default function StudentDashboard({
             >
               <Menu className="w-5 h-5" />
             </button>
+            <div className="hidden sm:flex items-center gap-2 truncate">
+              <span className="text-xs font-bold text-slate-900 uppercase">{student.collegename}</span>
+              <span className="text-slate-300">•</span>
+              <span className="text-xs text-slate-500 truncate">{student.department}</span>
+            </div>
           </div>
 
           {/* Right Header Utility Bar */}
@@ -1918,10 +1927,32 @@ export default function StudentDashboard({
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   {teams.map((team, idx) => {
-                    const isFinalized = team.status?.toLowerCase().includes('finalized');
+                    const eventTitle = team.event || team.eventId?.title || 'Campus Event';
+                    const teamDisplayName = team.name || team.teamName || 'Team Roster';
+                    const currentUserIdStr = String(user?._id || user?.id || '');
+                    const leaderIdStr = String(team.leaderId?._id || team.leaderId || '');
+                    const displayRole =
+                      team.role ||
+                      (currentUserIdStr && leaderIdStr && leaderIdStr !== currentUserIdStr
+                        ? 'Team Member'
+                        : 'Team Lead');
+                    const displayStatus =
+                      team.status ||
+                      (team.registrationStatus === 'confirmed'
+                        ? `Roster Finalized (${team.members?.length || 1}/${team.members?.length || 1} Verified)`
+                        : team.paymentStatus === 'pending' && Number(team.amountPaid || team.eventId?.registrationFee || 0) > 0
+                          ? 'Payment Verification Pending'
+                          : team.submissionStatus === 'awaiting_submission'
+                            ? 'Payment Verified • Submit PPT'
+                            : team.submissionStatus === 'pending'
+                              ? 'PPT Under Review'
+                              : team.registrationStatus || 'Registered');
+                    const isFinalized =
+                      displayStatus.toLowerCase().includes('finalized') ||
+                      team.registrationStatus === 'confirmed';
                     return (
                       <div
-                        key={team.id || idx}
+                        key={team.id || team._id || idx}
                         className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
                       >
                         <div>
@@ -1929,11 +1960,11 @@ export default function StudentDashboard({
                           <div className="pb-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                             <div className="flex items-center gap-2 flex-wrap min-w-0">
                               <span className="text-xs font-semibold text-[#FF6B00] bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-lg">
-                                {team.event}
+                                {eventTitle}
                               </span>
                               <button
                                 type="button"
-                                onClick={() => handleOpenRagForEvent({ title: team.event })}
+                                onClick={() => handleOpenRagForEvent({ title: eventTitle, _id: team.eventId?._id || team.eventId })}
                                 className="px-2 py-1 rounded-lg text-[10.5px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-[#FF6B00] border border-slate-200 flex items-center gap-1 cursor-pointer transition-colors"
                                 title="Ask Assistant about this team's event"
                               >
@@ -1952,7 +1983,7 @@ export default function StudentDashboard({
                                 className={`w-1.5 h-1.5 rounded-full ${isFinalized ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'
                                   }`}
                               ></span>
-                              <span>{team.status}</span>
+                              <span>{displayStatus}</span>
                             </span>
                           </div>
 
@@ -1960,12 +1991,12 @@ export default function StudentDashboard({
                           <div className="mt-3.5 flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <h3 className="text-lg font-bold text-slate-900 tracking-tight truncate">
-                                {team.name}
+                                {teamDisplayName}
                               </h3>
                               <div className="flex items-center gap-2 text-xs text-slate-500 mt-1 flex-wrap">
                                 <span>
                                   Designation:{' '}
-                                  <strong className="text-slate-800 font-semibold">{team.role}</strong>
+                                  <strong className="text-slate-800 font-semibold">{displayRole}</strong>
                                 </span>
                                 {team.domainTrack && (
                                   <>
@@ -2797,9 +2828,9 @@ export default function StudentDashboard({
                         </div>
                       )}
 
-                      {/* JUST SHOW THE DEPARTMENT */}
+                      {/* SHOW COLLEGE (UPPERCASE) & DEPARTMENT */}
                       <p className="text-sm font-medium text-slate-600">
-                        {student.department}
+                        <span className="font-bold text-slate-800 uppercase">{student.collegename}</span> • {student.department}
                       </p>
 
                       {updateFeedback && (
