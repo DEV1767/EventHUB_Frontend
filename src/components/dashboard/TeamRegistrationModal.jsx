@@ -96,6 +96,23 @@ export default function TeamRegistrationModal({
     (Array.isArray(sourceEv?.prizes?.tiers) && sourceEv.prizes.tiers.some((t) => Number(t.amount) > 0));
   const requiresWinnerBank =
     Boolean(event?.collectWinnerBankDetails ?? sourceEv?.collectWinnerBankDetails) && eventHasMonetaryPrize;
+  const savedProfileBank = (() => {
+    if (student?.savedPayoutBank?.accountNumberLast4 && student?.savedPayoutBank?.ifscCode) {
+      return student.savedPayoutBank;
+    }
+    try {
+      const cached = JSON.parse(localStorage.getItem('eventhub_user') || '{}');
+      if (cached?.savedPayoutBank?.accountNumberLast4 && cached?.savedPayoutBank?.ifscCode) {
+        return cached.savedPayoutBank;
+      }
+    } catch {}
+    return null;
+  })();
+  const hasSavedBank = Boolean(
+    savedProfileBank?.accountHolderName && savedProfileBank?.accountNumberLast4 && savedProfileBank?.ifscCode
+  );
+  const [bankChoiceMode, setBankChoiceMode] = useState(() => (hasSavedBank ? 'saved' : 'new'));
+  const [saveNewBankToProfile, setSaveNewBankToProfile] = useState(true);
   const [winnerAccountHolder, setWinnerAccountHolder] = useState(student?.name || '');
   const [winnerAccountNumber, setWinnerAccountNumber] = useState('');
   const [winnerIfscCode, setWinnerIfscCode] = useState('');
@@ -229,7 +246,7 @@ export default function TeamRegistrationModal({
       }
     }
 
-    if (requiresWinnerBank) {
+    if (requiresWinnerBank && (bankChoiceMode === 'new' || !hasSavedBank)) {
       const cleanAcct = winnerAccountNumber.replace(/\s+/g, '').trim();
       const cleanIfsc = winnerIfscCode.trim().toUpperCase();
       if (winnerAccountHolder.trim().length < 2) {
@@ -247,12 +264,15 @@ export default function TeamRegistrationModal({
     }
 
     const winnerBankPayload = requiresWinnerBank
-      ? {
-          accountHolderName: winnerAccountHolder.trim(),
-          accountNumber: winnerAccountNumber.replace(/\s+/g, '').trim(),
-          ifscCode: winnerIfscCode.trim().toUpperCase(),
-          bankName: winnerBankName.trim(),
-        }
+      ? bankChoiceMode === 'saved' && hasSavedBank
+        ? { useSavedBank: true }
+        : {
+            accountHolderName: winnerAccountHolder.trim(),
+            accountNumber: winnerAccountNumber.replace(/\s+/g, '').trim(),
+            ifscCode: winnerIfscCode.trim().toUpperCase(),
+            bankName: winnerBankName.trim(),
+            saveToProfile: Boolean(saveNewBankToProfile),
+          }
       : undefined;
 
     setIsSubmitting(true);
@@ -343,6 +363,19 @@ export default function TeamRegistrationModal({
       const createdTeam = res?.data || res;
       if (!createdTeam) {
         throw new Error('Database did not return a valid confirmed registration.');
+      }
+
+      if (requiresWinnerBank && createdTeam?.winnerBankDetails?.accountNumberLast4 && (bankChoiceMode === 'new' ? saveNewBankToProfile : false || !hasSavedBank)) {
+        try {
+          const cachedUser = JSON.parse(localStorage.getItem('eventhub_user') || '{}');
+          cachedUser.savedPayoutBank = {
+            accountHolderName: createdTeam.winnerBankDetails.accountHolderName,
+            accountNumberLast4: createdTeam.winnerBankDetails.accountNumberLast4,
+            ifscCode: createdTeam.winnerBankDetails.ifscCode,
+            bankName: createdTeam.winnerBankDetails.bankName || '',
+          };
+          localStorage.setItem('eventhub_user', JSON.stringify(cachedUser));
+        } catch {}
       }
 
       const regNumber =
@@ -899,70 +932,138 @@ export default function TeamRegistrationModal({
           {/* Winner Prize Payout Bank Details (Shown only when faculty enabled it for prize events) */}
           {requiresWinnerBank && (
             <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/40 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h3 className="text-xs font-bold text-slate-900">
                   Prize Payout Bank Details <span className="text-[#FF6B00]">*</span>
                 </h3>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-orange-200 text-[#FF6B00]">
-                  Encrypted Transfer Info
+                  {hasSavedBank ? 'Saved Profile Account Available' : 'Encrypted • Saves to Profile'}
                 </span>
               </div>
               <p className="text-[10.5px] text-slate-600 leading-snug">
                 Requested by the event faculty solely to disburse winning cash prizes securely.
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Account Holder Name <span className="text-[#FF6B00]">*</span>
+
+              {hasSavedBank && (
+                <div className="space-y-2">
+                  <label
+                    className={`p-3 rounded-xl border flex items-start justify-between gap-2 cursor-pointer transition-colors ${
+                      bankChoiceMode === 'saved'
+                        ? 'bg-emerald-50/80 border-emerald-300 ring-1 ring-emerald-200'
+                        : 'bg-white border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <input
+                        type="radio"
+                        name="winner-bank-choice"
+                        checked={bankChoiceMode === 'saved'}
+                        onChange={() => setBankChoiceMode('saved')}
+                        className="mt-0.5 text-emerald-600 cursor-pointer"
+                      />
+                      <div className="min-w-0 text-xs">
+                        <div className="font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                          <span>Use Saved Bank Account</span>
+                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 font-semibold">
+                            Default
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-mono text-slate-700 mt-0.5">
+                          {savedProfileBank.accountHolderName} • {savedProfileBank.bankName ? `${savedProfileBank.bankName} • ` : ''}
+                          A/C ••••{savedProfileBank.accountNumberLast4} • IFSC {savedProfileBank.ifscCode}
+                        </p>
+                      </div>
+                    </div>
                   </label>
-                  <input
-                    type="text"
-                    value={winnerAccountHolder}
-                    onChange={(e) => setWinnerAccountHolder(e.target.value)}
-                    placeholder="Name as on bank passbook"
-                    className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Bank Name (Optional)
+
+                  <label
+                    className={`p-2.5 rounded-xl border flex items-center gap-2.5 cursor-pointer text-xs font-semibold transition-colors ${
+                      bankChoiceMode === 'new'
+                        ? 'bg-white border-[#FF6B00] ring-1 ring-orange-200 text-slate-900'
+                        : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="winner-bank-choice"
+                      checked={bankChoiceMode === 'new'}
+                      onChange={() => setBankChoiceMode('new')}
+                      className="text-[#FF6B00] cursor-pointer"
+                    />
+                    <span>Use a Different Bank Account</span>
                   </label>
-                  <input
-                    type="text"
-                    value={winnerBankName}
-                    onChange={(e) => setWinnerBankName(e.target.value)}
-                    placeholder="e.g., State Bank of India"
-                    className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                  />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Bank Account Number <span className="text-[#FF6B00]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={winnerAccountNumber}
-                    onChange={(e) => setWinnerAccountNumber(e.target.value.replace(/[^0-9]/g, ''))}
-                    placeholder="9 to 18 digit account no."
-                    maxLength={18}
-                    className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                  />
+              )}
+
+              {(!hasSavedBank || bankChoiceMode === 'new') && (
+                <div className="space-y-2.5 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Account Holder Name <span className="text-[#FF6B00]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={winnerAccountHolder}
+                        onChange={(e) => setWinnerAccountHolder(e.target.value)}
+                        placeholder="Name as on bank passbook"
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Bank Name (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={winnerBankName}
+                        onChange={(e) => setWinnerBankName(e.target.value)}
+                        placeholder="e.g., State Bank of India"
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Bank Account Number <span className="text-[#FF6B00]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={winnerAccountNumber}
+                        onChange={(e) => setWinnerAccountNumber(e.target.value.replace(/[^0-9]/g, ''))}
+                        placeholder="9 to 18 digit account no."
+                        maxLength={18}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        IFSC Code <span className="text-[#FF6B00]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={winnerIfscCode}
+                        onChange={(e) => setWinnerIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                        placeholder="e.g., SBIN0001234"
+                        maxLength={11}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono uppercase border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+                  </div>
+
+                  {hasSavedBank && (
+                    <label className="flex items-center gap-2 text-[11px] font-semibold text-slate-700 cursor-pointer pt-0.5">
+                      <input
+                        type="checkbox"
+                        checked={saveNewBankToProfile}
+                        onChange={(e) => setSaveNewBankToProfile(e.target.checked)}
+                        className="w-3.5 h-3.5 text-[#FF6B00] rounded cursor-pointer"
+                      />
+                      <span>Update this as my saved profile bank account for future registrations</span>
+                    </label>
+                  )}
                 </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    IFSC Code <span className="text-[#FF6B00]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={winnerIfscCode}
-                    onChange={(e) => setWinnerIfscCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                    placeholder="e.g., SBIN0001234"
-                    maxLength={11}
-                    className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono uppercase border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                  />
-                </div>
-              </div>
+              )}
             </div>
           )}
 
