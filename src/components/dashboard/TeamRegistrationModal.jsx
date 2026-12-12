@@ -66,7 +66,7 @@ export default function TeamRegistrationModal({
       email: '',
       usn: '',
       department: 'AIML',
-      role: 'UI/UX Architecture',
+      role: 'Team Member',
     },
   ]);
 
@@ -133,7 +133,7 @@ export default function TeamRegistrationModal({
         email: '',
         usn: '',
         department: 'CSE',
-        role: 'Fullstack Dev',
+        role: 'Team Member',
       },
     ]);
   };
@@ -1117,19 +1117,6 @@ export default function TeamRegistrationModal({
                     </span>
 
                     <div className="flex items-center gap-2">
-                      <select
-                        value={member.role}
-                        onChange={(e) => handleMemberChange(idx, 'role', e.target.value)}
-                        className="px-2 py-0.5 rounded-md text-[11px] border border-slate-200 bg-slate-50 text-slate-700 cursor-pointer focus:outline-none focus:border-[#FF6B00]"
-                      >
-                        <option value="Frontend & UI">Frontend & UI</option>
-                        <option value="Backend & APIs">Backend & APIs</option>
-                        <option value="ML & Data Engineering">ML & Data Engineering</option>
-                        <option value="UI/UX Architecture">UI/UX Architecture</option>
-                        <option value="DevOps & Systems">DevOps & Systems</option>
-                        <option value="Hardware & Embedded">Hardware & Embedded</option>
-                      </select>
-
                       {members.length > minMembers - 1 && (
                         <button
                           type="button"
