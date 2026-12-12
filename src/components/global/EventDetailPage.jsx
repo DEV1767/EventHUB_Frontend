@@ -424,18 +424,18 @@ export default function EventDetailPage({
               </h2>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                  <div className="flex items-center justify-between">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 min-w-0 overflow-hidden">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <FileText className="w-4 h-4 text-[#FF6B00]" />
+                      <FileText className="w-4 h-4 text-[#FF6B00] flex-shrink-0" />
                       Project / Pitch Submission
                     </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700">
-                      {ev.submissionSettings?.isRequired ? 'Mandatory' : 'Optional'}
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-700 flex-shrink-0">
+                      {ev.submissionSettings?.isRequired ? 'Mandatory (Drive)' : 'Optional'}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    {ev.submissionSettings?.facultyNote || 'Upload project concept / PPTX before deadline.'}
+                  <p className="text-xs text-slate-600 leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-line">
+                    {ev.submissionSettings?.facultyNote || 'Share project concept / PPT presentation via Google Drive link.'}
                   </p>
                   {ev.submissionSettings?.demoDocument?.url && (
                     <a
@@ -670,7 +670,7 @@ export default function EventDetailPage({
 
                 <div className="flex items-start gap-3">
                   <Users className="w-4 h-4 text-[#FF6B00] flex-shrink-0 mt-0.5" />
-                  <div>
+                  <div className="space-y-0.5">
                     <p className="text-[11px] font-bold uppercase text-slate-400">Format &amp; Fee</p>
                     <p className="font-bold text-slate-900">
                       {isTeam
@@ -679,9 +679,21 @@ export default function EventDetailPage({
                     </p>
                     <p className="text-xs font-bold text-emerald-600">
                       {!ev.registrationFee || Number(ev.registrationFee) === 0
-                        ? 'Free Entry'
-                        : `Fee: ₹${ev.registrationFee}`}
+                        ? 'Free Initial Registration'
+                        : `Registration Fee: ₹${ev.registrationFee}`}
                     </p>
+                    {ev.submissionSettings?.isRequired && Number(ev.submissionSettings?.finalParticipationFee) > 0 && (
+                      <p className="text-xs font-bold text-[#FF6B00]">
+                        PPT / Final Selection Fee: ₹{ev.submissionSettings.finalParticipationFee} (after shortlist)
+                      </p>
+                    )}
+                    {ev.submissionSettings?.isRequired && (
+                      <p className="text-[11px] text-slate-500">
+                        {Number(ev.registrationFee) > 0
+                          ? 'PPT Google Drive upload unlocks after payment verification'
+                          : 'Confirmation upon PPT shortlisting (Google Drive link)'}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

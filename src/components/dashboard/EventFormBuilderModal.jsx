@@ -258,7 +258,10 @@ export default function EventFormBuilderModal({
     Boolean(initialEvent?.registrationFee && Number(initialEvent.registrationFee) > 0)
   );
   const [registrationFee, setRegistrationFee] = useState(
-    initialEvent?.registrationFee || 0
+    initialEvent?.registrationFee || initialEvent?.submissionSettings?.initialRegistrationFee || 0
+  );
+  const [paymentUpiId, setPaymentUpiId] = useState(
+    initialEvent?.paymentUpiId || ''
   );
   const [prizeTiers, setPrizeTiers] = useState(() => {
     if (Array.isArray(initialEvent?.prizes?.tiers) && initialEvent.prizes.tiers.length > 0) {
@@ -325,13 +328,40 @@ export default function EventFormBuilderModal({
   const [requireRole, setRequireRole] = useState(
     initialEvent?.formConfiguration?.requireRole ?? true
   );
+  const [collectDomainTrack, setCollectDomainTrack] = useState(
+    Boolean(initialEvent?.formConfiguration?.collectDomainTrack)
+  );
+  const [customTracks, setCustomTracks] = useState(() =>
+    Array.isArray(initialEvent?.formConfiguration?.tracks)
+      ? initialEvent.formConfiguration.tracks.filter(Boolean)
+      : []
+  );
+  const [newTrackInput, setNewTrackInput] = useState('');
+  const [collectProjectConcept, setCollectProjectConcept] = useState(
+    Boolean(initialEvent?.formConfiguration?.collectProjectConcept)
+  );
+  const [requireProjectConcept, setRequireProjectConcept] = useState(
+    Boolean(initialEvent?.formConfiguration?.requireProjectConcept)
+  );
+
+  const handleAddTrack = () => {
+    const clean = newTrackInput.trim();
+    if (!clean) return;
+    if (customTracks.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+      setNewTrackInput('');
+      return;
+    }
+    setCustomTracks((prev) => [...prev, clean]);
+    setNewTrackInput('');
+  };
+
+  const handleRemoveTrack = (idx) => {
+    setCustomTracks((prev) => prev.filter((_, i) => i !== idx));
+  };
 
   // Custom Form Questions (Configured by Organizer)
   const [customQuestions, setCustomQuestions] = useState(
-    initialEvent?.formConfiguration?.customQuestions || [
-      { id: 'q1', label: 'GitHub / Portfolio Repository URL', type: 'text', required: true },
-      { id: 'q2', label: 'Domain Track / Problem Statement Preference', type: 'select', required: true },
-    ]
+    initialEvent?.customQuestions || initialEvent?.formConfiguration?.customQuestions || []
   );
 
   const handleAddQuestion = () => {
@@ -393,16 +423,29 @@ export default function EventFormBuilderModal({
   const unallocatedBuffer = Math.max(0, totalEventBudget - totalAllocatedSum);
   const isBudgetOverAllocated = totalAllocatedSum > totalEventBudget;
 
-  // Abstract / Pitch Deck Requirement
+  // Abstract / Pitch Deck Requirement (Google Drive Only)
   const [requireSubmissionDoc, setRequireSubmissionDoc] = useState(
-    initialEvent?.submissionSettings?.isRequired ?? true
+    Boolean(initialEvent?.submissionSettings?.isRequired)
   );
   const [submissionNote, setSubmissionNote] = useState(
     initialEvent?.submissionSettings?.facultyNote ||
-      'Upload 5-slide project concept presentation (PDF or PPTX)'
+      'Share 5-slide project concept presentation via Google Drive link'
   );
   const [maxDocSizeMB, setMaxDocSizeMB] = useState(
     initialEvent?.submissionSettings?.maxSizeMB || 15
+  );
+  const [requirePostShortlistConfirmation, setRequirePostShortlistConfirmation] = useState(
+    Boolean(
+      initialEvent?.submissionSettings?.requirePostShortlistConfirmation ??
+      ((Number(initialEvent?.submissionSettings?.finalParticipationFee) || 0) > 0 ||
+        Boolean(initialEvent?.submissionSettings?.isRequired))
+    )
+  );
+  const [chargeFinalPptFee, setChargeFinalPptFee] = useState(
+    (Number(initialEvent?.submissionSettings?.finalParticipationFee) || 0) > 0
+  );
+  const [finalParticipationFee, setFinalParticipationFee] = useState(
+    Number(initialEvent?.submissionSettings?.finalParticipationFee) || 0
   );
 
   // Demo PPT Template File
@@ -566,6 +609,10 @@ export default function EventFormBuilderModal({
       setErrorMsg('Please enter a valid registration fee or select Free entry.');
       return false;
     }
+    if (collectDomainTrack && customTracks.length === 0) {
+      setErrorMsg('Please add at least one Track / Domain option or disable Track selection.');
+      return false;
+    }
     setErrorMsg('');
     return true;
   };
@@ -574,6 +621,10 @@ export default function EventFormBuilderModal({
   const validateStep3 = () => {
     if (rules.length === 0) {
       setErrorMsg('At least one rule or guideline is required.');
+      return false;
+    }
+    if (requireSubmissionDoc && chargeFinalPptFee && Number(finalParticipationFee) <= 0) {
+      setErrorMsg('Please enter a valid Final / PPT Selection fee amount or uncheck the PPT fee option.');
       return false;
     }
     setErrorMsg('');
@@ -663,6 +714,7 @@ export default function EventFormBuilderModal({
         }),
         maxParticipants: Number(maxParticipants),
         registrationFee: numFee,
+        paymentUpiId: paymentUpiId.trim(),
         prizes: prizesPayload,
         collectWinnerBankDetails: totalPrizePool > 0 ? Boolean(collectWinnerBankDetails) : false,
         rules,
@@ -685,10 +737,28 @@ export default function EventFormBuilderModal({
         },
         submissionSettings: {
           isRequired: Boolean(requireSubmissionDoc),
+          submissionMode: 'drive_only',
+          requirePostShortlistConfirmation: Boolean(
+            requireSubmissionDoc &&
+              (requirePostShortlistConfirmation || (chargeFinalPptFee && Number(finalParticipationFee) > 0))
+          ),
           facultyNote: submissionNote.trim(),
           maxSizeMB: Number(maxDocSizeMB),
-          initialRegistrationFee: 0,
-          finalParticipationFee: numFee,
+          initialRegistrationFee: numFee,
+          finalParticipationFee:
+            requireSubmissionDoc && chargeFinalPptFee
+              ? Math.max(0, Number(finalParticipationFee) || 0)
+              : 0,
+        },
+        formConfiguration: {
+          requireUsn: Boolean(requireUsn),
+          requirePhone: Boolean(requirePhone),
+          requireDepartment: Boolean(requireDepartment),
+          requireRole: Boolean(requireRole),
+          collectDomainTrack: Boolean(collectDomainTrack && customTracks.length > 0),
+          tracks: collectDomainTrack ? customTracks : [],
+          collectProjectConcept: Boolean(collectProjectConcept),
+          requireProjectConcept: Boolean(collectProjectConcept && requireProjectConcept),
         },
         isAiChatEnabled: Boolean(isAiChatEnabled),
         isMealDistributionEnabled: Boolean(isMealDistributionEnabled),
@@ -1503,6 +1573,143 @@ export default function EventFormBuilderModal({
                     )}
                   </div>
                 </div>
+
+                {(isPaidEvent || (requireSubmissionDoc && chargeFinalPptFee)) && (
+                  <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-view-fade">
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Official Payment UPI ID (Optional — shown to registering students)
+                      </label>
+                      <input
+                        type="text"
+                        value={paymentUpiId}
+                        onChange={(e) => setPaymentUpiId(e.target.value)}
+                        placeholder="e.g., collegeevent@okicici or 9876543210@ybl"
+                        className="w-full px-3.5 py-2 rounded-xl text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Conditional Registration Fields: Track / Domain & Project Concept */}
+              <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Optional Registration Form Fields
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Only enabled options below will appear on the student registration form.
+                  </p>
+                </div>
+
+                {/* Track / Domain Option & Creator */}
+                <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-3">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">
+                        Enable Track / Domain Selection
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Create your own tracks/domains so teams pick one when registering.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={collectDomainTrack}
+                      onChange={(e) => setCollectDomainTrack(e.target.checked)}
+                      className="w-4 h-4 text-[#FF6B00] rounded focus:ring-0 cursor-pointer flex-shrink-0"
+                    />
+                  </label>
+
+                  {collectDomainTrack && (
+                    <div className="space-y-2.5 pt-2 border-t border-slate-200/70 animate-view-fade">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={newTrackInput}
+                          onChange={(e) => setNewTrackInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddTrack();
+                            }
+                          }}
+                          placeholder="e.g., AI & Healthcare, FinTech, Open Innovation"
+                          className="flex-1 px-3 py-2 rounded-xl text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleAddTrack}
+                          className="px-3 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold flex items-center gap-1 cursor-pointer flex-shrink-0"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add Track</span>
+                        </button>
+                      </div>
+
+                      {customTracks.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          {customTracks.map((trk, tIdx) => (
+                            <span
+                              key={`${trk}-${tIdx}`}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 border border-orange-200 text-xs font-semibold text-slate-800"
+                            >
+                              <span>{trk}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveTrack(tIdx)}
+                                className="text-slate-400 hover:text-red-600 cursor-pointer"
+                                title="Remove track"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-amber-700 font-medium">
+                          Add at least one track/domain above. Students will only see tracks you add here.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Project Concept Toggle */}
+                <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2">
+                  <label className="flex items-center justify-between gap-3 cursor-pointer select-none">
+                    <div>
+                      <span className="text-xs font-bold text-slate-900 block">
+                        Ask for Project Concept / Idea Summary
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Shows the Project Concept text box during registration only when checked.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={collectProjectConcept}
+                      onChange={(e) => {
+                        setCollectProjectConcept(e.target.checked);
+                        if (!e.target.checked) setRequireProjectConcept(false);
+                      }}
+                      className="w-4 h-4 text-[#FF6B00] rounded focus:ring-0 cursor-pointer flex-shrink-0"
+                    />
+                  </label>
+
+                  {collectProjectConcept && (
+                    <label className="flex items-center gap-2 pt-2 border-t border-slate-200/70 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={requireProjectConcept}
+                        onChange={(e) => setRequireProjectConcept(e.target.checked)}
+                        className="w-3.5 h-3.5 text-[#FF6B00] rounded"
+                      />
+                      <span>Make Project Concept mandatory</span>
+                    </label>
+                  )}
+                </div>
               </div>
 
               {/* Flexible Event Prizes & Participation Rewards */}
@@ -1817,31 +2024,82 @@ export default function EventFormBuilderModal({
                   <div className="space-y-3 pt-1 animate-view-fade">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                        Instructions / Guidelines for Student Upload
+                        Instructions / Guidelines for Student Google Drive Submission
                       </label>
                       <input
                         type="text"
                         value={submissionNote}
                         onChange={(e) => setSubmissionNote(e.target.value)}
-                        placeholder="e.g. Upload 5-slide project concept presentation in PDF or PPTX format"
+                        placeholder="e.g. Share 5-slide project concept presentation via Google Drive link"
                         className="w-full px-3.5 py-2.5 rounded-xl text-xs border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] shadow-2xs"
                       />
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-slate-600">
-                      <span>Maximum File Size Allowed:</span>
-                      <div className="flex items-center gap-1 font-semibold px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200">
-                        <input
-                          type="number"
-                          min="5"
-                          max="50"
-                          value={maxDocSizeMB}
-                          onChange={(e) => setMaxDocSizeMB(e.target.value)}
-                          className="w-12 bg-transparent text-slate-900 focus:outline-none"
-                        />
-                        <span>MB</span>
+                    {/* Two-Stage PPT Charge & Post-Shortlist Confirmation Settings */}
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs font-bold text-slate-900 block">
+                            Post-PPT Shortlist Confirmation &amp; Separate PPT/Final Fee
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            Initial Registration Fee: <strong>{isPaidEvent && Number(registrationFee) > 0 ? `₹${registrationFee}` : 'Free'}</strong>
+                            {chargeFinalPptFee && Number(finalParticipationFee) > 0
+                              ? ` • After PPT Shortlist: ₹${finalParticipationFee}`
+                              : ' • Confirm after PPT shortlist'}
+                          </span>
+                        </div>
                       </div>
-                      <span className="text-slate-400 text-[11px]">(PDF, PPT, DOCX)</span>
+
+                      <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={requirePostShortlistConfirmation}
+                          onChange={(e) => setRequirePostShortlistConfirmation(e.target.checked)}
+                          className="w-3.5 h-3.5 text-[#FF6B00] rounded"
+                        />
+                        <span>Confirm entry &amp; issue Hall QR Pass only after PPT is shortlisted</span>
+                      </label>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
+                        <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={chargeFinalPptFee}
+                            onChange={(e) => {
+                              setChargeFinalPptFee(e.target.checked);
+                              if (!e.target.checked) setFinalParticipationFee(0);
+                              else if (!finalParticipationFee) setFinalParticipationFee(200);
+                            }}
+                            className="w-3.5 h-3.5 text-[#FF6B00] rounded"
+                          />
+                          <span>Charge separate PPT / Final selection fee after shortlisting</span>
+                        </label>
+
+                        {chargeFinalPptFee && (
+                          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-xs font-semibold text-slate-900">
+                            <span className="text-[#FF6B00] font-bold">₹</span>
+                            <input
+                              type="number"
+                              min="1"
+                              value={finalParticipationFee}
+                              onChange={(e) => setFinalParticipationFee(e.target.value)}
+                              className="w-20 bg-transparent text-slate-900 focus:outline-none font-bold"
+                              placeholder="Amount"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-200/80 flex items-start gap-2 text-[11px] text-slate-700">
+                      <Link className="w-3.5 h-3.5 text-blue-600 flex-shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Google Drive Link Only:</strong> Direct file upload is disabled.{' '}
+                        {isPaidEvent && Number(registrationFee) > 0
+                          ? 'Since an Initial Registration Fee applies, PPT Drive link submission will unlock for students only after the organizer or coordinator verifies their initial registration payment.'
+                          : 'Students will submit their Google Drive presentation link during registration.'}
+                      </span>
                     </div>
 
                     {/* Official Demo PPT Template Upload */}
@@ -1905,7 +2163,7 @@ export default function EventFormBuilderModal({
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start gap-2 text-[11px] text-slate-600">
                       <Link className="w-3.5 h-3.5 text-blue-500 flex-shrink-0 mt-0.5" />
                       <span>
-                        Students can submit either a direct document upload or share a Google Drive / cloud link with view access during registration.
+                        Make sure to remind students to set Google Drive sharing permission to &quot;Anyone with the link can view&quot;.
                       </span>
                     </div>
                   </div>

@@ -32,9 +32,32 @@ export default function TeamRegistrationModal({
   const maxMembers = event.teamSize?.max || 4;
 
   const [teamName, setTeamName] = useState('');
-  const [domainTrack, setDomainTrack] = useState('AI & Machine Learning');
+  const sourceEv = event?.raw || event;
+  const formConfig = event?.formConfiguration || sourceEv?.formConfiguration || {};
+  const submissionSettings = event?.submissionSettings || sourceEv?.submissionSettings || {};
+  const facultyTracks =
+    formConfig?.collectDomainTrack && Array.isArray(formConfig?.tracks)
+      ? formConfig.tracks.map((t) => String(t || '').trim()).filter(Boolean)
+      : [];
+  const hasTrackField = Boolean(formConfig?.collectDomainTrack && facultyTracks.length > 0);
+  const hasConceptField = Boolean(formConfig?.collectProjectConcept);
+  const isConceptRequired = Boolean(hasConceptField && formConfig?.requireProjectConcept);
+  const initialRegistrationFee =
+    Number(event?.registrationFee ?? sourceEv?.registrationFee ?? submissionSettings?.initialRegistrationFee ?? 0) || 0;
+  const finalParticipationFee = submissionSettings?.isRequired
+    ? Number(submissionSettings?.finalParticipationFee || 0) || 0
+    : 0;
+  const paymentUpiId = String(event?.paymentUpiId ?? sourceEv?.paymentUpiId ?? '').trim();
+  const isPptRequired = Boolean(submissionSettings?.isRequired);
+  const showDriveInputOnRegister = Boolean(isPptRequired && initialRegistrationFee === 0);
+
+  const [domainTrack, setDomainTrack] = useState(() => facultyTracks[0] || '');
   const [projectConcept, setProjectConcept] = useState('');
   const [leaderPhone, setLeaderPhone] = useState(student?.phonenumber || '9876543210');
+
+  // Initial Paid Registration UPI Proof (when initialRegistrationFee > 0)
+  const [transactionId, setTransactionId] = useState('');
+  const [paymentScreenshotFile, setPaymentScreenshotFile] = useState(null);
 
   // Teammates state (Member #2 onwards)
   const [members, setMembers] = useState([
@@ -55,10 +78,8 @@ export default function TeamRegistrationModal({
   const hasProfileIdCard = Boolean(student?.idCard?.url || student?.idCard);
   const [selectedIdCardFile, setSelectedIdCardFile] = useState(null);
 
-  // PPT / Pitch Deck Submission State
-  const [submissionMode, setSubmissionMode] = useState('drive'); // 'drive' or 'file'
+  // PPT / Pitch Deck Submission State (Google Drive Link Only)
   const [submissionDriveUrl, setSubmissionDriveUrl] = useState('');
-  const [selectedSubmissionFile, setSelectedSubmissionFile] = useState(null);
 
   // Custom Form Application Questions
   const [customAnswers, setCustomAnswers] = useState({});
@@ -67,7 +88,6 @@ export default function TeamRegistrationModal({
   };
 
   // Winner Prize Payout Bank Details (only when faculty enabled it & prize > 0)
-  const sourceEv = event?.raw || event;
   const eventHasMonetaryPrize =
     (Number(sourceEv?.prizes?.totalPool) || 0) > 0 ||
     (Number(sourceEv?.prizes?.first) || 0) > 0 ||
@@ -125,6 +145,16 @@ export default function TeamRegistrationModal({
       return;
     }
 
+    if (hasTrackField && !domainTrack.trim()) {
+      setErrorMsg('Please select a Track / Domain for your team.');
+      return;
+    }
+
+    if (isConceptRequired && !projectConcept.trim()) {
+      setErrorMsg('Please enter a Project Concept summary for this event.');
+      return;
+    }
+
     if (totalMemberCount < minMembers) {
       setErrorMsg(`At least ${minMembers} members are required.`);
       return;
@@ -152,14 +182,39 @@ export default function TeamRegistrationModal({
       return;
     }
 
-    // Validate Presentation Submission if required
-    if (event?.submissionSettings?.isRequired) {
-      if (submissionMode === 'drive' && !submissionDriveUrl.trim()) {
-        setErrorMsg('Please provide a Google Drive or cloud presentation link for this event.');
+    // Validate Presentation Submission ONLY when unlocked during initial registration (Free + PPT)
+    if (showDriveInputOnRegister) {
+      const trimmedUrl = submissionDriveUrl.trim();
+      if (!trimmedUrl) {
+        setErrorMsg('Please provide a Google Drive presentation link for this event.');
         return;
       }
-      if (submissionMode === 'file' && !selectedSubmissionFile) {
-        setErrorMsg('Please select a presentation file (PPT or PDF) to upload.');
+      try {
+        const parsedUrl = new URL(trimmedUrl);
+        const host = parsedUrl.hostname.toLowerCase();
+        const isDrive =
+          host === 'drive.google.com' ||
+          host === 'docs.google.com' ||
+          host.endsWith('.drive.google.com') ||
+          host.endsWith('.docs.google.com');
+        if (!['http:', 'https:'].includes(parsedUrl.protocol) || !isDrive) {
+          setErrorMsg('Only Google Drive or Google Docs presentation links (drive.google.com) are accepted.');
+          return;
+        }
+      } catch {
+        setErrorMsg('Please enter a valid Google Drive presentation URL.');
+        return;
+      }
+    }
+
+    // Validate Initial Paid Registration UPI Payment
+    if (initialRegistrationFee > 0) {
+      if (!/^\d{12}$/.test(transactionId.trim())) {
+        setErrorMsg('Manual UPI payment requires a valid 12-digit numeric Transaction ID (UTR).');
+        return;
+      }
+      if (!paymentScreenshotFile) {
+        setErrorMsg('Please upload your UPI payment proof screenshot to complete registration.');
         return;
       }
     }
@@ -225,18 +280,27 @@ export default function TeamRegistrationModal({
       }));
 
       let res;
-      if (selectedIdCardFile || selectedSubmissionFile) {
+      if (selectedIdCardFile || paymentScreenshotFile) {
         // Send as FormData for multipart upload
         const formData = new FormData();
         formData.append('teamName', teamName.trim());
-        formData.append('paymentMethod', 'free');
+        formData.append('paymentMethod', initialRegistrationFee > 0 ? 'manual_upi' : 'free');
+        if (hasTrackField && domainTrack.trim()) {
+          formData.append('domainTrack', domainTrack.trim());
+        }
+        if (hasConceptField && projectConcept.trim()) {
+          formData.append('projectConcept', projectConcept.trim());
+        }
+        if (initialRegistrationFee > 0) {
+          formData.append('transactionId', transactionId.trim());
+          if (paymentScreenshotFile) {
+            formData.append('paymentScreenshot', paymentScreenshotFile);
+          }
+        }
         if (selectedIdCardFile) {
           formData.append('leaderIdCard', selectedIdCardFile);
         }
-        if (selectedSubmissionFile) {
-          formData.append('submissionDocument', selectedSubmissionFile);
-        }
-        if (submissionMode === 'drive' && submissionDriveUrl.trim()) {
+        if (showDriveInputOnRegister && submissionDriveUrl.trim()) {
           formData.append('submissionDriveUrl', submissionDriveUrl.trim());
         }
         formData.append('customAnswers', JSON.stringify(customAnswersList));
@@ -261,7 +325,9 @@ export default function TeamRegistrationModal({
         const payload = {
           teamName: teamName.trim(),
           paymentMethod: 'free',
-          submissionDriveUrl: submissionMode === 'drive' ? submissionDriveUrl.trim() : '',
+          ...(hasTrackField && domainTrack.trim() ? { domainTrack: domainTrack.trim() } : {}),
+          ...(hasConceptField && projectConcept.trim() ? { projectConcept: projectConcept.trim() } : {}),
+          submissionDriveUrl: showDriveInputOnRegister ? submissionDriveUrl.trim() : '',
           customAnswers: customAnswersList,
           ...(winnerBankPayload ? { winnerBankDetails: winnerBankPayload } : {}),
           members: allMembersList.map((m) => ({
@@ -283,45 +349,76 @@ export default function TeamRegistrationModal({
         createdTeam?.registrationNumber ||
         `REG-${Date.now().toString().slice(-6)}-${Math.floor(1000 + Math.random() * 9000)}`;
 
+      const populatedEventObj =
+        typeof createdTeam?.eventId === 'object' && createdTeam.eventId?.title
+          ? createdTeam.eventId
+          : {
+              _id: targetEventId,
+              title: event.title,
+              venue: event.venue || sourceEv?.venue || 'Main Campus Hall',
+              startDate: event.startDate || sourceEv?.startDate,
+              endDate: event.endDate || sourceEv?.endDate,
+              registrationFee: initialRegistrationFee,
+              paymentUpiId,
+              submissionSettings,
+              formConfiguration: formConfig,
+            };
+
+      const derivedStatusLabel =
+        createdTeam.registrationStatus === 'confirmed'
+          ? `Roster Finalized (${allMembersList.length}/${allMembersList.length} Verified)`
+          : createdTeam.paymentStatus === 'pending' && initialRegistrationFee > 0
+            ? 'Payment Verification Pending'
+            : createdTeam.submissionStatus === 'awaiting_submission'
+              ? 'Payment Verified • Submit PPT'
+              : createdTeam.submissionStatus === 'pending'
+                ? 'PPT Under Review'
+                : 'Registration Pending';
+
       const newTeam = {
         ...createdTeam,
         id: createdTeam._id || createdTeam.id || targetEventId,
         _id: createdTeam._id || createdTeam.id || targetEventId,
         name: createdTeam.teamName || teamName.trim(),
-        event: event.title,
-        eventId: targetEventId,
+        event: populatedEventObj.title || event.title,
+        eventId: populatedEventObj,
         role: 'Team Lead',
         members: createdTeam.members || allMembersList,
-        status: createdTeam.status || `Roster Finalized (${allMembersList.length}/${allMembersList.length} Verified)`,
+        status: derivedStatusLabel,
         registrationNumber: regNumber,
         registeredAt: new Date().toLocaleDateString('en-US', {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
         }),
-        domainTrack,
-        concept: projectConcept || 'General Track Application',
+        domainTrack: createdTeam.domainTrack || (hasTrackField ? domainTrack : ''),
+        projectConcept: createdTeam.projectConcept || (hasConceptField ? projectConcept : ''),
       };
 
       const newEventPass = {
-        id: event._id || event.id || Date.now(),
+        id: createdTeam._id || event._id || event.id || Date.now(),
+        eventId: String(targetEventId),
         day: event.day || new Date().getDate(),
         month: event.month || 'NOV',
         weekday: event.weekday || 'TUE',
         dateStr: event.dateStr || event.date || 'Campus Event',
-        title: event.title,
+        title: populatedEventObj.title || event.title,
         category: event.category || 'General',
         organizer: event.organizer || 'EventHub',
         time: event.time || '10:00 AM',
-        venue: event.venue || 'Main Campus Hall',
+        venue: populatedEventObj.venue || event.venue || 'Main Campus Hall',
         gate: 'Gate 1 • Main Hall',
         ticketId: regNumber,
-        qrCodeVal: createdTeam?.qrCode || `EVH_PASS_${regNumber}`,
-        status: 'Confirmed Entry',
+        qrCodeVal: createdTeam?.qrCode || '',
+        status: derivedStatusLabel,
+        registrationStatus: createdTeam?.registrationStatus || 'pending',
+        paymentStatus: createdTeam?.paymentStatus || 'not_required',
+        submissionStatus: createdTeam?.submissionStatus || 'not_required',
         attendanceRequired: 'Roll Call & ID Check',
         prerequisites: 'Student ID',
-        teamName: teamName.trim(),
+        teamName: createdTeam.teamName || teamName.trim(),
         teamRole: 'Team Lead',
+        rawTeam: newTeam,
       };
 
       setIsSubmitting(false);
@@ -395,7 +492,10 @@ export default function TeamRegistrationModal({
               <span className="text-[10px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-md border border-emerald-200 block shadow-2xs">
                 {minMembers}–{maxMembers} Members
               </span>
-              <span className="text-[10px] text-slate-500 mt-0.5 block font-medium">Free Entry</span>
+              <span className="text-[10px] text-slate-600 mt-0.5 block font-semibold">
+                {initialRegistrationFee > 0 ? `Reg Fee: ₹${initialRegistrationFee}` : 'Free Entry'}
+                {finalParticipationFee > 0 ? ` (+₹${finalParticipationFee} after shortlist)` : ''}
+              </span>
             </div>
           </div>
 
@@ -413,7 +513,7 @@ export default function TeamRegistrationModal({
               <span>Team & Track Details</span>
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className={`grid grid-cols-1 ${hasTrackField ? 'sm:grid-cols-2' : ''} gap-2.5`}>
               <div>
                 <label className="block text-[11px] font-medium text-slate-700 mb-1">
                   Team Name <span className="text-[#FF6B00]">*</span>
@@ -428,36 +528,46 @@ export default function TeamRegistrationModal({
                 />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                  Track / Domain <span className="text-[#FF6B00]">*</span>
-                </label>
-                <select
-                  value={domainTrack}
-                  onChange={(e) => setDomainTrack(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] cursor-pointer transition-colors"
-                >
-                  <option value="AI & Machine Learning">AI & Machine Learning</option>
-                  <option value="Web3 & Decentralized Apps">Web3 & Decentralized Apps</option>
-                  <option value="Smart Cities & IoT Hardware">Smart Cities & IoT Hardware</option>
-                  <option value="Fintech & Cybersecurity">Fintech & Cybersecurity</option>
-                  <option value="Healthcare & Open Innovation">Healthcare & Open Innovation</option>
-                </select>
-              </div>
+              {hasTrackField && (
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                    Track / Domain <span className="text-[#FF6B00]">*</span>
+                  </label>
+                  <select
+                    value={domainTrack}
+                    onChange={(e) => setDomainTrack(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] cursor-pointer transition-colors"
+                  >
+                    {facultyTracks.map((track) => (
+                      <option key={track} value={track}>
+                        {track}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                Project Concept (Optional)
-              </label>
-              <textarea
-                rows={2}
-                value={projectConcept}
-                onChange={(e) => setProjectConcept(e.target.value)}
-                placeholder="Briefly describe what your team proposes to build..."
-                className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] resize-none transition-colors"
-              />
-            </div>
+            {hasConceptField && (
+              <div>
+                <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                  Project Concept{' '}
+                  {isConceptRequired ? (
+                    <span className="text-[#FF6B00]">*</span>
+                  ) : (
+                    <span className="text-slate-400">(Optional)</span>
+                  )}
+                </label>
+                <textarea
+                  rows={2}
+                  required={isConceptRequired}
+                  value={projectConcept}
+                  onChange={(e) => setProjectConcept(e.target.value)}
+                  placeholder="Briefly describe what your team proposes to build..."
+                  className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] resize-none transition-colors"
+                />
+              </div>
+            )}
           </div>
 
           {/* 2. Team Leader (Compact Verified Card) */}
@@ -598,28 +708,109 @@ export default function TeamRegistrationModal({
             )}
           </div>
 
-          {/* Project Presentation / PPT Submission (Conditional) */}
-          {event?.submissionSettings?.isRequired && (
-            <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3">
-              <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-[#FF6B00]" />
-                  Project Concept / PPT Submission <span className="text-[#FF6B00]">*</span>
+          {/* Registration Fee UPI Payment Proof (When initialRegistrationFee > 0) */}
+          {initialRegistrationFee > 0 && (
+            <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/50 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-orange-200/70">
+                <span className="text-xs font-bold text-slate-900">
+                  Initial Registration Fee Payment <span className="text-[#FF6B00]">*</span>
                 </span>
-                <span className="text-[10px] text-[#FF6B00] bg-orange-100 font-bold px-2 py-0.5 rounded-full">
-                  Max {event?.submissionSettings?.maxSizeMB || 15} MB
+                <span className="text-xs font-mono font-extrabold text-[#FF6B00] bg-white px-2.5 py-0.5 rounded-full border border-orange-200">
+                  ₹{initialRegistrationFee}
                 </span>
               </div>
 
-              {event?.submissionSettings?.facultyNote && (
-                <p className="text-[11px] text-slate-600 italic">
-                  "{event.submissionSettings.facultyNote}"
+              {paymentUpiId && (
+                <div className="px-3 py-2 rounded-lg bg-white border border-orange-200/80 text-[11px] flex items-center justify-between gap-2">
+                  <span className="text-slate-600 font-medium">Official UPI ID:</span>
+                  <span className="font-mono font-bold text-slate-900 select-all">{paymentUpiId}</span>
+                </div>
+              )}
+
+              {finalParticipationFee > 0 && (
+                <p className="text-[11px] text-slate-600 leading-snug">
+                  Note: Separate PPT/Final round fee of <strong>₹{finalParticipationFee}</strong> applies only after your PPT is shortlisted.
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    12-Digit UPI UTR / Transaction ID <span className="text-[#FF6B00]">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={12}
+                    value={transactionId}
+                    onChange={(e) => setTransactionId(e.target.value.replace(/[^0-9]/g, ''))}
+                    placeholder="e.g., 412345678901"
+                    className="w-full px-3 py-1.5 rounded-lg text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                    Payment Proof Screenshot <span className="text-[#FF6B00]">*</span>
+                  </label>
+                  <input
+                    type="file"
+                    id="team-payment-proof-input"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (f) {
+                        try {
+                          const compressed = await prepareConstrainedImage(f, { maxKB: 250, maxWidth: 1080, maxHeight: 1080 });
+                          setPaymentScreenshotFile(compressed);
+                          setErrorMsg('');
+                        } catch (err) {
+                          setPaymentScreenshotFile(null);
+                          setErrorMsg(err?.message || 'Payment screenshot must not exceed 250KB.');
+                          e.target.value = '';
+                        }
+                      }
+                    }}
+                  />
+                  <label
+                    htmlFor="team-payment-proof-input"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#FF6B00] flex-shrink-0" />
+                    <span className="truncate">
+                      {paymentScreenshotFile ? paymentScreenshotFile.name : 'Upload Screenshot'}
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Project Presentation / PPT Submission (Google Drive Link Only — Gated After Payment When Fee > 0) */}
+          {isPptRequired && (
+            <div className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3 min-w-0 overflow-hidden">
+              <div className="flex items-center justify-between pb-1.5 border-b border-slate-100 gap-2">
+                <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-[#FF6B00]" />
+                  <span>
+                    Project Concept / PPT Submission {showDriveInputOnRegister && <span className="text-[#FF6B00]">*</span>}
+                  </span>
+                </span>
+                <span className="text-[10px] text-[#FF6B00] bg-orange-100 font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
+                  Google Drive Only
+                </span>
+              </div>
+
+              {submissionSettings?.facultyNote && (
+                <p className="text-[11px] text-slate-600 italic break-words [overflow-wrap:anywhere] whitespace-pre-line">
+                  &quot;{submissionSettings.facultyNote}&quot;
                 </p>
               )}
 
               {/* Demo PPT Template Download Button */}
-              {event?.submissionSettings?.demoDocument?.url && (
-                <div className="p-2.5 rounded-xl bg-orange-50/80 border border-orange-200/90 flex items-center justify-between">
+              {submissionSettings?.demoDocument?.url && (
+                <div className="p-2.5 rounded-xl bg-orange-50/80 border border-orange-200/90 flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <Download className="w-4 h-4 text-[#FF6B00]" />
                     <span className="text-xs font-semibold text-slate-800">
@@ -627,7 +818,7 @@ export default function TeamRegistrationModal({
                     </span>
                   </div>
                   <a
-                    href={event.submissionSettings.demoDocument.url}
+                    href={submissionSettings.demoDocument.url}
                     target="_blank"
                     rel="noreferrer"
                     download
@@ -639,74 +830,27 @@ export default function TeamRegistrationModal({
                 </div>
               )}
 
-              {/* Submission Mode Selection: Drive Link vs File Upload */}
-              <div className="flex items-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setSubmissionMode('drive')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    submissionMode === 'drive'
-                      ? 'bg-orange-100 text-[#FF6B00] border border-orange-300 font-bold'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-                >
-                  <LinkIcon className="w-3.5 h-3.5" />
-                  <span>Google Drive Link</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSubmissionMode('file')}
-                  className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    submissionMode === 'file'
-                      ? 'bg-orange-100 text-[#FF6B00] border border-orange-300 font-bold'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/70'
-                  }`}
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Direct PPT/PDF File</span>
-                </button>
-              </div>
-
-              {submissionMode === 'drive' ? (
+              {showDriveInputOnRegister ? (
                 <div className="space-y-1.5">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#FF6B00]">
+                    <LinkIcon className="w-3.5 h-3.5" />
+                    <span>Google Drive Link</span>
+                  </div>
                   <input
                     type="url"
+                    required
                     value={submissionDriveUrl}
                     onChange={(e) => setSubmissionDriveUrl(e.target.value)}
-                    placeholder="https://drive.google.com/file/d/... (Paste presentation URL)"
+                    placeholder="https://drive.google.com/file/d/... (Paste Google Drive URL)"
                     className="w-full px-3 py-2 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
                   />
                   <p className="text-[10px] text-slate-400">
-                    Make sure share link permissions are set to "Anyone with the link can view".
+                    Make sure Google Drive sharing permissions are set to &quot;Anyone with the link can view&quot;.
                   </p>
                 </div>
               ) : (
-                <div className="flex items-center gap-2">
-                  <input
-                    type="file"
-                    id="team-ppt-file-input"
-                    accept=".ppt,.pptx,.pdf"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) setSelectedSubmissionFile(file);
-                    }}
-                  />
-                  <label
-                    htmlFor="team-ppt-file-input"
-                    className="px-3 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer shadow-2xs flex items-center gap-1.5 transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5 text-[#FF6B00]" />
-                    <span className="truncate max-w-[200px]">
-                      {selectedSubmissionFile ? selectedSubmissionFile.name : 'Choose PPT / PDF File'}
-                    </span>
-                  </label>
-                  {selectedSubmissionFile && (
-                    <span className="text-[10.5px] text-emerald-700 font-semibold flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                      Attached
-                    </span>
-                  )}
+                <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                  <strong>PPT Unlocks After Payment Verification:</strong> Complete initial registration and pay ₹{initialRegistrationFee}. Once the organizer or coordinator verifies your payment, the <strong>Google Drive Presentation Link</strong> upload box will unlock automatically in your Dashboard &amp; Pass view.
                 </div>
               )}
             </div>

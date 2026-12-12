@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Calendar,
   QrCode,
@@ -10,8 +10,10 @@ import {
   Sparkles,
   ArrowUpRight,
   Maximize2,
-  X
+  X,
+  Clock
 } from 'lucide-react';
+import { fetchTeamQrPass } from '../../api/teams';
 
 export default function StudentIdPass({
   event,
@@ -48,6 +50,52 @@ export default function StudentIdPass({
 
   // Determine if card is in enlarged/big mode
   const isBig = isModal || isEnlarged;
+
+  const rawTeam = eventData.rawTeam || {};
+  const regStatus = eventData.registrationStatus || rawTeam.registrationStatus || 'confirmed';
+  const isConfirmedPass = regStatus === 'confirmed';
+  const [fetchedQrVal, setFetchedQrVal] = useState('');
+
+  useEffect(() => {
+    const existing = eventData.qrCodeVal;
+    const isRealDataUrl = typeof existing === 'string' && existing.startsWith('data:image/');
+    const teamId = rawTeam._id || rawTeam.id || eventData.id;
+    if (isConfirmedPass && !isRealDataUrl && teamId && !String(teamId).startsWith('pass-')) {
+      let active = true;
+      fetchTeamQrPass(teamId)
+        .then((res) => {
+          const qr = res?.data?.qrCode;
+          if (active && typeof qr === 'string' && qr.startsWith('data:image/')) {
+            setFetchedQrVal(qr);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }
+  }, [isConfirmedPass, eventData.qrCodeVal, eventData.id, rawTeam._id, rawTeam.id]);
+
+  const effectiveQrVal =
+    fetchedQrVal ||
+    (typeof eventData.qrCodeVal === 'string' && eventData.qrCodeVal.startsWith('data:image/')
+      ? eventData.qrCodeVal
+      : '');
+  const hasRealQr = Boolean(effectiveQrVal);
+
+  const badgeLabel = !isConfirmedPass
+    ? rawTeam.paymentStatus === 'pending' && Number(rawTeam.amountPaid || rawTeam.eventId?.registrationFee || 0) > 0
+      ? 'Payment Pending'
+      : rawTeam.submissionStatus === 'awaiting_submission'
+        ? 'Submit PPT'
+        : rawTeam.submissionStatus === 'pending'
+          ? 'PPT Review'
+          : rawTeam.submissionStatus === 'shortlisted' && rawTeam.finalPayment?.status === 'pending'
+            ? 'Final Fee Due'
+            : regStatus === 'cancelled'
+              ? 'Cancelled'
+              : 'Pending'
+    : 'Confirmed';
 
   const handleCardClick = () => {
     if (!isBig) {
@@ -168,8 +216,14 @@ export default function StudentIdPass({
                 <span className="text-[8px] font-bold uppercase tracking-wider text-[#FF6B00]">
                   ENROLLED EVENT
                 </span>
-                <span className="text-[8px] font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.2 rounded">
-                  Active
+                <span
+                  className={`text-[8px] font-bold px-1.5 py-0.2 rounded ${
+                    isConfirmedPass
+                      ? 'text-emerald-600 bg-emerald-100'
+                      : 'text-amber-700 bg-amber-100'
+                  }`}
+                >
+                  {isConfirmedPass ? 'Active' : 'Pending'}
                 </span>
               </div>
               <p className="text-[11px] font-bold text-slate-900 truncate leading-snug">
@@ -184,20 +238,26 @@ export default function StudentIdPass({
             {/* Mini QR Preview & Ticket Tag */}
             <div className="flex items-center justify-between w-full px-1 pt-1 text-[9px] text-slate-500">
               <div className="flex items-center gap-1.5">
-                {typeof eventData.qrCodeVal === 'string' && eventData.qrCodeVal.startsWith('data:image/') ? (
+                {hasRealQr ? (
                   <img
-                    src={eventData.qrCodeVal}
+                    src={effectiveQrVal}
                     alt="Pass QR"
                     className="w-5 h-5 rounded-xs border border-slate-200 object-contain"
                   />
                 ) : (
-                  <QrCode className="w-4 h-4 text-slate-700" />
+                  <Clock className="w-4 h-4 text-amber-500" />
                 )}
                 <span className="font-mono text-[8.5px] font-semibold truncate max-w-[115px]">
                   {eventData.ticketId}
                 </span>
               </div>
-              <span className="font-bold text-emerald-600 text-[8.5px]">Confirmed</span>
+              <span
+                className={`font-bold text-[8.5px] ${
+                  isConfirmedPass ? 'text-emerald-600' : 'text-amber-600'
+                }`}
+              >
+                {badgeLabel}
+              </span>
             </div>
           </div>
 
@@ -373,8 +433,14 @@ export default function StudentIdPass({
                   <span className="text-[9px] font-bold uppercase tracking-wider text-[#FF6B00]">
                     ENROLLED EVENT
                   </span>
-                  <span className="text-[9px] font-bold text-emerald-600 bg-emerald-100 px-1.5 py-0.2 rounded">
-                    Active Pass
+                  <span
+                    className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
+                      isConfirmedPass
+                        ? 'text-emerald-600 bg-emerald-100'
+                        : 'text-amber-700 bg-amber-100'
+                    }`}
+                  >
+                    {isConfirmedPass ? 'Active Pass' : badgeLabel}
                   </span>
                 </div>
                 <p className="text-xs font-bold text-slate-900 truncate">{eventData.title}</p>
@@ -400,14 +466,19 @@ export default function StudentIdPass({
 
               {/* Scannable QR Code */}
               <div className="p-2.5 bg-white rounded-xl border border-gray-200 shadow-inner flex flex-col items-center">
-                {typeof eventData.qrCodeVal === 'string' && eventData.qrCodeVal.startsWith('data:image/') ? (
+                {hasRealQr ? (
                   <img
-                    src={eventData.qrCodeVal}
+                    src={effectiveQrVal}
                     alt={`QR Pass ${eventData.ticketId}`}
                     className="w-24 h-24 object-contain"
                   />
                 ) : (
-                  <QrCode className="w-24 h-24 text-slate-900" />
+                  <div className="w-24 h-24 rounded-lg bg-amber-50 border border-dashed border-amber-300 flex flex-col items-center justify-center p-2 text-center gap-1">
+                    <Clock className="w-5 h-5 text-amber-600" />
+                    <span className="text-[9.5px] font-bold text-amber-800 leading-tight">
+                      {isConfirmedPass ? 'Loading QR...' : 'QR Unlocks After Confirmation'}
+                    </span>
+                  </div>
                 )}
                 <span className="font-mono text-[8.5px] font-bold text-slate-600 mt-1 tracking-wider">
                   {eventData.ticketId}

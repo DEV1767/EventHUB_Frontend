@@ -11,6 +11,7 @@ import EventKnowledgeBaseModal from './EventKnowledgeBaseModal';
 import QrCheckInModal from './QrCheckInModal';
 import OperationsAgentConsole from './OperationsAgentConsole';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
+import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import {
   Calendar,
   Users,
@@ -2245,6 +2246,21 @@ export default function FacultyDashboard({
                           </div>
                         ))}
                       </div>
+
+                      <TeamPaymentVerificationControls
+                        team={team}
+                        compact
+                        onTeamUpdated={(updated) => {
+                          const updId = String(updated._id || updated.id || '');
+                          setTeams((prev) =>
+                            prev.map((t) => (String(t._id || t.id) === updId ? { ...t, ...updated } : t))
+                          );
+                        }}
+                        onNotify={(msg) => {
+                          setToastNotice(msg);
+                          setTimeout(() => setToastNotice(''), 4000);
+                        }}
+                      />
                     </div>
                   ))
                 )}
@@ -3210,10 +3226,37 @@ export default function FacultyDashboard({
                     <span className="text-[10px] font-mono text-slate-400">No safe URL submitted</span>
                   )}
                 </div>
-                <p className="text-xs text-slate-600">
-                  {inspectingTeam.submissionNote || 'Standard project abstract submitted for faculty convener review.'}
-                </p>
-              </div>
+                  {inspectingTeam.domainTrack && (
+                    <p className="text-xs text-slate-700 font-semibold">
+                      Track / Domain: <span className="text-[#FF6B00]">{inspectingTeam.domainTrack}</span>
+                    </p>
+                  )}
+                  {inspectingTeam.projectConcept && (
+                    <p className="text-xs text-slate-600 break-words whitespace-pre-line">
+                      <strong>Concept:</strong> {inspectingTeam.projectConcept}
+                    </p>
+                  )}
+                  {!inspectingTeam.domainTrack && !inspectingTeam.projectConcept && (
+                    <p className="text-xs text-slate-600">
+                      {inspectingTeam.submissionNote || 'Google Drive PPT submission & registration review.'}
+                    </p>
+                  )}
+                </div>
+
+                <TeamPaymentVerificationControls
+                  team={inspectingTeam}
+                  onTeamUpdated={(updated) => {
+                    const updId = String(updated._id || updated.id || '');
+                    setTeams((prev) =>
+                      prev.map((t) => (String(t._id || t.id) === updId ? { ...t, ...updated } : t))
+                    );
+                    setInspectingTeam((prev) => (prev ? { ...prev, ...updated } : prev));
+                  }}
+                  onNotify={(msg) => {
+                    setToastNotice(msg);
+                    setTimeout(() => setToastNotice(''), 4000);
+                  }}
+                />
 
               {/* Winner Prize Payout Bank Details (if collected for prize event) */}
               {(inspectingTeam.winnerBankDetails?.accountNumberLast4 || inspectingTeam.winnerBankDetails?.ifscCode) && (

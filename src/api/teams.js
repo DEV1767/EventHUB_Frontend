@@ -213,3 +213,66 @@ export async function toggleMealSlotApi(eventId, slotId) {
   });
   return handleResponse(response);
 }
+
+/**
+ * Verify or reject a team's initial registration UPI payment (/api/v1/teams/:teamId/verify-payment)
+ */
+export async function verifyTeamPaymentApi(teamId, { status, rejectionReason = '' }) {
+  const response = await fetch(`${BASE_URL}/${teamId}/verify-payment`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ status, rejectionReason }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Submit or update team's Google Drive PPT presentation link after initial payment verification (/api/v1/teams/:teamId/submit-ppt)
+ */
+export async function submitTeamPptDriveApi(teamId, submissionDriveUrl) {
+  const response = await fetch(`${BASE_URL}/${teamId}/submit-ppt`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ submissionDriveUrl }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Submit shortlisted team's final participation / PPT round fee payment (/api/v1/teams/:teamId/final-payment)
+ */
+export async function submitFinalPaymentApi(teamId, formData) {
+  const response = await fetch(`${BASE_URL}/${teamId}/final-payment`, {
+    method: 'POST',
+    headers: {
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: formData,
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Verify or reject a shortlisted team's final participation payment (/api/v1/teams/:teamId/verify-final-payment)
+ */
+export async function verifyFinalPaymentApi(teamId, { status }) {
+  const response = await fetch(`${BASE_URL}/${teamId}/verify-final-payment`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ status }),
+  });
+  return handleResponse(response);
+}

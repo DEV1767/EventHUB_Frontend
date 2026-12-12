@@ -339,8 +339,13 @@ export default function EventDetailsModal({
                   <p className="text-[10px] font-semibold text-emerald-600">
                     {ev.registrationFee === 0 || !ev.registrationFee
                       ? 'Free Registration'
-                      : `Fee: ₹${ev.registrationFee}`}
+                      : `Registration Fee: ₹${ev.registrationFee}`}
                   </p>
+                  {ev.submissionSettings?.isRequired && Number(ev.submissionSettings?.finalParticipationFee) > 0 && (
+                    <p className="text-[10px] font-bold text-[#FF6B00]">
+                      PPT / Final Fee: ₹{ev.submissionSettings.finalParticipationFee} (after shortlist)
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -609,19 +614,21 @@ export default function EventDetailsModal({
 
                 {/* Submission Requirements */}
                 {ev.submissionSettings?.isRequired && (
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 sm:col-span-2">
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 sm:col-span-2 min-w-0 overflow-hidden">
                     <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
                       <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0">
                         <UploadCloud className="w-4 h-4" />
                       </div>
-                      <span>Project Submission Required</span>
+                      <span>Project Submission Required (Google Drive Link Only)</span>
                     </div>
-                    <p className="text-xs text-slate-700">
+                    <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere] whitespace-pre-line">
                       {ev.submissionSettings.facultyNote ||
-                        'Submission document / deck must be uploaded by team lead during registration.'}
+                        'Google Drive presentation link must be submitted by team lead.'}
                     </p>
                     <p className="text-[11px] font-mono text-slate-500">
-                      Maximum file size: {ev.submissionSettings.maxSizeMB || 15} MB
+                      {Number(ev.registrationFee) > 0
+                        ? 'Unlocks after registration payment verification'
+                        : 'Submit Google Drive link (Anyone with link can view)'}
                     </p>
                   </div>
                 )}

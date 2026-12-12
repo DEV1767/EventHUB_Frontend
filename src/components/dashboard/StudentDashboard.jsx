@@ -9,6 +9,8 @@ import EventKnowledgeBaseModal from './EventKnowledgeBaseModal';
 import AssignMentorModal from './AssignMentorModal';
 import QrCheckInModal from './QrCheckInModal';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
+import TeamPostRegistrationActions from './TeamPostRegistrationActions';
+import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
 import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
 import {
@@ -87,6 +89,22 @@ export function mapTeamToPass(team) {
   const monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
+  const derivedPassStatus = team.checkedIn
+    ? 'Checked In'
+    : team.registrationStatus === 'confirmed'
+      ? 'Confirmed Entry'
+      : team.registrationStatus === 'cancelled'
+        ? 'Cancelled'
+        : team.paymentStatus === 'pending' && Number(team.amountPaid || eventObj.registrationFee || 0) > 0
+          ? 'Payment Verification Pending'
+          : team.submissionStatus === 'awaiting_submission'
+            ? 'Payment Verified • Submit PPT'
+            : team.submissionStatus === 'pending'
+              ? 'PPT Under Review'
+              : team.submissionStatus === 'shortlisted' && team.finalPayment?.status === 'pending'
+                ? 'Shortlisted • Final Fee Due'
+                : team.status || team.registrationStatus || 'Registration Pending';
+
   return {
     id: team._id || team.id,
     eventId: String(rawEventId || eventObj._id || eventObj.id || ''),
@@ -94,22 +112,24 @@ export function mapTeamToPass(team) {
     month: monthNames[eventDate.getMonth()],
     weekday: dayNames[eventDate.getDay()],
     dateStr: eventDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' }),
-    title: eventObj.title || team.teamName || team.event || 'Campus Event',
+    title: eventObj.title || team.event || team.teamName || 'Campus Event',
     category: eventObj.category || 'Campus Event',
     organizer: eventObj.organizingDepartment || eventObj.collegename || 'EventHub',
     time: eventDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
     venue: eventObj.venue || 'Main Campus Hall',
     gate: team.checkedIn ? 'Checked In' : 'Gate 1 • Main Hall',
     ticketId: team.registrationNumber || `EVH-${String(team._id || team.id).slice(-8).toUpperCase()}`,
-    qrCodeVal: team.qrCode || `EVH_PASS_${team.registrationNumber || team._id || team.id}`,
-    status: team.checkedIn
-      ? 'Checked In'
-      : team.registrationStatus === 'confirmed'
-        ? 'Confirmed Entry'
-        : team.status || team.registrationStatus || 'Registered',
+    qrCodeVal: team.qrCode || '',
+    status: derivedPassStatus,
+    registrationStatus: team.registrationStatus || 'pending',
+    paymentStatus: team.paymentStatus || 'not_required',
+    submissionStatus: team.submissionStatus || 'not_required',
+    finalPayment: team.finalPayment || null,
     attendanceRequired: 'ID Verification at Entry',
     prerequisites: 'Carry student ID',
     teamName: team.teamName || team.name,
+    domainTrack: team.domainTrack || '',
+    projectConcept: team.projectConcept || '',
     members: team.members || [],
     rawTeam: team,
   };
@@ -173,6 +193,8 @@ export function mapBackendEvent(ev) {
     teamSize: ev.teamSize || { min: 1, max: 1 },
     maxParticipants: ev.maxParticipants || 100,
     registrationFee: ev.registrationFee || 0,
+    paymentUpiId: ev.paymentUpiId || '',
+    formConfiguration: ev.formConfiguration || {},
     organizer: ev.createdBy?.name || ev.organizingDepartment || ev.organizer || 'Faculty Organizer',
     organizerEmail: ev.createdBy?.email || ev.contactEmail || '',
     banner: ev.banner?.url || ev.banner || '',
@@ -315,6 +337,7 @@ export default function StudentDashboard({
   const [coordCanReviewPpt, setCoordCanReviewPpt] = useState(false);
   const [coordTeams, setCoordTeams] = useState([]);
   const [showCoordPptPanel, setShowCoordPptPanel] = useState(false);
+  const [showCoordPaymentsPanel, setShowCoordPaymentsPanel] = useState(false);
   const [fileClaimModalOpen, setFileClaimModalOpen] = useState(false);
 
 
@@ -927,6 +950,26 @@ export default function StudentDashboard({
     setDeletedNotices(updated);
   };
 
+  const handleStudentTeamUpdated = (updatedTeam) => {
+    if (!updatedTeam) return;
+    const updId = String(updatedTeam._id || updatedTeam.id || '');
+    setTeams((prev) => {
+      const next = prev.map((t) =>
+        String(t._id || t.id) === updId ? { ...t, ...updatedTeam } : t
+      );
+      onUpdateTeams?.(next);
+      return next;
+    });
+  };
+
+  const handleCoordTeamUpdated = (updatedTeam) => {
+    if (!updatedTeam) return;
+    const updId = String(updatedTeam._id || updatedTeam.id || '');
+    setCoordTeams((prev) =>
+      prev.map((t) => (String(t._id || t.id) === updId ? { ...t, ...updatedTeam } : t))
+    );
+  };
+
   // Handle successful team registration
   const handleTeamRegisterSuccess = (newTeam, newEventPass) => {
     const updatedTeams = [newTeam, ...teams];
@@ -1536,9 +1579,9 @@ export default function StudentDashboard({
                                         Team: {event.teamName}
                                       </span>
                                     )}
-                                    {trackLabel && (
+                                    {(trackLabel || event.domainTrack) && (
                                       <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200 whitespace-nowrap">
-                                        {trackLabel}
+                                        {trackLabel || event.domainTrack}
                                       </span>
                                     )}
                                     {memberList.length > 0 && (
@@ -1552,6 +1595,16 @@ export default function StudentDashboard({
                                   </div>
                                 </div>
                               </div>
+
+                              <TeamPostRegistrationActions
+                                team={event}
+                                eventMeta={linkedEvent}
+                                onTeamUpdated={handleStudentTeamUpdated}
+                                onNotify={(msg) => {
+                                  setUpdateFeedback(msg);
+                                  setTimeout(() => setUpdateFeedback(''), 4000);
+                                }}
+                              />
 
                               {/* Action Buttons Row */}
                               <div className="flex items-center gap-2 pt-2.5 border-t border-slate-200 sm:border-t-0 sm:pt-0 sm:self-end flex-wrap">
@@ -2180,6 +2233,15 @@ export default function StudentDashboard({
                                 </div>
                               ))}
                             </div>
+
+                            <TeamPostRegistrationActions
+                              team={team}
+                              onTeamUpdated={handleStudentTeamUpdated}
+                              onNotify={(msg) => {
+                                setUpdateFeedback(msg);
+                                setTimeout(() => setUpdateFeedback(''), 4000);
+                              }}
+                            />
                           </div>
                         </div>
                       </div>
@@ -2479,6 +2541,19 @@ export default function StudentDashboard({
                         )}
                         <button
                           type="button"
+                          onClick={() => setShowCoordPaymentsPanel((prev) => !prev)}
+                          className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                            showCoordPaymentsPanel
+                              ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
+                              : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
+                          }`}
+                          title="Verify team registration & final UPI payments"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Verify Payments ({coordTeams.filter((t) => t.paymentStatus === 'pending' || t.finalPayment?.status === 'pending').length})</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setQrScannerOpen(true)}
                           className="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
                           title="Open Gate Check-In & Meal Pass QR Scanner"
@@ -2496,6 +2571,56 @@ export default function StudentDashboard({
                         </button>
                       </div>
                     </div>
+
+                    {showCoordPaymentsPanel && currentCoordEvent && (
+                      <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3">
+                        <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                          <div>
+                            <h2 className="text-sm font-bold text-slate-900">
+                              Team Payment Verification ({currentCoordEvent.title})
+                            </h2>
+                            <p className="text-[11px] text-slate-500">
+                              Verify initial registration payments to unlock student PPT Drive uploads &amp; verify final selection fees for QR entry passes.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowCoordPaymentsPanel(false)}
+                            className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                          >
+                            Hide
+                          </button>
+                        </div>
+
+                        {coordTeams.length === 0 ? (
+                          <p className="text-xs text-slate-500 py-4 text-center">No registered teams yet for this event.</p>
+                        ) : (
+                          <div className="space-y-3">
+                            {coordTeams.map((cTeam) => (
+                              <div key={cTeam._id || cTeam.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-2">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div>
+                                    <span className="text-xs font-bold text-slate-900">{cTeam.teamName}</span>
+                                    <span className="ml-2 text-[10px] font-mono text-slate-500">{cTeam.registrationNumber}</span>
+                                  </div>
+                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
+                                    Reg: {cTeam.registrationStatus || 'pending'}
+                                  </span>
+                                </div>
+                                <TeamPaymentVerificationControls
+                                  team={cTeam}
+                                  onTeamUpdated={handleCoordTeamUpdated}
+                                  onNotify={(msg) => {
+                                    setUpdateFeedback(msg);
+                                    setTimeout(() => setUpdateFeedback(''), 4000);
+                                  }}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {isCoordPptRequired && coordCanReviewPpt && showCoordPptPanel && currentCoordEvent && (
                       <div className="space-y-3">
