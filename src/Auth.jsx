@@ -1712,7 +1712,7 @@ export default function Auth({
       {/* FORGOT / RESET PASSWORD MODAL */}
       {showForgotModal && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-[#EFEAE6] overflow-hidden">
+          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-[#EFEAE6]">
             <div className="px-6 py-5 border-b border-[#F3F4F6] flex items-center justify-between bg-[#FFFDFB]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-[#FF6B00]/10 text-[#FF6B00] flex items-center justify-center">
