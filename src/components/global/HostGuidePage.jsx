@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
+  CreditCard,
+  FileCheck2,
   FileText,
   QrCode,
   Share2,
@@ -28,45 +30,60 @@ export default function HostGuidePage({
   const steps = [
     {
       step: '01',
-      title: 'Create Your Organizer or Faculty Account',
-      desc: 'Sign up from any college or university with your verified email. Students can host club fests while faculty and principals get full departmental governance.',
+      title: 'Create Your Faculty Account & Start Free',
+      desc: 'Sign up with your college email and launch events immediately at ₹0 upfront. Every event includes 15 free team registrations with full member details, passwords, and profile management built in.',
       icon: Building2,
     },
     {
       step: '02',
-      title: 'Configure Event, Fees & AI Rulebook',
-      desc: 'Set team sizes, registration deadlines, UPI QR details, custom submission rounds, and upload your PDF rulebook so EventHub AI answers student doubts 24/7.',
+      title: 'Configure Payment Mode, PPT Rounds & AI Rulebook',
+      desc: 'Accept student fees via Razorpay Online Checkout or upload your Manual UPI QR for Scan & Pay verification, enable Google Drive PPT rounds & winner bank collection, and upload PDF rulebooks for 24/7 AI answers.',
       icon: FileText,
     },
     {
       step: '03',
-      title: 'Share Your Link Across Colleges',
-      desc: 'Every published event gets a clean shareable link (/events/:id). Students from any college can preview schedules, ask AI questions, and sign in to register.',
+      title: 'Delegate Coordinators, Mentors & Screen PPTs',
+      desc: 'Share clean event links (/events/:id), assign student Coordinators and Mentors, post Live Event Updates directly into the AI Assistant, review PPT decks, and send shortlist emails exclusively to Team Leaders.',
       icon: Share2,
     },
     {
       step: '04',
-      title: 'Run Registrations, QR Check-ins & Budget',
-      desc: 'Verify UPI receipts, invite student coordinators, scan digital hall passes at campus gates, export team CSVs, and manage expense approvals in real time.',
+      title: 'Scale with Wallet, Scan QRs & Settle Claims',
+      desc: 'Search, toggle, and paginate large team rosters, unlock extra registrations past 15 teams anytime via your Razorpay Faculty Wallet, run Gate & Meal QR scans, approve coordinator bill claims with UTR, and export CSVs.',
       icon: QrCode,
     },
   ];
 
   const highlights = [
     {
-      icon: Users,
-      title: 'Coordinator Delegation',
-      desc: 'Invite student leads to help verify teams, manage gates, and submit event expenses.',
+      icon: CreditCard,
+      title: 'Razorpay + Manual UPI QR',
+      desc: 'Per-event choice between instant Razorpay online checkout or your uploaded UPI QR Scan & Pay with screenshot & UTR verification.',
     },
     {
       icon: Wallet,
-      title: 'UPI & Budget Ledger',
-      desc: 'Track registration collections, manual UTR verification, and multi-stage expense approvals.',
+      title: '15 Free Teams + Wallet Scale',
+      desc: 'First 15 teams per event are free. Past 15 teams, unlock rosters seamlessly from your Faculty Wallet (5% fee under ₹1,500 · 2.5% for ₹1,500+).',
+    },
+    {
+      icon: FileCheck2,
+      title: 'PPT Review & Leader Alerts',
+      desc: 'Screen Drive pitch decks without spamming, then confirm and blast shortlist emails strictly to each team leader.',
+    },
+    {
+      icon: Users,
+      title: 'Coordinators & Mentors',
+      desc: 'Delegate live updates, gate/meal QR scanning, payment checks, mentor mapping, and out-of-pocket expense claims.',
     },
     {
       icon: Sparkles,
-      title: 'Grounded AI Assistant',
-      desc: 'Upload rulebooks once and let EventHub AI handle repetitive schedule, prize, and rule questions.',
+      title: 'AI Assistant & Live Notices',
+      desc: 'PDF rulebooks and real-time room/schedule updates sync directly into the semantic-cached RAG chatbot.',
+    },
+    {
+      icon: QrCode,
+      title: 'QR Passes & Roster Controls',
+      desc: 'Instant gate check-in and food-slot scanning alongside searchable, toggleable, paginated team rosters and CSV backups.',
     },
   ];
 
@@ -140,7 +157,7 @@ export default function HostGuidePage({
             </h1>
 
             <p className="text-sm sm:text-xl text-[#4B5563] font-medium max-w-3xl mx-auto leading-relaxed">
-              Built for every college and university. Publish events in minutes, accept registrations across campuses, verify payments, run QR check-ins, and choose the hosting plan that fits your team.
+              Publish events with 15 free teams included, collect fees via Razorpay or your UPI QR, screen PPT submissions, assign coordinators &amp; mentors, and scale seamlessly with your EventHub Wallet.
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3">
@@ -168,7 +185,7 @@ export default function HostGuidePage({
                 onClick={() => scrollToEl('subscriptions-section')}
                 className="px-6 sm:px-8 py-3.5 rounded-full bg-white hover:bg-gray-50 border border-[#E5E7EB] text-[#111827] text-sm sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer"
               >
-                Explore Subscription Plans
+                View Wallet &amp; Pricing Model
               </button>
             </div>
           </div>
@@ -258,16 +275,20 @@ export default function HostGuidePage({
                 Launching a multi-department fest across your university?
               </h3>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                Get dedicated principal & faculty approval workflows, custom coordinator tracks, and AI rulebook indexing for every event at your institution.
+                Start with 15 free teams on every event, request Admin free-tier grants for flagship institutional fests, delegate student coordinators &amp; mentors, and keep event day effortless with semantic-cached AI Q&amp;A.
               </p>
               <div className="flex flex-wrap gap-4 pt-1 text-xs sm:text-sm text-slate-200 font-medium">
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 size={15} className="text-[#FF8A33]" />
-                  Works for any college or university
+                  First 15 teams free per event
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 size={15} className="text-[#FF8A33]" />
-                  14-day free organizer trial
+                  Razorpay &amp; UPI QR collections
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 size={15} className="text-[#FF8A33]" />
+                  Admin custom subscription grants
                 </span>
               </div>
             </div>

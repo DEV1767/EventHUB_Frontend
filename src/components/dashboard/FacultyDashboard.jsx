@@ -12,6 +12,8 @@ import QrCheckInModal from './QrCheckInModal';
 import OperationsAgentConsole from './OperationsAgentConsole';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
+import PaginationControls from './PaginationControls';
+import { teamMatchesSearch } from '../../utils/teamFilters';
 import {
   Calendar,
   Users,
@@ -32,6 +34,7 @@ import {
   Sparkles,
   LogOut,
   ChevronDown,
+  ChevronUp,
   UserCheck,
   QrCode,
   Building2,
@@ -64,8 +67,13 @@ import {
   TrendingUp,
   Bot,
   Share2,
+  Wallet,
+  Lock,
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture } from '../../api/auth';
+import { fetchMyWalletApi, unlockEventTeamsWithWalletApi } from '../../api/wallet';
+import FacultyWalletModal from './FacultyWalletModal';
+import ProfilePasswordCard from './ProfilePasswordCard';
 import {
   fetchApproverQueueApi,
   fetchEventExpensesApi,
@@ -130,6 +138,9 @@ export default function FacultyDashboard({
   const [rosterEventFilter, setRosterEventFilter] = useState('All');
   const [rosterStatusFilter, setRosterStatusFilter] = useState('All');
   const [rosterSubView, setRosterSubView] = useState('list'); // 'list' | 'ppt'
+  const [expandedRosterTeamIds, setExpandedRosterTeamIds] = useState({});
+  const [rosterPage, setRosterPage] = useState(1);
+  const [rosterPageSize, setRosterPageSize] = useState(10);
   const [eventsViewMode, setEventsViewMode] = useState('grid'); // 'grid' | 'table'
 
   // Profile Edit State
@@ -227,6 +238,21 @@ export default function FacultyDashboard({
   // Events State: live backend data (scoped to the faculty's college)
   const [events, setEvents] = useState(() => scopeEventsToCollege(propEvents));
   const [teams, setTeams] = useState(() => (Array.isArray(propTeams) ? propTeams : []));
+  const [walletData, setWalletData] = useState({ walletBalance: 0, lockedEvents: [], transactions: [], razorpayConfigured: false });
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
+
+  const refreshWalletData = async () => {
+    try {
+      const res = await fetchMyWalletApi();
+      if (res?.data) {
+        setWalletData(res.data);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    refreshWalletData();
+  }, []);
 
   // Sync with prop updates if parent fetches fresh data
   React.useEffect(() => {
@@ -980,16 +1006,7 @@ export default function FacultyDashboard({
       const matchesEvent =
         rosterEventFilter === 'All' || t.event === rosterEventFilter;
 
-      const teamName = t.name || t.teamName || '';
-      const regNum = t.registrationNumber || '';
-      const matchesSearch =
-        teamName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        regNum.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.members?.some(
-          (m) =>
-            m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            m.usn?.toLowerCase().includes(searchQuery.toLowerCase())
-        );
+      const matchesSearch = teamMatchesSearch(t, searchQuery);
 
       const matchesStatus =
         rosterStatusFilter === 'All' ||
@@ -999,6 +1016,15 @@ export default function FacultyDashboard({
       return matchesEvent && matchesSearch && matchesStatus;
     });
   }, [teams, rosterEventFilter, searchQuery, rosterStatusFilter]);
+
+  useEffect(() => {
+    setRosterPage(1);
+  }, [rosterEventFilter, rosterStatusFilter, searchQuery, rosterPageSize]);
+
+  const paginatedTeams = useMemo(() => {
+    const start = (rosterPage - 1) * rosterPageSize;
+    return filteredTeams.slice(start, start + rosterPageSize);
+  }, [filteredTeams, rosterPage, rosterPageSize]);
 
   // Aggregate Metrics
   const totalStudentsCount = useMemo(() => {
@@ -1171,6 +1197,23 @@ export default function FacultyDashboard({
 
           {/* Right Header Utility Bar */}
           <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                refreshWalletData();
+                setWalletModalOpen(true);
+              }}
+              className="px-3 py-1.5 rounded-full bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-bold text-slate-900 flex items-center gap-1.5 cursor-pointer transition-colors"
+              title="Open EventHub Wallet & Recharge"
+            >
+              <Wallet className="w-3.5 h-3.5 text-[#FF6B00]" />
+              <span>Wallet: ₹{Number(walletData?.walletBalance || 0).toLocaleString('en-IN')}</span>
+              {(walletData?.lockedEvents?.length || 0) > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#FF6B00] text-white text-[10px]">
+                  {walletData.lockedEvents.reduce((s, e) => s + (e.lockedCount || 0), 0)} locked
+                </span>
+              )}
+            </button>
             {/* Profile Dropdown */}
             <div className="relative">
               <button
@@ -2134,13 +2177,53 @@ export default function FacultyDashboard({
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Search by team name or student USN..."
-                      className="pl-8 pr-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00] w-full"
+                      placeholder="Search team, member, USN, or reg ID..."
+                      className="pl-8 pr-7 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00] w-full"
                     />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        title="Clear search"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
+                  {paginatedTeams.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const keys = paginatedTeams.map((t, i) => String(t._id || t.id || `${rosterPage}-${i}`));
+                        const allOpen = keys.every((k) => expandedRosterTeamIds[k]);
+                        setExpandedRosterTeamIds((prev) => {
+                          const next = { ...prev };
+                          keys.forEach((k) => {
+                            next[k] = !allOpen;
+                          });
+                          return next;
+                        });
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1.5 cursor-pointer"
+                      title="Toggle member details for all visible teams"
+                    >
+                      {paginatedTeams.every((t, i) => expandedRosterTeamIds[String(t._id || t.id || `${rosterPage}-${i}`)]) ? (
+                        <>
+                          <ChevronUp className="w-3.5 h-3.5" />
+                          <span>Collapse All</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="w-3.5 h-3.5" />
+                          <span>Expand All</span>
+                        </>
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handlePrintAttendanceSheet}
@@ -2163,6 +2246,29 @@ export default function FacultyDashboard({
               </div>
 
               {/* Teams Roster List */}
+              {Array.isArray(walletData?.lockedEvents) && walletData.lockedEvents.length > 0 && (
+                <div className="p-4 rounded-2xl border border-orange-200 bg-orange-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Lock className="w-4 h-4 text-[#FF6B00] mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="text-xs font-bold text-slate-900">
+                        Some teams past your 15 free registrations are showing Team Name &amp; Bill only
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Recharge your EventHub Wallet (5% fee under ₹1,500 · 2.5% fee for ₹1,500+) to unlock full student member rosters &amp; contact details.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWalletModalOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold whitespace-nowrap cursor-pointer shadow-xs"
+                  >
+                    Open Wallet (₹{Number(walletData?.walletBalance || 0)})
+                  </button>
+                </div>
+              )}
+
               <div className="space-y-4">
                 {filteredTeams.length === 0 ? (
                   <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
@@ -2173,96 +2279,192 @@ export default function FacultyDashboard({
                     </p>
                   </div>
                 ) : (
-                  filteredTeams.map((team, idx) => (
-                    <div
-                      key={team.id || idx}
-                      className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3.5 hover:border-slate-300 transition-colors"
-                    >
-                      {/* Header Row: Team Name, Event, Status */}
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3
-                              onClick={() => setInspectingTeam(team)}
-                              className="font-bold text-sm sm:text-base text-slate-900 hover:text-[#FF6B00] cursor-pointer transition-colors"
-                            >
-                              {team.name || team.teamName}
-                            </h3>
-                            <span
-                              className={`text-[10px] font-mono px-2 py-0.5 rounded border font-semibold ${team.checkedIn
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-blue-50 text-blue-700 border-blue-200'
-                                }`}
-                            >
-                              {team.checkedIn ? 'Checked In' : team.status || 'Verified'}
-                            </span>
-                            {team.domainTrack && (
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-semibold">
-                                {team.domainTrack}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            Enrolled Event: <strong className="text-slate-700">{team.event}</strong>
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-2 self-start sm:self-auto">
-                          <span className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
-                            {team.registrationNumber || 'REG-CONFIRMED'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setInspectingTeam(team)}
-                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                            <span>Inspect</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Team Members Grid */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                        {team.members?.map((m, mIdx) => (
-                          <div
-                            key={mIdx}
-                            className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between"
-                          >
+                  <>
+                    {paginatedTeams.map((team, idx) => {
+                      const teamKey = String(team._id || team.id || `${rosterPage}-${idx}`);
+                      const isExpanded = Boolean(expandedRosterTeamIds[teamKey]);
+                      const hasPendingPayment =
+                        team.paymentStatus === 'pending' || team.finalPayment?.status === 'pending';
+                      return (
+                        <div
+                          key={teamKey}
+                          className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3.5 hover:border-slate-300 transition-colors"
+                        >
+                          {/* Header Row: Team Name, Event, Status */}
+                          <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${isExpanded ? 'pb-3 border-b border-slate-200' : ''}`}>
                             <div>
-                              <div className="flex items-center justify-between gap-1 mb-1">
-                                <span className="text-xs font-bold text-slate-900 truncate">{m.name}</span>
-                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-orange-100 text-[#FF6B00] font-semibold whitespace-nowrap">
-                                  {m.role?.includes('Leader') || m.role?.includes('Lead')
-                                    ? 'Lead'
-                                    : 'Member'}
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <h3
+                                  onClick={() => {
+                                    if (!team.detailsLocked) setInspectingTeam(team);
+                                  }}
+                                  className={`font-bold text-sm sm:text-base text-slate-900 ${
+                                    team.detailsLocked ? '' : 'hover:text-[#FF6B00] cursor-pointer transition-colors'
+                                  }`}
+                                >
+                                  {team.name || team.teamName}
+                                </h3>
+                                <span
+                                  className={`text-[10px] font-mono px-2 py-0.5 rounded border font-semibold ${team.checkedIn
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : 'bg-blue-50 text-blue-700 border-blue-200'
+                                    }`}
+                                >
+                                  {team.checkedIn ? 'Checked In' : team.status || 'Verified'}
                                 </span>
+                                {hasPendingPayment && (
+                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+                                    Payment Pending
+                                  </span>
+                                )}
+                                {team.detailsLocked && (
+                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-semibold flex items-center gap-1">
+                                    <Lock className="w-3 h-3" />
+                                    Details Locked (₹{team.platformFeeDue || 0} fee)
+                                  </span>
+                                )}
+                                {team.domainTrack && (
+                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-semibold">
+                                    {team.domainTrack}
+                                  </span>
+                                )}
                               </div>
-                              <p className="text-[10px] font-mono text-slate-500">{m.usn || m.collegeId}</p>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Enrolled Event: <strong className="text-slate-700">{team.event}</strong> •{' '}
+                                <span className="font-mono text-[11px]">{team.memberCount || team.members?.length || 1} Member(s)</span>
+                              </p>
                             </div>
-                            <p className="text-[10px] text-slate-400 mt-2 truncate">
-                              {m.department || 'AIML'} • {m.role || 'Teammate'}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
 
-                      <TeamPaymentVerificationControls
-                        team={team}
-                        compact
-                        onTeamUpdated={(updated) => {
-                          const updId = String(updated._id || updated.id || '');
-                          setTeams((prev) =>
-                            prev.map((t) => (String(t._id || t.id) === updId ? { ...t, ...updated } : t))
-                          );
-                        }}
-                        onNotify={(msg) => {
-                          setToastNotice(msg);
-                          setTimeout(() => setToastNotice(''), 4000);
-                        }}
-                      />
-                    </div>
-                  ))
+                            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+                              <span className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                                {team.registrationNumber || 'REG-CONFIRMED'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedRosterTeamIds((prev) => ({
+                                    ...prev,
+                                    [teamKey]: !prev[teamKey],
+                                  }))
+                                }
+                                className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                              >
+                                <span>{isExpanded ? 'Hide Details' : 'Team Details'}</span>
+                                {isExpanded ? (
+                                  <ChevronUp className="w-3.5 h-3.5" />
+                                ) : (
+                                  <ChevronDown className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                              {team.detailsLocked ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setWalletModalOpen(true)}
+                                  className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  <Lock className="w-3.5 h-3.5" />
+                                  <span>Unlock</span>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectingTeam(team)}
+                                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                >
+                                  <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                  <span>Inspect</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Team Members Grid or Locked Notice (toggled) */}
+                          {isExpanded && (
+                            <>
+                              {team.detailsLocked ? (
+                                <div className="p-3.5 rounded-xl border border-dashed border-orange-300 bg-orange-50/40 flex items-center justify-between gap-3 flex-wrap">
+                                  <div className="text-xs text-slate-700">
+                                    <strong>{team.memberCount || 1} member(s) registered</strong> — student names, emails &amp; IDs are hidden until unlocked via your Wallet (Bill: <strong>₹{team.amountPaid || 0}</strong>).
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      try {
+                                        const evId = typeof team.eventId === 'object' ? team.eventId?._id : team.eventId;
+                                        const res = await unlockEventTeamsWithWalletApi(evId);
+                                        setToastNotice(`Unlocked ${res?.data?.unlockedCount || 1} team(s)!`);
+                                        setTimeout(() => setToastNotice(''), 3500);
+                                        await refreshWalletData();
+                                        fetchFacultyEvents();
+                                      } catch (err) {
+                                        setWalletModalOpen(true);
+                                        setToastNotice(err?.message || 'Recharge wallet to unlock team details');
+                                        setTimeout(() => setToastNotice(''), 4000);
+                                      }
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold cursor-pointer"
+                                  >
+                                    Unlock From Wallet
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                                  {team.members?.map((m, mIdx) => (
+                                    <div
+                                      key={mIdx}
+                                      className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between"
+                                    >
+                                      <div>
+                                        <div className="flex items-center justify-between gap-1 mb-1">
+                                          <span className="text-xs font-bold text-slate-900 truncate">{m.name}</span>
+                                          <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-orange-100 text-[#FF6B00] font-semibold whitespace-nowrap">
+                                            {m.role?.includes('Leader') || m.role?.includes('Lead')
+                                              ? 'Lead'
+                                              : 'Member'}
+                                          </span>
+                                        </div>
+                                        <p className="text-[10px] font-mono text-slate-500">{m.usn || m.collegeId}</p>
+                                      </div>
+                                      <p className="text-[10px] text-slate-400 mt-2 truncate">
+                                        {m.department || 'AIML'} • {m.role || 'Teammate'}
+                                      </p>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              <TeamPaymentVerificationControls
+                                team={team}
+                                compact
+                                onTeamUpdated={(updated) => {
+                                  const updId = String(updated._id || updated.id || '');
+                                  setTeams((prev) =>
+                                    prev.map((t) => (String(t._id || t.id) === updId ? { ...t, ...updated } : t))
+                                  );
+                                }}
+                                onNotify={(msg) => {
+                                  setToastNotice(msg);
+                                  setTimeout(() => setToastNotice(''), 4000);
+                                }}
+                              />
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    <PaginationControls
+                      currentPage={rosterPage}
+                      totalItems={filteredTeams.length}
+                      pageSize={rosterPageSize}
+                      onPageChange={setRosterPage}
+                      onPageSizeChange={(size) => {
+                        setRosterPageSize(size);
+                        setRosterPage(1);
+                      }}
+                      itemLabel="teams"
+                    />
+                  </>
                 )}
               </div>
                 </>
@@ -3142,6 +3344,14 @@ export default function FacultyDashboard({
                   </div>
                 </div>
               </div>
+
+              <ProfilePasswordCard
+                email={faculty.email}
+                onNotify={(msg) => {
+                  setToastNotice(msg);
+                  setTimeout(() => setToastNotice(''), 3500);
+                }}
+              />
             </div>
           )}
         </main>
@@ -3622,6 +3832,20 @@ export default function FacultyDashboard({
               : `Pass verified: ${res.teamName} checked in.`
           );
           setTimeout(() => setToastNotice(''), 3000);
+        }}
+      />
+
+      <FacultyWalletModal
+        isOpen={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+        walletData={walletData}
+        onWalletUpdated={async () => {
+          await refreshWalletData();
+          await fetchFacultyEvents();
+        }}
+        onNotify={(msg) => {
+          setToastNotice(msg);
+          setTimeout(() => setToastNotice(''), 4000);
         }}
       />
     </div>

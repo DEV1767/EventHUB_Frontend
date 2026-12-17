@@ -31,7 +31,8 @@ import {
   UtensilsCrossed,
   Bot,
   Download,
-  Link
+  Link,
+  QrCode
 } from 'lucide-react';
 import { createEventApi, updateEventApi } from '../../api/events';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
@@ -263,6 +264,14 @@ export default function EventFormBuilderModal({
   const [paymentUpiId, setPaymentUpiId] = useState(
     initialEvent?.paymentUpiId || ''
   );
+  const [paymentCollectionMode, setPaymentCollectionMode] = useState(
+    initialEvent?.paymentCollectionMode || 'manual_upi'
+  );
+  const [paymentQrFile, setPaymentQrFile] = useState(null);
+  const [paymentQrPreview, setPaymentQrPreview] = useState(
+    initialEvent?.paymentQrCode?.url || ''
+  );
+  const [removePaymentQrCode, setRemovePaymentQrCode] = useState(false);
   const [prizeTiers, setPrizeTiers] = useState(() => {
     if (Array.isArray(initialEvent?.prizes?.tiers) && initialEvent.prizes.tiers.length > 0) {
       return initialEvent.prizes.tiers.map((t, idx) => ({
@@ -714,7 +723,8 @@ export default function EventFormBuilderModal({
         }),
         maxParticipants: Number(maxParticipants),
         registrationFee: numFee,
-        paymentUpiId: paymentUpiId.trim(),
+        paymentUpiId: paymentCollectionMode === 'manual_upi' ? paymentUpiId.trim() : '',
+        paymentCollectionMode: isPaidEvent ? paymentCollectionMode : 'manual_upi',
         eligibility: eligibility.trim() || 'Open to all students',
         certificate: {
           isProvided: Boolean(certificateProvided),
@@ -791,6 +801,14 @@ export default function EventFormBuilderModal({
         formData.append('demoDocument', demoPptFile);
       }
 
+      if (paymentCollectionMode === 'manual_upi') {
+        if (paymentQrFile) {
+          formData.append('paymentQrCode', paymentQrFile);
+        } else if (removePaymentQrCode) {
+          formData.append('removePaymentQrCode', 'true');
+        }
+      }
+
       let createdEvent = null;
       try {
         if (isEditMode) {
@@ -844,6 +862,9 @@ export default function EventFormBuilderModal({
         registeredCount: createdEvent.registeredCount || 0,
         registrationFee: createdEvent.registrationFee !== undefined ? createdEvent.registrationFee : numFee,
         paymentUpiId: createdEvent.paymentUpiId !== undefined ? createdEvent.paymentUpiId : paymentUpiId.trim(),
+        paymentQrCode: createdEvent.paymentQrCode || (paymentQrPreview ? { url: paymentQrPreview, public_id: '' } : { url: '', public_id: '' }),
+        paymentCollectionMode:
+          createdEvent.paymentCollectionMode || (isPaidEvent ? paymentCollectionMode : 'manual_upi'),
         prizes: createdEvent.prizes || prizesPayload,
         collectWinnerBankDetails:
           createdEvent.collectWinnerBankDetails !== undefined
@@ -1578,19 +1599,149 @@ export default function EventFormBuilderModal({
                 </div>
 
                 {(isPaidEvent || (requireSubmissionDoc && chargeFinalPptFee)) && (
-                  <div className="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-view-fade">
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Official Payment UPI ID (Optional — shown to registering students)
+                  <div className="pt-3 border-t border-slate-100 space-y-3 animate-view-fade">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-800 mb-2">
+                        How do you want to collect registration fees from students?
                       </label>
-                      <input
-                        type="text"
-                        value={paymentUpiId}
-                        onChange={(e) => setPaymentUpiId(e.target.value)}
-                        placeholder="e.g., collegeevent@okicici or 9876543210@ybl"
-                        className="w-full px-3.5 py-2 rounded-xl text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => setPaymentCollectionMode('manual_upi')}
+                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                            paymentCollectionMode === 'manual_upi'
+                              ? 'bg-orange-50 border-[#FF6B00] ring-1 ring-[#FF6B00]'
+                              : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900">
+                              Manual UPI + Screenshot
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                              Manual Verify
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                            Students upload a 12-digit UTR &amp; payment screenshot; you approve each team in Rosters.
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setPaymentCollectionMode('razorpay')}
+                          className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                            paymentCollectionMode === 'razorpay'
+                              ? 'bg-orange-50 border-[#FF6B00] ring-1 ring-[#FF6B00]'
+                              : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900">
+                              Razorpay Checkout
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
+                              Auto-Verify
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                            Instant UPI/Card checkout with automatic verification &amp; instant QR passes.
+                          </p>
+                        </button>
+                      </div>
                     </div>
+
+                    {paymentCollectionMode === 'manual_upi' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Official Payment UPI ID (Optional — shown to registering students)
+                          </label>
+                          <input
+                            type="text"
+                            value={paymentUpiId}
+                            onChange={(e) => setPaymentUpiId(e.target.value)}
+                            placeholder="e.g., collegeevent@okicici or 9876543210@ybl"
+                            className="w-full px-3.5 py-2 rounded-xl text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Upload Payment QR Code (Optional — students scan &amp; pay)
+                          </label>
+                          <input
+                            type="file"
+                            id="faculty-payment-qr-upload"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              try {
+                                const compressed = await prepareConstrainedImage(file, {
+                                  maxKB: 200,
+                                  maxWidth: 1000,
+                                  maxHeight: 1000,
+                                });
+                                setPaymentQrFile(compressed);
+                                setPaymentQrPreview(URL.createObjectURL(compressed));
+                                setRemovePaymentQrCode(false);
+                                setErrorMsg('');
+                              } catch (err) {
+                                setErrorMsg(err?.message || 'QR image must be under 200KB.');
+                                e.target.value = '';
+                              }
+                            }}
+                          />
+                          {paymentQrPreview ? (
+                            <div className="flex items-center gap-3 p-2 rounded-xl border border-orange-200 bg-orange-50/40">
+                              <img
+                                src={paymentQrPreview}
+                                alt="Payment QR Preview"
+                                className="w-12 h-12 rounded-lg object-contain bg-white border border-slate-200 flex-shrink-0"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className="text-[11px] font-bold text-slate-800 truncate">
+                                  {paymentQrFile?.name || 'Uploaded Payment QR'}
+                                </p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <label
+                                    htmlFor="faculty-payment-qr-upload"
+                                    className="text-[11px] font-semibold text-[#FF6B00] hover:underline cursor-pointer"
+                                  >
+                                    Change
+                                  </label>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setPaymentQrFile(null);
+                                      setPaymentQrPreview('');
+                                      setRemovePaymentQrCode(true);
+                                    }}
+                                    className="text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          ) : (
+                            <label
+                              htmlFor="faculty-payment-qr-upload"
+                              className="w-full px-3.5 py-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-orange-50/50 hover:border-[#FF6B00] text-xs font-semibold text-slate-700 flex items-center gap-2 cursor-pointer transition-colors"
+                            >
+                              <QrCode className="w-4 h-4 text-[#FF6B00] flex-shrink-0" />
+                              <span>Upload UPI QR Image (Max 200KB)</span>
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed">
+                        <strong>Razorpay Instant Checkout Selected:</strong> Students pay securely via Razorpay and receive verified passes automatically. First <strong>15 teams are free</strong>; teams #16+ use a <strong>5% fee (&lt; ₹1,500)</strong> or <strong>2.5% fee (₹1,500+)</strong> from your EventHub Wallet (rechargeable via Razorpay in your dashboard).
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

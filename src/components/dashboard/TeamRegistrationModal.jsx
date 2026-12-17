@@ -13,9 +13,12 @@ import {
   FileText,
   Download,
   Link as LinkIcon,
-  UtensilsCrossed
+  UtensilsCrossed,
+  QrCode,
+  ExternalLink
 } from 'lucide-react';
-import { registerForEvent } from '../../api/teams';
+import { registerForEvent, createTeamRazorpayOrderApi } from '../../api/teams';
+import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
 export default function TeamRegistrationModal({
@@ -48,6 +51,16 @@ export default function TeamRegistrationModal({
     ? Number(submissionSettings?.finalParticipationFee || 0) || 0
     : 0;
   const paymentUpiId = String(event?.paymentUpiId ?? sourceEv?.paymentUpiId ?? '').trim();
+  const paymentQrUrl = String(
+    event?.paymentQrCode?.url ??
+      sourceEv?.paymentQrCode?.url ??
+      (typeof event?.paymentQrCode === 'string' ? event.paymentQrCode : '') ??
+      ''
+  ).trim();
+  const paymentCollectionMode = String(
+    event?.paymentCollectionMode ?? sourceEv?.paymentCollectionMode ?? 'manual_upi'
+  ).trim();
+  const isRazorpayMode = initialRegistrationFee > 0 && paymentCollectionMode === 'razorpay';
   const isPptRequired = Boolean(submissionSettings?.isRequired);
   const showDriveInputOnRegister = Boolean(isPptRequired && initialRegistrationFee === 0);
 
@@ -224,8 +237,8 @@ export default function TeamRegistrationModal({
       }
     }
 
-    // Validate Initial Paid Registration UPI Payment
-    if (initialRegistrationFee > 0) {
+    // Validate Initial Paid Registration Payment
+    if (initialRegistrationFee > 0 && !isRazorpayMode) {
       if (!/^\d{12}$/.test(transactionId.trim())) {
         setErrorMsg('Manual UPI payment requires a valid 12-digit numeric Transaction ID (UTR).');
         return;
@@ -299,12 +312,38 @@ export default function TeamRegistrationModal({
         answer: customAnswers[q.id] || '',
       }));
 
+      let razorpayConfirmation = null;
+      if (isRazorpayMode) {
+        const orderRes = await createTeamRazorpayOrderApi(targetEventId);
+        const orderData = orderRes?.data || orderRes;
+        if (!orderData?.orderId || !orderData?.keyId) {
+          throw new Error('Unable to initiate Razorpay payment order.');
+        }
+        razorpayConfirmation = await openRazorpayCheckout({
+          keyId: orderData.keyId,
+          orderId: orderData.orderId,
+          amountPaise: orderData.amountPaise,
+          currency: orderData.currency || 'INR',
+          name: 'EventHub Registration',
+          description: `${event.title} Team Registration Fee`,
+          prefill: orderData.prefill || {
+            name: student?.name || '',
+            email: student?.email || '',
+            contact: leaderPhone || student?.phonenumber || '',
+          },
+          notes: { eventId: String(targetEventId) },
+        });
+      }
+
       let res;
       if (selectedIdCardFile || paymentScreenshotFile) {
         // Send as FormData for multipart upload
         const formData = new FormData();
         formData.append('teamName', teamName.trim());
-        formData.append('paymentMethod', initialRegistrationFee > 0 ? 'manual_upi' : 'free');
+        formData.append(
+          'paymentMethod',
+          initialRegistrationFee > 0 ? (isRazorpayMode ? 'razorpay' : 'manual_upi') : 'free'
+        );
         if (hasTrackField && domainTrack.trim()) {
           formData.append('domainTrack', domainTrack.trim());
         }
@@ -312,9 +351,15 @@ export default function TeamRegistrationModal({
           formData.append('projectConcept', projectConcept.trim());
         }
         if (initialRegistrationFee > 0) {
-          formData.append('transactionId', transactionId.trim());
-          if (paymentScreenshotFile) {
-            formData.append('paymentScreenshot', paymentScreenshotFile);
+          if (isRazorpayMode && razorpayConfirmation) {
+            formData.append('razorpayOrderId', razorpayConfirmation.razorpayOrderId);
+            formData.append('razorpayPaymentId', razorpayConfirmation.razorpayPaymentId);
+            formData.append('razorpaySignature', razorpayConfirmation.razorpaySignature);
+          } else {
+            formData.append('transactionId', transactionId.trim());
+            if (paymentScreenshotFile) {
+              formData.append('paymentScreenshot', paymentScreenshotFile);
+            }
           }
         }
         if (selectedIdCardFile) {
@@ -344,7 +389,8 @@ export default function TeamRegistrationModal({
         // Send as JSON payload
         const payload = {
           teamName: teamName.trim(),
-          paymentMethod: 'free',
+          paymentMethod: initialRegistrationFee > 0 ? (isRazorpayMode ? 'razorpay' : 'free') : 'free',
+          ...(isRazorpayMode && razorpayConfirmation ? razorpayConfirmation : {}),
           ...(hasTrackField && domainTrack.trim() ? { domainTrack: domainTrack.trim() } : {}),
           ...(hasConceptField && projectConcept.trim() ? { projectConcept: projectConcept.trim() } : {}),
           submissionDriveUrl: showDriveInputOnRegister ? submissionDriveUrl.trim() : '',
@@ -741,82 +787,124 @@ export default function TeamRegistrationModal({
             )}
           </div>
 
-          {/* Registration Fee UPI Payment Proof (When initialRegistrationFee > 0) */}
+          {/* Registration Fee Payment (Razorpay Checkout OR Manual UPI Screenshot) */}
           {initialRegistrationFee > 0 && (
             <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/50 space-y-2.5">
               <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-orange-200/70">
                 <span className="text-xs font-bold text-slate-900">
-                  Initial Registration Fee Payment <span className="text-[#FF6B00]">*</span>
+                  {isRazorpayMode ? 'Instant Online Payment (Razorpay)' : 'Initial Registration Fee Payment'}{' '}
+                  <span className="text-[#FF6B00]">*</span>
                 </span>
                 <span className="text-xs font-mono font-extrabold text-[#FF6B00] bg-white px-2.5 py-0.5 rounded-full border border-orange-200">
                   ₹{initialRegistrationFee}
                 </span>
               </div>
 
-              {paymentUpiId && (
-                <div className="px-3 py-2 rounded-lg bg-white border border-orange-200/80 text-[11px] flex items-center justify-between gap-2">
-                  <span className="text-slate-600 font-medium">Official UPI ID:</span>
-                  <span className="font-mono font-bold text-slate-900 select-all">{paymentUpiId}</span>
+              {isRazorpayMode ? (
+                <div className="p-2.5 rounded-lg bg-white border border-emerald-200 text-[11px] text-slate-700 leading-relaxed">
+                  Click <strong>Pay ₹{initialRegistrationFee} &amp; Register</strong> below to pay securely via UPI, Cards, or Netbanking through Razorpay. Your registration &amp; QR pass verify automatically right after payment.
                 </div>
+              ) : (
+                <>
+                  {(paymentQrUrl || paymentUpiId) && (
+                    <div className="p-3 rounded-xl bg-white border border-orange-200/80 space-y-2.5">
+                      {paymentQrUrl && (
+                        <div className="flex flex-col sm:flex-row items-center gap-3">
+                          <div className="p-2 rounded-xl bg-white border border-slate-200 shadow-2xs flex-shrink-0">
+                            <img
+                              src={paymentQrUrl}
+                              alt="Scan to pay UPI QR"
+                              className="w-36 h-36 object-contain rounded-lg"
+                            />
+                          </div>
+                          <div className="space-y-1.5 text-center sm:text-left">
+                            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#FF6B00] bg-orange-50 px-2.5 py-0.5 rounded-full border border-orange-200">
+                              <QrCode className="w-3.5 h-3.5" />
+                              <span>Scan QR &amp; Pay ₹{initialRegistrationFee}</span>
+                            </div>
+                            <p className="text-[11px] text-slate-600 leading-snug">
+                              Scan with GPay, PhonePe, Paytm, or any UPI app, then enter the 12-digit UTR &amp; upload your payment screenshot below.
+                            </p>
+                            <a
+                              href={paymentQrUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF6B00] hover:underline"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>Open Full QR Image</span>
+                            </a>
+                          </div>
+                        </div>
+                      )}
+                      {paymentUpiId && (
+                        <div className="px-3 py-2 rounded-lg bg-orange-50/50 border border-orange-200/60 text-[11px] flex items-center justify-between gap-2">
+                          <span className="text-slate-600 font-medium">Official UPI ID:</span>
+                          <span className="font-mono font-bold text-slate-900 select-all">{paymentUpiId}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {finalParticipationFee > 0 && (
+                    <p className="text-[11px] text-slate-600 leading-snug">
+                      Note: Separate PPT/Final round fee of <strong>₹{finalParticipationFee}</strong> applies only after your PPT is shortlisted.
+                    </p>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        12-Digit UPI UTR / Transaction ID <span className="text-[#FF6B00]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={12}
+                        value={transactionId}
+                        onChange={(e) => setTransactionId(e.target.value.replace(/[^0-9]/g, ''))}
+                        placeholder="e.g., 412345678901"
+                        className="w-full px-3 py-1.5 rounded-lg text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Payment Proof Screenshot <span className="text-[#FF6B00]">*</span>
+                      </label>
+                      <input
+                        type="file"
+                        id="team-payment-proof-input"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            try {
+                              const compressed = await prepareConstrainedImage(f, { maxKB: 250, maxWidth: 1080, maxHeight: 1080 });
+                              setPaymentScreenshotFile(compressed);
+                              setErrorMsg('');
+                            } catch (err) {
+                              setPaymentScreenshotFile(null);
+                              setErrorMsg(err?.message || 'Payment screenshot must not exceed 250KB.');
+                              e.target.value = '';
+                            }
+                          }
+                        }}
+                      />
+                      <label
+                        htmlFor="team-payment-proof-input"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition-colors"
+                      >
+                        <Upload className="w-3.5 h-3.5 text-[#FF6B00] flex-shrink-0" />
+                        <span className="truncate">
+                          {paymentScreenshotFile ? paymentScreenshotFile.name : 'Upload Screenshot'}
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                </>
               )}
-
-              {finalParticipationFee > 0 && (
-                <p className="text-[11px] text-slate-600 leading-snug">
-                  Note: Separate PPT/Final round fee of <strong>₹{finalParticipationFee}</strong> applies only after your PPT is shortlisted.
-                </p>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    12-Digit UPI UTR / Transaction ID <span className="text-[#FF6B00]">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={12}
-                    value={transactionId}
-                    onChange={(e) => setTransactionId(e.target.value.replace(/[^0-9]/g, ''))}
-                    placeholder="e.g., 412345678901"
-                    className="w-full px-3 py-1.5 rounded-lg text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Payment Proof Screenshot <span className="text-[#FF6B00]">*</span>
-                  </label>
-                  <input
-                    type="file"
-                    id="team-payment-proof-input"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        try {
-                          const compressed = await prepareConstrainedImage(f, { maxKB: 250, maxWidth: 1080, maxHeight: 1080 });
-                          setPaymentScreenshotFile(compressed);
-                          setErrorMsg('');
-                        } catch (err) {
-                          setPaymentScreenshotFile(null);
-                          setErrorMsg(err?.message || 'Payment screenshot must not exceed 250KB.');
-                          e.target.value = '';
-                        }
-                      }
-                    }}
-                  />
-                  <label
-                    htmlFor="team-payment-proof-input"
-                    className="w-full px-3 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition-colors"
-                  >
-                    <Upload className="w-3.5 h-3.5 text-[#FF6B00] flex-shrink-0" />
-                    <span className="truncate">
-                      {paymentScreenshotFile ? paymentScreenshotFile.name : 'Upload Screenshot'}
-                    </span>
-                  </label>
-                </div>
-              </div>
             </div>
           )}
 
@@ -1208,7 +1296,9 @@ export default function TeamRegistrationModal({
               </>
             ) : (
               <>
-                <span>Complete Registration</span>
+                <span>
+                  {isRazorpayMode ? `Pay ₹${initialRegistrationFee} & Register` : 'Complete Registration'}
+                </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </>
             )}

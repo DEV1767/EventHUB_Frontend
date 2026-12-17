@@ -44,6 +44,21 @@ export async function fetchMyRegistrations() {
 }
 
 /**
+ * Create a Razorpay order for paid event registration (/api/v1/teams/events/:eventId/razorpay-order)
+ */
+export async function createTeamRazorpayOrderApi(eventId) {
+  const response = await fetch(`${BASE_URL}/events/${eventId}/razorpay-order`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
  * Register a team or individual pass for an event (/api/v1/teams/events/:eventId/register)
  */
 export async function registerForEvent(eventId, formDataOrPayload) {

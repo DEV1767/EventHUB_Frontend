@@ -8,6 +8,7 @@ import {
   Send,
   Upload,
   AlertCircle,
+  QrCode,
 } from 'lucide-react';
 import { submitFinalPaymentApi, submitTeamPptDriveApi } from '../../api/teams';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
@@ -43,6 +44,7 @@ export default function TeamPostRegistrationActions({
     Number(rawTeam?.finalPayment?.amount || 0) ||
     (isPptRequired ? Number(subSettings?.finalParticipationFee || 0) || 0 : 0);
   const paymentUpiId = String(linkedEvent?.paymentUpiId || '').trim();
+  const paymentQrUrl = String(linkedEvent?.paymentQrCode?.url || '').trim();
 
   const teamId = rawTeam._id || rawTeam.id || team?.id;
   const regStatus = rawTeam.registrationStatus || 'pending';
@@ -233,6 +235,23 @@ export default function TeamPostRegistrationActions({
               </span>
             )}
           </div>
+
+          {paymentQrUrl && (
+            <div className="p-2.5 rounded-lg bg-white border border-emerald-200 flex items-center gap-3">
+              <img
+                src={paymentQrUrl}
+                alt="Scan QR for Final Fee"
+                className="w-20 h-20 object-contain rounded border border-slate-200 flex-shrink-0"
+              />
+              <div className="text-[11px] text-slate-700 leading-snug space-y-1">
+                <div className="font-bold text-emerald-900 flex items-center gap-1">
+                  <QrCode className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Scan &amp; Pay ₹{finalFee}</span>
+                </div>
+                <p>Scan with any UPI app, then enter your 12-digit UTR &amp; screenshot below.</p>
+              </div>
+            </div>
+          )}
 
           {finalError && (
             <p className="text-[10.5px] text-red-600 flex items-center gap-1">

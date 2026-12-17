@@ -311,3 +311,14 @@ export async function resetPasswordWithTokenApi(token, password) {
     body: JSON.stringify({ password }),
   });
 }
+
+export async function changePasswordApi({ oldPassword, newPassword }) {
+  return safeFetch(`${BASE_URL}/change-password`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    body: JSON.stringify({ oldPassword, newPassword }),
+  });
+}

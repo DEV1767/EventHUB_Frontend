@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   XCircle,
@@ -12,9 +13,13 @@ import {
   AlertCircle,
   Clock,
   Sparkles,
+  ChevronDown,
+  ChevronUp,
   X
 } from 'lucide-react';
 import { reviewTeamSubmissionApi, sendShortlistEmailsApi } from '../../api/teams';
+import PaginationControls from './PaginationControls';
+import { teamMatchesSearch } from '../../utils/teamFilters';
 
 const getSafeSubmissionUrl = (team) => {
   const raw = team?.submissionDocument?.url || team?.submissionDriveUrl || team?.submissionUrl || '';
@@ -70,6 +75,9 @@ export default function PptShortlistReviewPanel({
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
+  const [expandedTeamIds, setExpandedTeamIds] = useState({});
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [reviewNotes, setReviewNotes] = useState({});
   const [reviewingTeamId, setReviewingTeamId] = useState(null);
 
@@ -91,21 +99,21 @@ export default function PptShortlistReviewPanel({
   }, [teams, activeEventId, isActiveEventPptRequired]);
 
   const filteredTeams = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
     return eventTeams.filter((t) => {
       const subStatus = t.submissionStatus || 'pending';
       if (statusFilter !== 'all' && subStatus !== statusFilter) return false;
-      if (!q) return true;
-      const leaderEmail = t.leaderId?.email || t.members?.[0]?.email || '';
-      const leaderName = t.leaderId?.name || t.members?.[0]?.name || '';
-      return (
-        (t.teamName || t.name || '').toLowerCase().includes(q) ||
-        (t.registrationNumber || '').toLowerCase().includes(q) ||
-        leaderEmail.toLowerCase().includes(q) ||
-        leaderName.toLowerCase().includes(q)
-      );
+      return teamMatchesSearch(t, searchTerm);
     });
   }, [eventTeams, statusFilter, searchTerm]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeEventId, statusFilter, searchTerm, pageSize]);
+
+  const paginatedTeams = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredTeams.slice(start, start + pageSize);
+  }, [filteredTeams, currentPage, pageSize]);
 
   const shortlistedTeams = useMemo(
     () => eventTeams.filter((t) => t.submissionStatus === 'shortlisted'),
@@ -267,13 +275,52 @@ export default function PptShortlistReviewPanel({
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search team or leader email..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                placeholder="Search team, member, USN, or email..."
+                className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00]"
               />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  title="Clear search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            {paginatedTeams.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const keys = paginatedTeams.map((t) => String(t._id || t.id));
+                  const allOpen = keys.every((k) => expandedTeamIds[k]);
+                  setExpandedTeamIds((prev) => {
+                    const next = { ...prev };
+                    keys.forEach((k) => {
+                      next[k] = !allOpen;
+                    });
+                    return next;
+                  });
+                }}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                {paginatedTeams.every((t) => expandedTeamIds[String(t._id || t.id)]) ? (
+                  <>
+                    <ChevronUp className="w-3.5 h-3.5" />
+                    <span>Collapse Details</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                    <span>Expand Details</span>
+                  </>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={handleSelectUnnotified}
@@ -340,137 +387,204 @@ export default function PptShortlistReviewPanel({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filteredTeams.map((team) => {
-            const teamId = team._id || team.id;
-            const subStatus = team.submissionStatus || 'pending';
-            const isShortlisted = subStatus === 'shortlisted';
-            const isSelected = selectedIds.includes(teamId);
-            const emailSentAt = team.submissionReview?.emailSentAt;
-            const deckUrl = getSafeSubmissionUrl(team);
-            const leaderEmail = team.leaderId?.email || team.members?.[0]?.email || 'No email';
-            const leaderName = team.leaderId?.name || team.members?.[0]?.name || 'Team Leader';
-            const isBusy = reviewingTeamId === teamId;
+        <>
+          <div className="space-y-3">
+            {paginatedTeams.map((team) => {
+              const teamId = team._id || team.id;
+              const teamKey = String(teamId);
+              const isExpanded = Boolean(expandedTeamIds[teamKey]);
+              const subStatus = team.submissionStatus || 'pending';
+              const isShortlisted = subStatus === 'shortlisted';
+              const isSelected = selectedIds.includes(teamId);
+              const emailSentAt = team.submissionReview?.emailSentAt;
+              const deckUrl = getSafeSubmissionUrl(team);
+              const leaderEmail = team.leaderId?.email || team.members?.[0]?.email || 'No email';
+              const leaderName = team.leaderId?.name || team.members?.[0]?.name || 'Team Leader';
+              const isBusy = reviewingTeamId === teamId;
 
-            return (
-              <div
-                key={teamId}
-                className={`p-4 sm:p-5 rounded-2xl border bg-white shadow-xs transition-all space-y-3 ${
-                  isSelected ? 'border-[#FF6B00] ring-1 ring-orange-200 bg-orange-50/20' : 'border-slate-200'
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    {isShortlisted ? (
-                      <button
-                        type="button"
-                        onClick={() => toggleSelectTeam(teamId)}
-                        className="mt-0.5 text-[#FF6B00] cursor-pointer flex-shrink-0"
-                        title={isSelected ? 'Deselect team for shortlist email' : 'Select team for shortlist email'}
-                      >
-                        {isSelected ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 text-slate-300 hover:text-[#FF6B00]" />}
-                      </button>
-                    ) : (
-                      <div className="w-5 h-5 mt-0.5 flex-shrink-0" />
-                    )}
-
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="text-sm font-bold text-slate-900 truncate">
-                          {team.teamName || team.name}
-                        </h4>
-                        <span
-                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase ${
-                            STATUS_BADGE[subStatus] || STATUS_BADGE.pending
-                          }`}
+              return (
+                <div
+                  key={teamId}
+                  className={`p-4 sm:p-5 rounded-2xl border bg-white shadow-xs transition-all space-y-3 ${
+                    isSelected ? 'border-[#FF6B00] ring-1 ring-orange-200 bg-orange-50/20' : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      {isShortlisted ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleSelectTeam(teamId)}
+                          className="mt-0.5 text-[#FF6B00] cursor-pointer flex-shrink-0"
+                          title={isSelected ? 'Deselect team for shortlist email' : 'Select team for shortlist email'}
                         >
-                          {subStatus.replace(/_/g, ' ')}
-                        </span>
-                        {isShortlisted && (
+                          {isSelected ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 text-slate-300 hover:text-[#FF6B00]" />}
+                        </button>
+                      ) : (
+                        <div className="w-5 h-5 mt-0.5 flex-shrink-0" />
+                      )}
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-sm font-bold text-slate-900 truncate">
+                            {team.teamName || team.name}
+                          </h4>
                           <span
-                            className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold flex items-center gap-1 ${
-                              emailSentAt
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : 'bg-orange-50 text-[#EA580C] border-orange-200'
+                            className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase ${
+                              STATUS_BADGE[subStatus] || STATUS_BADGE.pending
                             }`}
                           >
-                            {emailSentAt ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                            <span>{emailSentAt ? 'Email Sent' : 'Not Notified'}</span>
+                            {subStatus.replace(/_/g, ' ')}
                           </span>
-                        )}
+                          {isShortlisted && (
+                            <span
+                              className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-semibold flex items-center gap-1 ${
+                                emailSentAt
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-orange-50 text-[#EA580C] border-orange-200'
+                              }`}
+                            >
+                              {emailSentAt ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                              <span>{emailSentAt ? 'Email Sent' : 'Not Notified'}</span>
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">
+                          Leader: <strong className="text-slate-700">{leaderName}</strong> ({leaderEmail}) •{' '}
+                          <span className="font-mono">{team.registrationNumber || teamId}</span>
+                        </p>
                       </div>
-                      <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">
-                        Leader: <strong className="text-slate-700">{leaderName}</strong> ({leaderEmail}) •{' '}
-                        <span className="font-mono">{team.registrationNumber || teamId}</span>
-                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedTeamIds((prev) => ({
+                            ...prev,
+                            [teamKey]: !prev[teamKey],
+                          }))
+                        }
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                      >
+                        <span>{isExpanded ? 'Hide Details' : `Team Details (${team.members?.length || 1})`}</span>
+                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      </button>
+
+                      {deckUrl ? (
+                        <a
+                          href={deckUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-[#FF6B00]" />
+                          <span>View PPT</span>
+                          <ExternalLink className="w-3 h-3 text-slate-400" />
+                        </a>
+                      ) : (
+                        <span className="text-[11px] font-mono text-slate-400 px-2">No PPT URL</span>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isBusy || subStatus === 'shortlisted' || !deckUrl}
+                        onClick={() => handleReviewDecision(team, 'shortlisted')}
+                        title={!deckUrl ? 'Team must submit a Google Drive PPT link before shortlisting' : 'Shortlist team'}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{subStatus === 'shortlisted' ? 'Shortlisted' : 'Shortlist'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy || subStatus === 'rejected'}
+                        onClick={() => handleReviewDecision(team, 'rejected')}
+                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-red-50 text-red-600 border border-red-200 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>{subStatus === 'rejected' ? 'Rejected' : 'Reject'}</span>
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 flex-wrap self-end sm:self-auto">
-                    {deckUrl ? (
-                      <a
-                        href={deckUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-[#FF6B00]" />
-                        <span>View PPT</span>
-                        <ExternalLink className="w-3 h-3 text-slate-400" />
-                      </a>
-                    ) : (
-                      <span className="text-[11px] font-mono text-slate-400 px-2">No PPT URL</span>
-                    )}
+                  {isExpanded && (
+                    <div className="pl-0 sm:pl-8 space-y-2.5 pt-2 border-t border-slate-100">
+                      {(team.domainTrack || team.projectConcept) && (
+                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
+                          {team.domainTrack && (
+                            <p className="font-semibold text-slate-700">
+                              Track: <span className="text-[#FF6B00]">{team.domainTrack}</span>
+                            </p>
+                          )}
+                          {team.projectConcept && (
+                            <p className="break-words whitespace-pre-line">
+                              <strong>Concept:</strong> {team.projectConcept}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                      {Array.isArray(team.members) && team.members.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+                          {team.members.map((m, mIdx) => (
+                            <div key={mIdx} className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="text-xs font-bold text-slate-900 truncate">{m.name}</span>
+                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-orange-100 text-[#FF6B00] font-semibold">
+                                  {m.role?.includes('Leader') || m.role?.includes('Lead') ? 'Lead' : 'Member'}
+                                </span>
+                              </div>
+                              <p className="text-[10px] font-mono text-slate-500 mt-0.5 truncate">{m.usn || m.collegeId || '—'}</p>
+                              <p className="text-[10px] text-slate-400 truncate">{m.department || 'Campus'}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-                    <button
-                      type="button"
-                      disabled={isBusy || subStatus === 'shortlisted' || !deckUrl}
-                      onClick={() => handleReviewDecision(team, 'shortlisted')}
-                      title={!deckUrl ? 'Team must submit a Google Drive PPT link before shortlisting' : 'Shortlist team'}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>{subStatus === 'shortlisted' ? 'Shortlisted' : 'Shortlist'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={isBusy || subStatus === 'rejected'}
-                      onClick={() => handleReviewDecision(team, 'rejected')}
-                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-red-50 text-red-600 border border-red-200 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
-                    >
-                      <XCircle className="w-3.5 h-3.5" />
-                      <span>{subStatus === 'rejected' ? 'Rejected' : 'Reject'}</span>
-                    </button>
+                  <div className="pl-0 sm:pl-8">
+                    <input
+                      type="text"
+                      value={reviewNotes[teamId] ?? team.submissionReview?.feedback ?? ''}
+                      onChange={(e) => setReviewNotes((prev) => ({ ...prev, [teamId]: e.target.value }))}
+                      placeholder="Optional reviewer feedback note (saved when clicking Shortlist/Reject)..."
+                      className="w-full px-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-[#FF6B00]"
+                    />
                   </div>
                 </div>
+              );
+            })}
+          </div>
 
-                <div className="pl-0 sm:pl-8">
-                  <input
-                    type="text"
-                    value={reviewNotes[teamId] ?? team.submissionReview?.feedback ?? ''}
-                    onChange={(e) => setReviewNotes((prev) => ({ ...prev, [teamId]: e.target.value }))}
-                    placeholder="Optional reviewer feedback note (saved when clicking Shortlist/Reject)..."
-                    className="w-full px-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-[#FF6B00]"
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+          <PaginationControls
+            currentPage={currentPage}
+            totalItems={filteredTeams.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+            itemLabel="teams"
+          />
+        </>
       )}
 
       {/* Confirmation Preview Modal */}
-      {confirmModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
-          onClick={() => !isSendingEmails && setConfirmModalOpen(false)}
-        >
+      {confirmModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto"
+            onClick={() => !isSendingEmails && setConfirmModalOpen(false)}
           >
-            <div className="p-5 border-b border-slate-200 bg-orange-50/70 flex items-center justify-between">
+            <div
+              className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] my-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-5 border-b border-slate-200 bg-orange-50/70 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#FF6B00] text-white flex items-center justify-center">
                   <Send className="w-4 h-4" />
@@ -572,8 +686,9 @@ export default function PptShortlistReviewPanel({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

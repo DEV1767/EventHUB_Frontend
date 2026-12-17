@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import StudentIdPass from './StudentIdPass';
 import StudentRagChat from './StudentRagChat';
 import TeamRegistrationModal from './TeamRegistrationModal';
@@ -11,6 +11,8 @@ import QrCheckInModal from './QrCheckInModal';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import TeamPostRegistrationActions from './TeamPostRegistrationActions';
 import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
+import PaginationControls from './PaginationControls';
+import { teamMatchesSearch } from '../../utils/teamFilters';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
 import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
 import {
@@ -25,6 +27,7 @@ import {
   Sparkles,
   ArrowUpRight,
   ChevronDown,
+  ChevronUp,
   Bell,
   LogOut,
   X,
@@ -70,6 +73,7 @@ import { fetchAllEvents } from '../../api/events';
 import { fetchEventExpensesApi } from '../../api/expenses';
 import { fetchMyRegistrations, verifyQrCheckInApi, fetchEventTeamsApi } from '../../api/teams';
 import { fetchEventCoordinatorsApi } from '../../api/events';
+import ProfilePasswordCard from './ProfilePasswordCard';
 
 const isTeamForActiveEvent = (team) =>
   Boolean(
@@ -198,6 +202,8 @@ export function mapBackendEvent(ev) {
     maxParticipants: ev.maxParticipants || 100,
     registrationFee: ev.registrationFee || 0,
     paymentUpiId: ev.paymentUpiId || '',
+    paymentQrCode: ev.paymentQrCode || null,
+    paymentCollectionMode: ev.paymentCollectionMode || 'manual_upi',
     formConfiguration: ev.formConfiguration || {},
     organizer: ev.createdBy?.name || ev.organizingDepartment || ev.organizer || 'Faculty Organizer',
     organizerEmail: ev.createdBy?.email || ev.contactEmail || '',
@@ -342,6 +348,11 @@ export default function StudentDashboard({
   const [coordTeams, setCoordTeams] = useState([]);
   const [showCoordPptPanel, setShowCoordPptPanel] = useState(false);
   const [showCoordPaymentsPanel, setShowCoordPaymentsPanel] = useState(false);
+  const [coordTeamSearch, setCoordTeamSearch] = useState('');
+  const [coordTeamFilter, setCoordTeamFilter] = useState('all');
+  const [coordTeamPage, setCoordTeamPage] = useState(1);
+  const [coordTeamPageSize, setCoordTeamPageSize] = useState(10);
+  const [expandedCoordTeamIds, setExpandedCoordTeamIds] = useState({});
   const [fileClaimModalOpen, setFileClaimModalOpen] = useState(false);
 
 
@@ -485,6 +496,28 @@ export default function StudentDashboard({
   const isCoordPptRequired = Boolean(
     currentCoordEvent?.submissionSettings?.isRequired || currentCoordEvent?.raw?.submissionSettings?.isRequired
   );
+
+  const filteredCoordTeams = useMemo(() => {
+    return coordTeams.filter((team) => {
+      if (!teamMatchesSearch(team, coordTeamSearch)) return false;
+      if (coordTeamFilter === 'pending') {
+        return team.paymentStatus === 'pending' || team.finalPayment?.status === 'pending';
+      }
+      if (coordTeamFilter === 'verified') {
+        return team.paymentStatus === 'verified' || team.finalPayment?.status === 'verified';
+      }
+      return true;
+    });
+  }, [coordTeams, coordTeamSearch, coordTeamFilter]);
+
+  useEffect(() => {
+    setCoordTeamPage(1);
+  }, [selectedCoordEventId, coordTeamSearch, coordTeamFilter, coordTeamPageSize]);
+
+  const paginatedCoordTeams = useMemo(() => {
+    const start = (coordTeamPage - 1) * coordTeamPageSize;
+    return filteredCoordTeams.slice(start, start + coordTeamPageSize);
+  }, [filteredCoordTeams, coordTeamPage, coordTeamPageSize]);
 
   // First active appointed event to easily recover from Ended/Deleted states
   const activeDelegationEvent = assignedCoordinatorEvents.find(
@@ -2289,44 +2322,55 @@ export default function StudentDashboard({
                 ) : (
                   <div className="space-y-6 animate-view-fade">
                     {/* Clean Unified Header */}
-                    <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                            Coordinator Expense Desk
-                          </h1>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200 font-semibold">
-                            Coordinator
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5 truncate">
-                          {currentCoordEvent?.title}
-                        </p>
-
-                        {assignedCoordinatorEvents.length > 1 && (
-                          <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-                            {assignedCoordinatorEvents.map((ev) => (
-                              <button
-                                key={ev._id || ev.id}
-                                type="button"
-                                onClick={() => setSelectedCoordEventId(ev._id || ev.id)}
-                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex-shrink-0 ${selectedCoordEventId === (ev._id || ev.id)
-                                  ? 'bg-[#FF6B00] text-white shadow-2xs'
-                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                                  }`}
-                              >
-                                {ev.title}
-                              </button>
-                            ))}
+                    <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col gap-3.5">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
+                              Coordinator Expense Desk
+                            </h1>
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200 font-semibold whitespace-nowrap">
+                              Coordinator
+                            </span>
                           </div>
-                        )}
+                          <p className="text-xs text-slate-500 mt-0.5 truncate">
+                            {currentCoordEvent?.title}
+                          </p>
+
+                          {assignedCoordinatorEvents.length > 1 && (
+                            <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto no-scrollbar pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                              {assignedCoordinatorEvents.map((ev) => (
+                                <button
+                                  key={ev._id || ev.id}
+                                  type="button"
+                                  onClick={() => setSelectedCoordEventId(ev._id || ev.id)}
+                                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex-shrink-0 ${selectedCoordEventId === (ev._id || ev.id)
+                                    ? 'bg-[#FF6B00] text-white shadow-2xs'
+                                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                                    }`}
+                                >
+                                  {ev.title}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setFileClaimModalOpen(true)}
+                          className="px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap self-start sm:self-auto flex-shrink-0"
+                        >
+                          <Plus className="w-4 h-4" />
+                          <span>Upload Bill & File Claim</span>
+                        </button>
                       </div>
 
-                      <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap flex-shrink-0">
+                      <div className="pt-3 border-t border-slate-100 flex items-center gap-2 flex-wrap">
                         <button
                           type="button"
                           onClick={() => setMentorsModalEvent(currentCoordEvent)}
-                          className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-300 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-300 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
                           title="Assign or manage mentors monitoring this event"
                         >
                           <Users className="w-4 h-4 text-[#FF6B00]" />
@@ -2340,7 +2384,7 @@ export default function StudentDashboard({
                         <button
                           type="button"
                           onClick={() => setKnowledgeBaseEvent(currentCoordEvent)}
-                          className="px-3.5 py-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#FF6B00] text-xs font-semibold border border-orange-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="px-3.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#FF6B00] text-xs font-semibold border border-orange-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
                           title="Manage Knowledge Base & Live Updates"
                         >
                           <Sparkles className="w-4 h-4" />
@@ -2351,7 +2395,7 @@ export default function StudentDashboard({
                             <button
                               type="button"
                               onClick={() => setShowCoordPptPanel((prev) => !prev)}
-                              className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${
                                 showCoordPptPanel
                                   ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
                                   : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
@@ -2363,7 +2407,7 @@ export default function StudentDashboard({
                             </button>
                           ) : (
                             <span
-                              className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5"
+                              className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5 whitespace-nowrap"
                               title="Only faculty in-charge can grant PPT review access"
                             >
                               <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
@@ -2374,7 +2418,7 @@ export default function StudentDashboard({
                         <button
                           type="button"
                           onClick={() => setShowCoordPaymentsPanel((prev) => !prev)}
-                          className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                          className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${
                             showCoordPaymentsPanel
                               ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
                               : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
@@ -2387,25 +2431,17 @@ export default function StudentDashboard({
                         <button
                           type="button"
                           onClick={() => setQrScannerOpen(true)}
-                          className="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
                           title="Open Gate Check-In & Meal Pass QR Scanner"
                         >
                           <QrCode className="w-4 h-4 text-[#FF6B00]" />
                           <span>Gate &amp; Meal Scanner</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setFileClaimModalOpen(true)}
-                          className="px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>Upload Bill & File Claim</span>
-                        </button>
                       </div>
                     </div>
 
                     {showCoordPaymentsPanel && currentCoordEvent && (
-                      <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3">
+                      <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
                           <div>
                             <h2 className="text-sm font-bold text-slate-900">
@@ -2424,32 +2460,150 @@ export default function StudentDashboard({
                           </button>
                         </div>
 
+                        {coordTeams.length > 0 && (
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2 flex-wrap flex-1">
+                              <div className="relative flex-1 min-w-[190px] max-w-xs">
+                                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                                <input
+                                  type="text"
+                                  value={coordTeamSearch}
+                                  onChange={(e) => setCoordTeamSearch(e.target.value)}
+                                  placeholder="Search team, member, USN, or reg ID..."
+                                  className="pl-8 pr-7 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00] w-full"
+                                />
+                                {coordTeamSearch && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCoordTeamSearch('')}
+                                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                    title="Clear search"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                              <select
+                                value={coordTeamFilter}
+                                onChange={(e) => setCoordTeamFilter(e.target.value)}
+                                className="px-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 font-semibold focus:outline-none focus:border-[#FF6B00] cursor-pointer"
+                              >
+                                <option value="all">All Teams ({coordTeams.length})</option>
+                                <option value="pending">Pending Payment</option>
+                                <option value="verified">Verified Payment</option>
+                              </select>
+                            </div>
+                            {paginatedCoordTeams.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const keys = paginatedCoordTeams.map((t, i) => String(t._id || t.id || i));
+                                  const allOpen = keys.every((k) => expandedCoordTeamIds[k]);
+                                  setExpandedCoordTeamIds((prev) => {
+                                    const next = { ...prev };
+                                    keys.forEach((k) => {
+                                      next[k] = !allOpen;
+                                    });
+                                    return next;
+                                  });
+                                }}
+                                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                              >
+                                {paginatedCoordTeams.every((t, i) => expandedCoordTeamIds[String(t._id || t.id || i)])
+                                  ? 'Collapse All Details'
+                                  : 'Expand All Details'}
+                              </button>
+                            )}
+                          </div>
+                        )}
+
                         {coordTeams.length === 0 ? (
                           <p className="text-xs text-slate-500 py-4 text-center">No registered teams yet for this event.</p>
+                        ) : filteredCoordTeams.length === 0 ? (
+                          <p className="text-xs text-slate-500 py-4 text-center">No teams match your search or payment filter.</p>
                         ) : (
-                          <div className="space-y-3">
-                            {coordTeams.map((cTeam) => (
-                              <div key={cTeam._id || cTeam.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-2">
-                                <div className="flex items-center justify-between gap-2 flex-wrap">
-                                  <div>
-                                    <span className="text-xs font-bold text-slate-900">{cTeam.teamName}</span>
-                                    <span className="ml-2 text-[10px] font-mono text-slate-500">{cTeam.registrationNumber}</span>
+                          <>
+                            <div className="space-y-3">
+                              {paginatedCoordTeams.map((cTeam, idx) => {
+                                const cKey = String(cTeam._id || cTeam.id || idx);
+                                const isExpanded = Boolean(expandedCoordTeamIds[cKey]);
+                                const hasPendingPay = cTeam.paymentStatus === 'pending' || cTeam.finalPayment?.status === 'pending';
+                                return (
+                                  <div key={cKey} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-2.5">
+                                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                                      <div className="min-w-0">
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                          <span className="text-xs font-bold text-slate-900">{cTeam.teamName || cTeam.name}</span>
+                                          <span className="text-[10px] font-mono text-slate-500">{cTeam.registrationNumber}</span>
+                                          {hasPendingPay && (
+                                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+                                              Action Needed
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
+                                          Reg: {cTeam.registrationStatus || 'pending'}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setExpandedCoordTeamIds((prev) => ({
+                                              ...prev,
+                                              [cKey]: !prev[cKey],
+                                            }))
+                                          }
+                                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                                        >
+                                          <span>{isExpanded ? 'Hide Details' : `Team Details (${cTeam.members?.length || 1})`}</span>
+                                          {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    {isExpanded && Array.isArray(cTeam.members) && cTeam.members.length > 0 && (
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 pt-1">
+                                        {cTeam.members.map((m, mIdx) => (
+                                          <div key={mIdx} className="p-2.5 rounded-xl border border-slate-200 bg-white">
+                                            <div className="flex items-center justify-between gap-1">
+                                              <span className="text-[11px] font-bold text-slate-900 truncate">{m.name}</span>
+                                              <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-orange-100 text-[#FF6B00] font-semibold">
+                                                {m.role?.includes('Leader') || m.role?.includes('Lead') ? 'Lead' : 'Member'}
+                                              </span>
+                                            </div>
+                                            <p className="text-[10px] font-mono text-slate-500 mt-0.5 truncate">{m.usn || m.collegeId || '—'}</p>
+                                            <p className="text-[10px] text-slate-400 truncate">{m.department || 'Campus'}</p>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    <TeamPaymentVerificationControls
+                                      team={cTeam}
+                                      onTeamUpdated={handleCoordTeamUpdated}
+                                      onNotify={(msg) => {
+                                        setUpdateFeedback(msg);
+                                        setTimeout(() => setUpdateFeedback(''), 4000);
+                                      }}
+                                    />
                                   </div>
-                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
-                                    Reg: {cTeam.registrationStatus || 'pending'}
-                                  </span>
-                                </div>
-                                <TeamPaymentVerificationControls
-                                  team={cTeam}
-                                  onTeamUpdated={handleCoordTeamUpdated}
-                                  onNotify={(msg) => {
-                                    setUpdateFeedback(msg);
-                                    setTimeout(() => setUpdateFeedback(''), 4000);
-                                  }}
-                                />
-                              </div>
-                            ))}
-                          </div>
+                                );
+                              })}
+                            </div>
+
+                            <PaginationControls
+                              currentPage={coordTeamPage}
+                              totalItems={filteredCoordTeams.length}
+                              pageSize={coordTeamPageSize}
+                              onPageChange={setCoordTeamPage}
+                              onPageSizeChange={(size) => {
+                                setCoordTeamPageSize(size);
+                                setCoordTeamPage(1);
+                              }}
+                              itemLabel="teams"
+                            />
+                          </>
                         )}
                       </div>
                     )}
@@ -2904,9 +3058,6 @@ export default function StudentDashboard({
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 mt-1 max-w-xl">
-                      Upload your college ID card once. All team event registrations and check-in passes will automatically use this verified ID card without needing to re-upload for every event.
-                    </p>
                   </div>
 
                   {!currentIdCard && (
@@ -2992,6 +3143,14 @@ export default function StudentDashboard({
                   )}
                 </div>
               </div>
+
+              <ProfilePasswordCard
+                email={student.email || user?.email || ''}
+                onNotify={(msg) => {
+                  setToastMessage(msg);
+                  setTimeout(() => setToastMessage(''), 3500);
+                }}
+              />
             </div>
           )}
         </main>
