@@ -21,7 +21,6 @@ export default function GlobalNavBar({
 
   const navLinks = [
     { id: 'events-section', label: 'Events' },
-    { id: 'workflow-section', label: 'Workflow' },
     ...(!isStudentLoggedIn ? [{ id: 'host', label: 'Host' }] : []),
     { id: 'directory-section', label: 'Resources' },
   ];

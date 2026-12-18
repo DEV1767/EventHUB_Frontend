@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { EventCardSkeleton } from './EventHubLoader';
-import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
+import { getEffectiveEventStatus, isEventRegistrationClosed, isUserCoordinatorForEvent } from '../../utils/eventRegistration';
 
 export default function AllEventsDirectorySection({
   events = [],
@@ -25,6 +25,7 @@ export default function AllEventsDirectorySection({
   isLoading = false,
   embedded = false,
   isFacultyUser = false,
+  currentUser = null,
   onRegisterEvent,
   onOpenDashboard,
   onViewDetails,
@@ -357,30 +358,51 @@ export default function AllEventsDirectorySection({
                     </h3>
 
                     {/* Meta Spec Grid */}
-                    <div className="grid grid-cols-2 gap-3 mt-4 pt-3.5 border-t border-[#F3F4F6] text-sm">
-                      <div className="flex items-center gap-1.5 text-[#6B7280]">
+                    <div className="grid grid-cols-2 gap-x-2.5 gap-y-2.5 sm:gap-3 mt-4 pt-3.5 border-t border-[#F3F4F6] text-xs sm:text-sm">
+                      <div className="flex items-center gap-1.5 text-[#6B7280] min-w-0">
                         <MapPin size={14} className="text-[#FF6B00] flex-shrink-0" />
                         <span className="truncate">{evt.venue || 'Campus Hall'}</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-[#6B7280]">
+                      <div className="flex items-center gap-1.5 text-[#6B7280] min-w-0">
                         <Calendar size={14} className="text-[#FF6B00] flex-shrink-0" />
-                        <span>{formattedDate}</span>
+                        <span className="truncate">{formattedDate}</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-[#6B7280]">
+                      <div className="flex items-center gap-1.5 text-[#6B7280] min-w-0">
                         <Users size={14} className="text-[#FF6B00] flex-shrink-0" />
                         <span className="truncate">{sizeLabel}</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 text-[#111827] font-semibold">
-                        <IndianRupee size={14} className="text-[#10B981] flex-shrink-0" />
-                        <span>
-                          {!evt.registrationFee || evt.registrationFee === 0
-                            ? 'Free Entry'
-                            : `₹${evt.registrationFee}`}
-                        </span>
-                      </div>
+                      {(() => {
+                        const regFee =
+                          Number(
+                            evt.registrationFee ??
+                              evt.submissionSettings?.initialRegistrationFee ??
+                              0
+                          ) || 0;
+                        const finalPptFee = evt.submissionSettings?.isRequired
+                          ? Number(evt.submissionSettings?.finalParticipationFee || 0) || 0
+                          : 0;
+
+                        return (
+                          <div className="flex items-start gap-1.5 text-[#111827] font-semibold min-w-0">
+                            <IndianRupee size={14} className="text-[#10B981] flex-shrink-0 mt-0.5" />
+                            {finalPptFee > 0 ? (
+                              <div className="leading-snug min-w-0">
+                                <span className="block">
+                                  {regFee === 0 ? 'Phase 1: Free' : `Phase 1: ₹${regFee}`}
+                                </span>
+                                <span className="block text-[10.5px] sm:text-[11px] font-bold text-[#FF6B00]">
+                                  Next: ₹{finalPptFee} (after PPT)
+                                </span>
+                              </div>
+                            ) : (
+                              <span>{regFee === 0 ? 'Free Entry' : `₹${regFee}`}</span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {(() => {
@@ -441,6 +463,16 @@ export default function AllEventsDirectorySection({
                       >
                         <Check size={15} strokeWidth={3} className="flex-shrink-0" />
                         <span className="truncate">View Pass</span>
+                      </button>
+                    ) : isUserCoordinatorForEvent(evt, currentUser) ? (
+                      <button
+                        type="button"
+                        disabled
+                        onClick={(e) => e.stopPropagation()}
+                        title="Assigned coordinators cannot participate in this event"
+                        className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold flex items-center justify-center whitespace-nowrap cursor-not-allowed"
+                      >
+                        <span className="truncate">Coordinator (View Only)</span>
                       </button>
                     ) : isEventRegistrationClosed(evt) ? (
                       <button

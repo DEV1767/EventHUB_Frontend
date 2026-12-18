@@ -20,6 +20,7 @@ export default function GlobalHomePage({
   onOpenAuth,
   onOpenDashboard,
   onNavigateHost,
+  onOpenInfoPage,
   onLogout
 }) {
   const registeredEventIds = new Set(
@@ -119,6 +120,7 @@ export default function GlobalHomePage({
         registeredEventIds={registeredEventIds}
         isLoading={isLoadingEvents}
         isFacultyUser={['faculty', 'admin', 'principal'].includes(user?.role)}
+        currentUser={user}
         onRegisterEvent={onRegisterEvent}
         onOpenDashboard={onOpenDashboard}
         onViewDetails={onSelectSharedEvent}
@@ -133,6 +135,7 @@ export default function GlobalHomePage({
       />
 
       <FeaturedDirectorySection
+        isLoggedIn={Boolean(user)}
         onLaunchPortal={() => {
           if (user) {
             onOpenDashboard();
@@ -140,10 +143,12 @@ export default function GlobalHomePage({
             onOpenAuth('signin');
           }
         }}
+        onNavigateHost={!isStudentLoggedIn ? () => onNavigateHost?.('top') : undefined}
         onNavigateSection={handleNavigateSection}
+        onOpenInfoPage={onOpenInfoPage}
       />
 
-      <GlobalWatermarkFooter />
+      <GlobalWatermarkFooter showQuickLinks={false} />
 
       {/* Public Grounded RAG Assistant */}
       <StudentRagChat

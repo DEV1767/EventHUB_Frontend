@@ -43,6 +43,7 @@ export default function Auth({
   onNotify = null,
   pendingEventTitle = '',
   onOpenHost = null,
+  onOpenPrivacyPolicy = null,
   onBack = null,
   onLoginSuccess,
   onDemoLogin,
@@ -907,17 +908,6 @@ export default function Auth({
           {isLoginView ? (
             /* ================= VIEW 1: LOG IN VIEW ================= */
             <div className="animate-view-fade w-full max-w-[430px] mx-auto my-auto py-2">
-              {onBack && (
-                <button
-                  type="button"
-                  onClick={onBack}
-                  className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#6B7280] hover:text-[#FF6B00] transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>{backLabel}</span>
-                </button>
-              )}
-
               {pendingEventTitle && (
                 <div className="mb-4 p-3 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-xs text-[#9A3412] font-medium">
                   Sign in or create an account to continue registering for{' '}
@@ -928,7 +918,7 @@ export default function Auth({
               {/* Title */}
               <div className="mb-6">
                 <h1 className="text-[28px] sm:text-[32px] font-bold text-[#111827] tracking-tight leading-tight">
-                  {allowFacultySignup ? 'Faculty Log in' : 'Student Log in'}
+                  Log in to EventHub
                 </h1>
                 <p className="text-[13px] text-[#6B7280] mt-1.5 leading-snug">
                   By logging in, you agree to our{' '}
@@ -1052,29 +1042,25 @@ export default function Auth({
                     {allowFacultySignup ? 'Create Faculty Account' : 'Create Student Account'}
                   </button>
                 </p>
-                {!allowFacultySignup && onOpenHost && (
-                  <p className="text-xs text-[#6B7280]">
-                    Want to host a campus event?{' '}
-                    <button
-                      type="button"
-                      onClick={onOpenHost}
-                      className="font-semibold text-[#111827] hover:text-[#FF6B00] hover:underline cursor-pointer"
-                    >
-                      Go to Host Page →
-                    </button>
-                  </p>
-                )}
-
-
               </div>
 
               {/* Privacy Policy Footer */}
               <div className="mt-5 pt-3 text-center border-t border-gray-200/60">
                 <p className="text-[11px] text-[#9CA3AF]">
                   For more information, please see our{' '}
-                  <a href="#privacy" className="font-semibold text-[#6B7280] hover:underline">
-                    Privacy policy
-                  </a>
+                  {onOpenPrivacyPolicy ? (
+                    <button
+                      type="button"
+                      onClick={onOpenPrivacyPolicy}
+                      className="font-semibold text-[#6B7280] hover:text-[#FF6B00] hover:underline cursor-pointer"
+                    >
+                      Privacy policy
+                    </button>
+                  ) : (
+                    <a href="/privacy-policy" className="font-semibold text-[#6B7280] hover:underline">
+                      Privacy policy
+                    </a>
+                  )}
                   .
                 </p>
               </div>
@@ -1082,17 +1068,6 @@ export default function Auth({
           ) : (
             /* ================= VIEW 2: CREATE ACCOUNT VIEW ================= */
             <div className="animate-view-fade w-full max-w-[430px] mx-auto my-auto py-2">
-              {onBack && (
-                <button
-                  type="button"
-                  onClick={onBack}
-                  className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-[#6B7280] hover:text-[#FF6B00] transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  <span>{backLabel}</span>
-                </button>
-              )}
-
               {pendingEventTitle && (
                 <div className="mb-4 p-3 rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] text-xs text-[#9A3412] font-medium">
                   Create an account to complete registration for{' '}
@@ -1372,7 +1347,7 @@ export default function Auth({
                             });
                           }
                         }}
-                        placeholder="e.g., MIT, RVCE, NITK..."
+                        placeholder="e.g., JNNCE, MIT, RVCE..."
                         className={`w-full h-11 pl-9 pr-3 rounded-xl text-sm uppercase bg-white border ${registerErrors.collegeName
                           ? 'border-red-500 focus:ring-red-200'
                           : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
@@ -1381,7 +1356,7 @@ export default function Auth({
                       <Building2 className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
                     <p className="text-[11px] text-gray-500 mt-1">
-                      Use short form (e.g., Manipal Institute of Technology → <span className="font-bold text-gray-700">MIT</span>)
+                      Short form only (e.g., <span className="font-bold text-gray-700">JNNCE</span>, <span className="font-bold text-gray-700">MIT</span>)
                     </p>
                     {registerErrors.collegeName && (
                       <p className="text-red-500 text-xs mt-1 flex items-center gap-1 font-medium">
@@ -1481,8 +1456,8 @@ export default function Auth({
                   </div>
                 </div>
 
-                {/* Fixed Role Display: Faculty-only on /host/signup; Student-only on /login */}
-                {allowFacultySignup ? (
+                {/* Fixed Role Display: Faculty-only on /host/signup */}
+                {allowFacultySignup && (
                   <div className="p-3 rounded-2xl border border-orange-200 bg-[#FFF7ED] flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-xl bg-[#FF6B00] text-white flex items-center justify-center flex-shrink-0">
                       <Briefcase className="w-4 h-4" />
@@ -1491,27 +1466,6 @@ export default function Auth({
                       <div className="text-xs font-bold text-gray-900">Faculty / Organizer Account</div>
                       <div className="text-[11px] text-gray-600">Dedicated event host &amp; convener registration</div>
                     </div>
-                  </div>
-                ) : (
-                  <div className="p-3 rounded-2xl border border-orange-200 bg-[#FFF7ED] flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[#FF6B00] text-white flex items-center justify-center flex-shrink-0">
-                        <GraduationCap className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-gray-900">Student Account</div>
-                        <div className="text-[11px] text-gray-600">Standard student registration</div>
-                      </div>
-                    </div>
-                    {onOpenHost && (
-                      <button
-                        type="button"
-                        onClick={onOpenHost}
-                        className="text-[11px] font-bold text-[#FF6B00] hover:underline cursor-pointer flex-shrink-0"
-                      >
-                        Faculty? Host Page →
-                      </button>
-                    )}
                   </div>
                 )}
 

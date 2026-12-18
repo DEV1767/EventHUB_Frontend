@@ -184,7 +184,7 @@ export default function EcosystemFlowchartSection() {
                       EventHub AI Core
                     </h3>
                     <p className="text-xs text-[#6B7280] font-medium leading-tight mt-1">
-                      Autonomous Fest Orchestrator
+                      Autonomous Event Orchestrator
                     </p>
                   </div>
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] text-[#065F46] border border-[#A7F3D0] text-[10px] font-extrabold tracking-wider">

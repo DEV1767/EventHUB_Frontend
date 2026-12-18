@@ -3,6 +3,7 @@ import Auth from './Auth';
 import GlobalHomePage from './components/global/GlobalHomePage';
 import EventDetailPage from './components/global/EventDetailPage';
 import HostGuidePage from './components/global/HostGuidePage';
+import InfoLegalPage from './components/global/InfoLegalPage';
 import { ToastAlert, BackendActivityIndicator } from './components/global/EventHubLoader';
 import { initBackendActivityTracker } from './utils/networkActivity';
 
@@ -12,17 +13,43 @@ import FacultyDashboard from './components/dashboard/FacultyDashboard';
 import { fetchAllEvents, fetchEventById } from './api/events';
 import { fetchMyRegistrations } from './api/teams';
 import { getCurrentUser, logoutUser, setAuthToken, refreshAuthSession } from './api/auth';
+import { isUserCoordinatorForEvent } from './utils/eventRegistration';
+
+const INFO_PAGE_PATHS = {
+  about: '/about',
+  contact: '/contact',
+  terms: '/terms',
+  privacy: '/privacy-policy',
+  refund: '/refund-policy',
+};
 
 function getRouteContext() {
   if (typeof window === 'undefined') {
-    return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
+    return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
   }
   const path = window.location.pathname || '/';
+  const lowerPath = path.toLowerCase();
   const params = new URLSearchParams(window.location.search);
 
   const resetMatch = path.match(/^\/reset-password\/([^/]+)\/?$/i);
   if (resetMatch?.[1]) {
-    return { view: 'auth', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: decodeURIComponent(resetMatch[1]) };
+    return { view: 'auth', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: decodeURIComponent(resetMatch[1]), infoPage: null };
+  }
+
+  if (/^\/about\b/i.test(lowerPath)) {
+    return { view: 'info', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: 'about' };
+  }
+  if (/^\/contact(-us)?\b/i.test(lowerPath)) {
+    return { view: 'info', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: 'contact' };
+  }
+  if (/^\/terms(-and-conditions)?\b/i.test(lowerPath)) {
+    return { view: 'info', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: 'terms' };
+  }
+  if (/^\/privacy(-policy)?\b/i.test(lowerPath)) {
+    return { view: 'info', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: 'privacy' };
+  }
+  if (/^\/(refund-policy|payment-policy)\b/i.test(lowerPath)) {
+    return { view: 'info', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: 'refund' };
   }
 
   const eventMatch = path.match(/^\/events\/([^/]+)\/?$/i);
@@ -30,24 +57,24 @@ function getRouteContext() {
   const sharedEventId = eventMatch?.[1] || queryEventId || null;
 
   if (sharedEventId) {
-    return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId, resetToken: null };
+    return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId, resetToken: null, infoPage: null };
   }
   if (/^\/host\/(signup|register)\b/i.test(path)) {
-    return { view: 'auth', authMode: 'signup', hostMode: true, sharedEventId: null, resetToken: null };
+    return { view: 'auth', authMode: 'signup', hostMode: true, sharedEventId: null, resetToken: null, infoPage: null };
   }
   if (/^\/host\/login\b/i.test(path)) {
-    return { view: 'auth', authMode: 'signin', hostMode: true, sharedEventId: null, resetToken: null };
+    return { view: 'auth', authMode: 'signin', hostMode: true, sharedEventId: null, resetToken: null, infoPage: null };
   }
-  if (path.toLowerCase().startsWith('/host')) {
-    return { view: 'host', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
+  if (lowerPath.startsWith('/host')) {
+    return { view: 'host', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
   }
-  if (path.toLowerCase().startsWith('/login')) {
-    return { view: 'auth', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
+  if (lowerPath.startsWith('/login')) {
+    return { view: 'auth', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
   }
-  if (path.toLowerCase().startsWith('/dashboard')) {
-    return { view: 'dashboard', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
+  if (lowerPath.startsWith('/dashboard')) {
+    return { view: 'dashboard', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
   }
-  return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null };
+  return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
 }
 
 export default function App() {
@@ -65,12 +92,14 @@ export default function App() {
   const initialRoute = getRouteContext();
   const [viewMode, setViewMode] = useState(() => {
     if (initialRoute.resetToken) return 'auth';
+    if (initialRoute.view === 'info') return 'info';
     if (isFacultyRole(user) && !initialRoute.sharedEventId) return 'dashboard';
     if (initialRoute.view === 'dashboard' && user) return 'dashboard';
     if (initialRoute.view === 'auth' && !user) return 'auth';
     if (initialRoute.view === 'host' && (!user || isFacultyRole(user))) return 'host';
     return 'global';
   });
+  const [infoPage, setInfoPage] = useState(() => initialRoute.infoPage || 'about');
   const [authMode, setAuthMode] = useState(() => initialRoute.authMode || 'signin');
   const [authHostMode, setAuthHostMode] = useState(() => Boolean(initialRoute.hostMode));
   const [pendingRegisterEvent, setPendingRegisterEvent] = useState(null);
@@ -102,7 +131,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentPath = (window.location.pathname || '/').toLowerCase();
-    if (isFacultyRole(user) && !sharedEventIdFromUrl) {
+    if (isFacultyRole(user) && !sharedEventIdFromUrl && viewMode !== 'info') {
       if (viewMode !== 'dashboard') {
         setViewMode('dashboard');
       }
@@ -131,6 +160,11 @@ export default function App() {
       setSharedEventIdFromUrl(ctx.sharedEventId);
       if (!ctx.sharedEventId) {
         setSharedEvent(null);
+      }
+      if (ctx.view === 'info') {
+        setInfoPage(ctx.infoPage || 'about');
+        setViewMode('info');
+        return;
       }
       if (isFacultyRole(user) && !ctx.sharedEventId) {
         setViewMode('dashboard');
@@ -378,6 +412,16 @@ export default function App() {
     }, 60);
   };
 
+  const handleOpenInfoPage = (pageKey = 'about') => {
+    const cleanKey = INFO_PAGE_PATHS[pageKey] ? pageKey : 'about';
+    setSharedEvent(null);
+    setSharedEventIdFromUrl(null);
+    setInfoPage(cleanKey);
+    setViewMode('info');
+    navigateToPath(INFO_PAGE_PATHS[cleanKey]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleBackFromHost = (targetSection = 'top') => {
     setViewMode('global');
     navigateToPath('/');
@@ -423,7 +467,10 @@ export default function App() {
 
     setSharedEvent(null);
     setSharedEventIdFromUrl(null);
-    if (user.role !== 'faculty' && !isEventAlreadyRegistered(evt)) {
+    if (isUserCoordinatorForEvent(evt, user)) {
+      setPendingRegisterEvent(null);
+      showAlert(`You are assigned as a coordinator for "${evt?.title || 'this event'}" and cannot participate in it.`, 'info');
+    } else if (user.role !== 'faculty' && !isEventAlreadyRegistered(evt)) {
       setPendingRegisterEvent(evt);
     } else {
       setPendingRegisterEvent(null);
@@ -455,6 +502,7 @@ export default function App() {
             onNotify={showAlert}
             pendingEventTitle={pendingRegisterEvent?.title || ''}
             onOpenHost={() => handleNavigateHost('top')}
+            onOpenPrivacyPolicy={() => handleOpenInfoPage('privacy')}
             onBack={() => {
               setPendingRegisterEvent(null);
               setResetPasswordTokenFromUrl(null);
@@ -494,6 +542,7 @@ export default function App() {
           isRegistered={Boolean(sharedEvent && isEventAlreadyRegistered(sharedEvent))}
           onBack={handleCloseSharedEvent}
           onOpenAuth={handleOpenAuth}
+          onOpenInfoPage={handleOpenInfoPage}
           onOpenDashboard={() => {
             setSharedEvent(null);
             setSharedEventIdFromUrl(null);
@@ -569,6 +618,28 @@ export default function App() {
       );
     }
 
+    if (viewMode === 'info') {
+      return (
+        <InfoLegalPage
+          pageKey={infoPage}
+          user={user}
+          onSelectPage={handleOpenInfoPage}
+          onBackHome={handleBackFromHost}
+          onOpenAuth={handleOpenAuth}
+          onOpenInfoPage={handleOpenInfoPage}
+          onOpenDashboard={() => {
+            if (user) {
+              setViewMode('dashboard');
+              navigateToPath('/dashboard');
+            } else {
+              handleOpenAuth('signin');
+            }
+          }}
+          onLogout={handleLogout}
+        />
+      );
+    }
+
     // Host Guide & Subscription Plans Page (/host) — hidden when a student is logged in
     if (viewMode === 'host' && (!user || isFacultyRole(user))) {
       return (
@@ -576,6 +647,7 @@ export default function App() {
           user={user}
           onBackHome={handleBackFromHost}
           onOpenAuth={handleOpenAuth}
+          onOpenInfoPage={handleOpenInfoPage}
           onOpenHostAuth={(mode = 'signup') => handleOpenAuth(mode, { hostMode: true })}
           onOpenDashboard={() => {
             if (user) {
@@ -603,6 +675,7 @@ export default function App() {
         onRegisterEvent={handleRegisterFromGlobal}
         onOpenAuth={handleOpenAuth}
         onNavigateHost={handleNavigateHost}
+        onOpenInfoPage={handleOpenInfoPage}
         onOpenDashboard={() => {
           if (user) {
             setViewMode('dashboard');

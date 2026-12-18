@@ -14,7 +14,7 @@ import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import PaginationControls from './PaginationControls';
 import { teamMatchesSearch } from '../../utils/teamFilters';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
-import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
+import { getEffectiveEventStatus, isEventRegistrationClosed, isUserCoordinatorForEvent } from '../../utils/eventRegistration';
 import {
   Home,
   User,
@@ -272,6 +272,15 @@ export default function StudentDashboard({
 
   const handleOpenTeamRegistration = (event) => {
     if (!event) return;
+    const evIdStr = String(event._id || event.id || '');
+    const isCoordForThisEvent =
+      isUserCoordinatorForEvent(event, student) ||
+      assignedCoordinatorEvents.some((ce) => String(ce._id || ce.id || '') === evIdStr);
+    if (isCoordForThisEvent) {
+      setUpdateFeedback(`You are assigned as a Coordinator for "${event?.title || 'this event'}" and cannot participate in it.`);
+      setTimeout(() => setUpdateFeedback(''), 3500);
+      return;
+    }
     if (isEventRegistrationClosed(event)) {
       setUpdateFeedback(`Registration is closed for "${event?.title || 'this event'}".`);
       setTimeout(() => setUpdateFeedback(''), 3000);
@@ -1814,6 +1823,13 @@ export default function StudentDashboard({
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                               <span>View Pass</span>
                             </button>
+                          ) : isUserCoordinatorForEvent(ev, student) || assignedCoordinatorEvents.some((ce) => String(ce._id || ce.id || '') === String(ev._id || ev.id || '')) ? (
+                            <span
+                              title="Assigned coordinators cannot participate in this event"
+                              className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold cursor-not-allowed select-none"
+                            >
+                              Coordinator (View Only)
+                            </span>
                           ) : isEventRegistrationClosed(ev) ? (
                             <span className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-500 border border-slate-200 text-xs font-semibold cursor-not-allowed select-none">
                               Closed

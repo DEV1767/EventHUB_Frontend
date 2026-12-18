@@ -8,14 +8,19 @@ const TEAM_MEMBERS = [
     url: 'https://www.linkedin.com/in/shivam076/',
   },
   {
+    name: 'Vikram Singh',
+    role: 'LinkedIn Profile',
+    url: 'https://www.linkedin.com/in/vikram-singh-02b336399',
+  },
+  {
     name: 'Mahesh Yadav',
     role: 'LinkedIn Profile',
     url: 'https://www.linkedin.com/in/mahesh-yadav-25b5443a3?utm_source=share_via&utm_content=profile&utm_medium=member_android',
   },
   {
-    name: 'Vikram Singh',
+    name: 'Saurav Anand',
     role: 'LinkedIn Profile',
-    url: 'https://www.linkedin.com/in/vikram-singh-02b336399',
+    url: 'https://www.linkedin.com/in/saurav-anand-7a3339333?utm_source=share_via&utm_content=profile&utm_medium=member_android',
   },
 ];
 
@@ -100,10 +105,41 @@ export function MadeWithTeamAttribution({ compact = false }) {
   );
 }
 
-export default function GlobalWatermarkFooter() {
+const FOOTER_INFO_LINKS = [
+  { key: 'about', label: 'About Us' },
+  { key: 'contact', label: 'Contact Us' },
+  { key: 'terms', label: 'Terms & Conditions' },
+  { key: 'privacy', label: 'Privacy Policy' },
+  { key: 'refund', label: 'Payment & Refund Policy' },
+];
+
+export default function GlobalWatermarkFooter({
+  onOpenInfoPage = null,
+  showQuickLinks = true,
+}) {
   return (
-    <footer className="w-full pt-10 pb-6 overflow-x-clip border-t border-orange-200/50 bg-gradient-to-b from-[#FFF6EC] to-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <footer className="w-full pt-8 sm:pt-10 pb-6 overflow-x-clip border-t border-orange-200/50 bg-gradient-to-b from-[#FFF6EC] to-white">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
+        {showQuickLinks && onOpenInfoPage && (
+          <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-5 gap-y-2 pb-4 border-b border-orange-200/50 text-xs sm:text-sm font-semibold text-gray-600">
+            <span className="text-xs font-extrabold uppercase tracking-wider text-gray-900 hidden sm:inline">
+              EventHub
+            </span>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-6 gap-y-2">
+              {FOOTER_INFO_LINKS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => onOpenInfoPage(item.key)}
+                  className="hover:text-[#FF6B00] transition-colors cursor-pointer"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4">
           <div className="text-sm text-gray-500 font-medium tracking-wide">
             © {new Date().getFullYear()} EventHub. All rights reserved.

@@ -118,18 +118,8 @@ export default function HeroShowcaseSection({
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 lg:space-y-10 w-full flex flex-col justify-between flex-1">
         {/* SPLIT HERO: LEFT = TEXT & CTAs | RIGHT = SINGLE FIXED 16:9 BANNER SLIDER */}
         <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-8 sm:gap-10 pt-2 sm:pt-4">
-          {/* 1. LEFT: EYEBROW BADGE, HIGHLIGHTED HEADLINE, TAGLINE & ACTION PILLS */}
+          {/* 1. LEFT: HIGHLIGHTED HEADLINE, TAGLINE & ACTION PILLS */}
           <div className="lg:col-span-5 text-center lg:text-left space-y-5 max-w-2xl mx-auto lg:mx-0">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 border border-orange-200/80 shadow-xs text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#111827] mx-auto lg:mx-0">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6B00] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FF6B00]" />
-              </span>
-              <span>Campus Events</span>
-              <span className="text-orange-300">•</span>
-              <span className="text-[#FF6B00]">AI &amp; QR Passes</span>
-            </div>
-
             <h1 className="text-[32px] sm:text-5xl lg:text-[48px] xl:text-[54px] font-black tracking-[-0.03em] text-[#0F172A] leading-[1.08]">
               Explore events &amp; hackathons{' '}
               <span className="inline bg-gradient-to-r from-[#FF6B00] via-[#EA580C] to-[#F59E0B] bg-clip-text text-transparent">
@@ -138,7 +128,7 @@ export default function HeroShowcaseSection({
             </h1>
 
             <p className="text-xs sm:text-base text-[#4B5563] font-medium max-w-md mx-auto lg:mx-0 leading-relaxed px-1 lg:px-0">
-              Discover college hackathons, fests, and workshops — register your team in seconds and check in with instant QR passes.
+              Discover college events, hackathons, and workshops — register your team in seconds and check in with instant QR passes.
             </p>
 
             <div className="pt-1 flex flex-wrap items-center justify-center lg:justify-start gap-2.5 sm:gap-3 px-1 lg:px-0">
@@ -165,7 +155,7 @@ export default function HeroShowcaseSection({
             <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-2 text-[11px] sm:text-xs font-semibold text-[#374151]">
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 border border-orange-200/70 shadow-2xs whitespace-nowrap">
                 <Flame size={14} className="text-[#FF6B00] shrink-0" />
-                <span>Fests, Hackathons &amp; Workshops</span>
+                <span>Campus Events, Hackathons &amp; Workshops</span>
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/90 border border-orange-200/70 shadow-2xs whitespace-nowrap">
                 <Trophy size={14} className="text-amber-500 shrink-0" />

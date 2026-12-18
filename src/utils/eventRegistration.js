@@ -47,3 +47,28 @@ export function isEventRegistrationClosed(ev) {
 
   return false;
 }
+
+/**
+ * Determines whether the given user is assigned as a coordinator for this specific event.
+ */
+export function isUserCoordinatorForEvent(ev, user) {
+  if (!ev || !user) return false;
+  const target = ev?.raw || ev;
+  const coordinators = Array.isArray(target?.coordinators)
+    ? target.coordinators
+    : Array.isArray(ev?.coordinators)
+      ? ev.coordinators
+      : [];
+  const userId = String(user._id || user.id || '');
+  const userEmail = String(user.email || '').toLowerCase().trim();
+
+  return coordinators.some((c) => {
+    if (!c) return false;
+    if (typeof c === 'string') {
+      return (userId && c === userId) || (userEmail && c.toLowerCase() === userEmail);
+    }
+    const cIds = [c._id, c.id, c.userId].filter(Boolean).map(String);
+    const cEmail = String(c.email || '').toLowerCase().trim();
+    return (userId && cIds.includes(userId)) || (userEmail && cEmail === userEmail);
+  });
+}

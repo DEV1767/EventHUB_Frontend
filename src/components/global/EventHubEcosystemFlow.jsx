@@ -32,7 +32,7 @@ const LEFT_NODES = [
   {
     id: 'chatbot',
     title: 'AI Chatbot',
-    subtitle: '24/7 Qdrant RAG',
+    subtitle: '24/7 Rulebook AI',
     icon: Bot,
     badgeBg: 'bg-[#111827]',
     stroke: '#64748B',
@@ -41,8 +41,8 @@ const LEFT_NODES = [
   },
   {
     id: 'agent',
-    title: 'Agent Check-In/Out',
-    subtitle: '<3ms Redis Scan',
+    title: 'Gate & Meal QR',
+    subtitle: 'Instant Pass Scan',
     icon: QrCode,
     badgeBg: 'bg-[#EA580C]',
     stroke: '#EA580C',
@@ -68,7 +68,7 @@ const INITIAL_MESSAGES = [
     user: 'dr.sharma',
     tag: 'FACULTY',
     tagStyle: 'bg-amber-50 text-amber-700',
-    text: 'Uploaded official rulebook PDF to Qdrant AI',
+    text: 'Uploaded official rulebook PDF to EventHub AI',
   },
   {
     id: 3,
@@ -85,9 +85,9 @@ const INITIAL_MESSAGES = [
     initials: 'PS',
     avatarBg: 'bg-emerald-100 text-emerald-700',
     user: 'pooja.coord',
-    tag: 'GATE AGENT',
+    tag: 'GATE DESK',
     tagStyle: 'bg-emerald-50 text-emerald-700',
-    text: 'Gate #1 Check-In & Lunch Pass verified in 2.1ms',
+    text: 'Gate #1 Check-In & Lunch Pass verified cleanly',
   },
 ];
 

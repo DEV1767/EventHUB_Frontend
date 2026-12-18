@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ArrowLeft,
   ArrowUpRight,
   Calendar,
   MapPin,
@@ -25,7 +24,7 @@ import StudentRagChat from '../dashboard/StudentRagChat';
 import TeamRegistrationModal from '../dashboard/TeamRegistrationModal';
 import NormalLoader from './EventHubLoader';
 import { fetchEventById } from '../../api/events';
-import { isEventRegistrationClosed } from '../../utils/eventRegistration';
+import { isEventRegistrationClosed, isUserCoordinatorForEvent } from '../../utils/eventRegistration';
 
 export default function EventDetailPage({
   event,
@@ -35,6 +34,7 @@ export default function EventDetailPage({
   onBack,
   onOpenAuth,
   onOpenDashboard,
+  onOpenInfoPage,
   onLogout,
   onRegisterRequireAuth,
   onRegistrationSuccess,
@@ -115,7 +115,7 @@ export default function EventDetailPage({
             onClick={onBack}
             className="px-5 py-2.5 rounded-full bg-[#FF6B00] hover:bg-[#E65100] text-white text-sm font-bold cursor-pointer"
           >
-            Back to Events
+            Browse Home
           </button>
         </div>
       </div>
@@ -124,6 +124,7 @@ export default function EventDetailPage({
 
   const ev = detailedEvent.raw || detailedEvent;
   const eventId = ev._id || ev.id;
+  const isEventCoordinator = isUserCoordinatorForEvent(ev, user);
   const rawBanner = ev.banner?.url || (typeof ev.banner === 'string' ? ev.banner : '') || ev.bannerUrl;
   const isTeam = ev.participationType === 'Team' || ev.isTeamEvent;
   const regCount = ev.registeredCount || 0;
@@ -191,6 +192,9 @@ export default function EventDetailPage({
       onOpenDashboard?.();
       return;
     }
+    if (isEventCoordinator) {
+      return;
+    }
     if (isRegistered) {
       onOpenDashboard?.();
       return;
@@ -228,17 +232,8 @@ export default function EventDetailPage({
       />
 
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-16 space-y-6 sm:space-y-8">
-        {/* Top Action & Breadcrumb Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-[#FFF7ED] border border-[#E5E7EB] hover:border-orange-200 text-xs sm:text-sm font-bold text-[#111827] hover:text-[#FF6B00] shadow-xs transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span>Back to All Events</span>
-          </button>
-
+        {/* Top Share Action */}
+        <div className="flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={handleShareClick}
@@ -617,6 +612,14 @@ export default function EventDetailPage({
                     <CheckCircle2 className="w-4 h-4" />
                     <span>Registered • View Hall Pass</span>
                   </button>
+                ) : isEventCoordinator ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full py-3.5 px-5 rounded-2xl bg-amber-50 text-amber-800 border border-amber-200 text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 cursor-not-allowed"
+                  >
+                    <span>Assigned Coordinator · Cannot Participate</span>
+                  </button>
                 ) : isEventRegistrationClosed(ev) ? (
                   <button
                     type="button"
@@ -727,7 +730,7 @@ export default function EventDetailPage({
         </div>
       </main>
 
-      <GlobalWatermarkFooter />
+      <GlobalWatermarkFooter onOpenInfoPage={onOpenInfoPage} />
 
       {/* Direct Team Registration Modal when clicking Register on this dedicated Event Page */}
       {regModalOpen && user && !isFacultyUser && (
