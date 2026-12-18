@@ -2575,10 +2575,10 @@ export default function FacultyDashboard({
                               const res = await preloadEventDataApi(id);
                               const d = res?.data || {};
                               setToastNotice(
-                                `Redis Ready for "${ev.title}": ${d.totalConfirmed ?? 0} teams & ${d.mealSlotsLoaded ?? 0} meal slots cached.`
+                                `Event Ready for "${ev.title}": ${d.totalConfirmed ?? 0} teams & ${d.mealSlotsLoaded ?? 0} meal slots preloaded.`
                               );
                             } catch (err) {
-                              setToastNotice(err.message || 'Failed to preload Redis event cache.');
+                              setToastNotice(err.message || 'Failed to preload event data.');
                             } finally {
                               setPreloadingEventId(null);
                               setTimeout(() => setToastNotice(''), 4000);
@@ -2586,7 +2586,7 @@ export default function FacultyDashboard({
                           }}
                           className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#EA580C] border border-orange-200 text-[10.5px] font-bold transition-colors cursor-pointer disabled:opacity-50"
                         >
-                          {preloadingEventId === (ev._id || ev.id) ? 'Loading Redis...' : 'Ready for Event (Redis)'}
+                          {preloadingEventId === (ev._id || ev.id) ? 'Preparing Event...' : 'Ready for the Event'}
                         </button>
                       </div>
                     </div>
