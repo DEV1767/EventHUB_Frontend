@@ -31,13 +31,13 @@ export default function HostGuidePage({
     {
       step: '01',
       title: 'Create Your Faculty Account & Start Free',
-      desc: 'Sign up with your college email and launch events immediately at ₹0 upfront. Every event includes 15 free team registrations with full member details, passwords, and profile management built in.',
+      desc: 'Sign up with your college email and launch events immediately at ₹0 upfront. Unlimited team registrations are currently open with full member details, passes, and profile management while testing mode is active.',
       icon: Building2,
     },
     {
       step: '02',
-      title: 'Configure Payment Mode, PPT Rounds & AI Rulebook',
-      desc: 'Accept student fees via Razorpay Online Checkout or upload your Manual UPI QR for Scan & Pay verification, enable Google Drive PPT rounds & winner bank collection, and upload PDF rulebooks for 24/7 AI answers.',
+      title: 'Upload Your UPI QR, PPT Rounds & AI Rulebook',
+      desc: 'Collect student fees directly into your bank/UPI via uploaded Payment QR & UPI ID (with Share QR, screenshot, and 12-digit UTR verification), enable Google Drive PPT rounds & winner bank collection, and upload PDF rulebooks for 24/7 AI answers.',
       icon: FileText,
     },
     {
@@ -48,8 +48,8 @@ export default function HostGuidePage({
     },
     {
       step: '04',
-      title: 'Scale with Wallet, Scan QRs & Settle Claims',
-      desc: 'Search, toggle, and paginate large team rosters, unlock extra registrations past 15 teams anytime via your Razorpay Faculty Wallet, run Gate & Meal QR scans, approve coordinator bill claims with UTR, and export CSVs.',
+      title: 'Manage Rosters, Scan QRs & Settle Claims',
+      desc: 'Search, toggle, and paginate large team rosters, run Gate & Meal QR scans, approve coordinator bill claims with UTR, export CSVs, and manage your Razorpay-backed Faculty Wallet.',
       icon: QrCode,
     },
   ];
@@ -57,13 +57,13 @@ export default function HostGuidePage({
   const highlights = [
     {
       icon: CreditCard,
-      title: 'Razorpay + Manual UPI QR',
-      desc: 'Per-event choice between instant Razorpay online checkout or your uploaded UPI QR Scan & Pay with screenshot & UTR verification.',
+      title: 'Direct UPI QR & Share QR',
+      desc: 'Students scan or share your uploaded UPI QR directly to pay your official account, then submit their 12-digit UTR & payment screenshot.',
     },
     {
       icon: Wallet,
-      title: '15 Free Teams + Wallet Scale',
-      desc: 'First 15 teams per event are free. Past 15 teams, unlock rosters seamlessly from your Faculty Wallet (5% fee under ₹1,500 · 2.5% for ₹1,500+).',
+      title: 'Open Testing · Unlimited Teams',
+      desc: 'The 15-team quota lock is currently paused for testing—all rosters stay unlocked automatically, with Razorpay Wallet ready for tiered scaling (5% < ₹1,500 · 2.5% ₹1,500+).',
     },
     {
       icon: FileCheck2,
@@ -157,7 +157,7 @@ export default function HostGuidePage({
             </h1>
 
             <p className="text-sm sm:text-xl text-[#4B5563] font-medium max-w-3xl mx-auto leading-relaxed">
-              Publish events with 15 free teams included, collect fees via Razorpay or your UPI QR, screen PPT submissions, assign coordinators &amp; mentors, and scale seamlessly with your EventHub Wallet.
+              Publish events for free (15-team quota lock currently paused for testing), collect fees directly via your uploaded UPI QR &amp; Share QR flow, screen PPT submissions, and assign coordinators &amp; mentors.
             </p>
 
             <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3">
@@ -275,16 +275,16 @@ export default function HostGuidePage({
                 Launching a multi-department fest across your university?
               </h3>
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                Start with 15 free teams on every event, request Admin free-tier grants for flagship institutional fests, delegate student coordinators &amp; mentors, and keep event day effortless with semantic-cached AI Q&amp;A.
+                Launch with unlimited team rosters unlocked during open testing, request Admin free-tier grants for flagship institutional fests, delegate student coordinators &amp; mentors, and keep event day effortless with semantic-cached AI Q&amp;A.
               </p>
               <div className="flex flex-wrap gap-4 pt-1 text-xs sm:text-sm text-slate-200 font-medium">
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 size={15} className="text-[#FF8A33]" />
-                  First 15 teams free per event
+                  Unlimited unlocked teams (testing active)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 size={15} className="text-[#FF8A33]" />
-                  Razorpay &amp; UPI QR collections
+                  Direct UPI QR Scan &amp; Share collections
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <CheckCircle2 size={15} className="text-[#FF8A33]" />

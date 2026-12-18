@@ -9,6 +9,8 @@ import {
   Upload,
   AlertCircle,
   QrCode,
+  Share2,
+  Check,
 } from 'lucide-react';
 import { submitFinalPaymentApi, submitTeamPptDriveApi } from '../../api/teams';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
@@ -61,6 +63,28 @@ export default function TeamPostRegistrationActions({
   const [finalScreenshot, setFinalScreenshot] = useState(null);
   const [submittingFinal, setSubmittingFinal] = useState(false);
   const [finalError, setFinalError] = useState('');
+  const [qrShared, setQrShared] = useState(false);
+
+  const handleShareFinalQr = async () => {
+    if (!paymentQrUrl) return;
+    const shareTitle = `${linkedEvent?.title || 'Event'} Final Fee Payment QR`;
+    const shareText = `Scan QR to pay ₹${finalFee}${paymentUpiId ? ` (UPI: ${paymentUpiId})` : ''}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: shareTitle, text: shareText, url: paymentQrUrl });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(paymentQrUrl);
+        setQrShared(true);
+        setTimeout(() => setQrShared(false), 2000);
+      }
+    } catch {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(paymentQrUrl).catch(() => {});
+        setQrShared(true);
+        setTimeout(() => setQrShared(false), 2000);
+      }
+    }
+  };
 
   if (!teamId || regStatus === 'cancelled') return null;
 
@@ -249,6 +273,34 @@ export default function TeamPostRegistrationActions({
                   <span>Scan &amp; Pay ₹{finalFee}</span>
                 </div>
                 <p>Scan with any UPI app, then enter your 12-digit UTR &amp; screenshot below.</p>
+                <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                  <a
+                    href={paymentQrUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#FF6B00] hover:underline"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Open Full QR</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleShareFinalQr}
+                    className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-700 hover:text-[#FF6B00] bg-emerald-50 hover:bg-emerald-100/80 px-2 py-0.5 rounded-md border border-emerald-200 transition-colors cursor-pointer"
+                  >
+                    {qrShared ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-600" />
+                        <span className="text-emerald-700">QR Link Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="w-3 h-3 text-emerald-600" />
+                        <span>Share QR</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           )}

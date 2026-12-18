@@ -26,12 +26,12 @@ export default function SubscriptionPlansSection({ onSelectPlan }) {
           </div>
 
           <h2 className="text-3xl sm:text-5xl font-black text-[#111827] tracking-tight">
-            First <span className="text-[#FF6B00]">15 teams free</span>{' '}
-            <span className="text-[#9CA3AF] font-bold">per event</span>.
+            Unlimited teams <span className="text-[#FF6B00]">free</span>{' '}
+            <span className="text-[#9CA3AF] font-bold">during open testing</span>.
           </h2>
 
           <p className="text-sm sm:text-base text-[#6B7280] font-medium max-w-2xl mx-auto">
-            Zero upfront subscription. Start hosting for free, keep registrations open continuously, and pay a tiny commission via your Faculty Wallet only when your paid event scales beyond 15 teams.
+            Zero upfront subscription. The 15-team quota lock is currently paused so every team stays unlocked automatically, while students pay directly via your uploaded UPI QR &amp; Share QR flow.
           </p>
 
           <div className="inline-flex items-center bg-[#F8F9FA] p-1 rounded-xl border border-[#E5E7EB]">
@@ -83,7 +83,7 @@ export default function SubscriptionPlansSection({ onSelectPlan }) {
                 </div>
 
                 <p className="text-xs sm:text-sm text-[#6B7280] font-medium">
-                  No platform fee for students—pay only the official event registration fee (via Razorpay or Scan &amp; Pay UPI QR) when joining paid competitions.
+                  No platform fee for students—pay only the official event registration fee directly via the organizer&apos;s Scan &amp; Pay UPI QR (with Share QR &amp; UTR verification).
                 </p>
 
                 <button
@@ -99,7 +99,7 @@ export default function SubscriptionPlansSection({ onSelectPlan }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-5 border-t border-[#E5E7EB] text-xs">
                 {[
                   'One-time College ID Card verification',
-                  'Pay via Razorpay or organizer UPI QR',
+                  'Direct Scan & Share UPI QR payment flow',
                   '24/7 AI Event Assistant with live notices',
                   'Instant Gate Entry & Food Slot QR Passes',
                   'Google Drive PPT submission tracking',
@@ -130,7 +130,7 @@ export default function SubscriptionPlansSection({ onSelectPlan }) {
                       Starter + Wallet Scale
                     </span>
                     <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FFF7ED] text-[#FF6B00] border border-[#FFEDD5]">
-                      First 15 Teams Free
+                      Quota Lock Paused · Testing
                     </span>
                   </div>
 
@@ -138,11 +138,11 @@ export default function SubscriptionPlansSection({ onSelectPlan }) {
                     <span className="text-4xl sm:text-5xl font-black text-[#111827] tracking-tight">
                       ₹0
                     </span>
-                    <span className="text-xs font-semibold text-[#6B7280]">upfront · pay only past 15 teams</span>
+                    <span className="text-xs font-semibold text-[#6B7280]">unlimited teams unlocked right now</span>
                   </div>
 
                   <p className="text-xs text-[#6B7280] mt-2 font-medium leading-relaxed">
-                    After 15 free registrations on an event, new teams keep registering uninterrupted and full member details unlock via your Razorpay-backed Faculty Wallet:
+                    Currently 100% unlocked for open testing. When quota scaling is enabled later, the first 15 teams stay free and extra paid teams deduct from your Razorpay Faculty Wallet at standard rates:
                   </p>
                 </div>
 
@@ -171,9 +171,9 @@ export default function SubscriptionPlansSection({ onSelectPlan }) {
 
                 <div className="space-y-3 pt-4 border-t border-[#F3F4F6] text-xs">
                   {[
-                    'First 15 team registrations 100% free per event with full rosters',
-                    'Accept Razorpay Online Checkout OR Manual UPI QR + screenshot verify',
-                    'Instant Wallet Recharge via Razorpay with 1-click roster unlock',
+                    'Unlimited unlocked teams right now (15-team limit paused for testing)',
+                    'Direct organizer UPI QR + Share QR + 12-digit UTR & screenshot verify',
+                    'Razorpay Faculty Wallet ready for future scale billing & unlocks',
                     'AI Rulebook RAG + Semantic Caching + Live Event Updates',
                   ].map((feat) => (
                     <div key={feat} className="flex items-start gap-2.5 text-[#111827] font-medium">
@@ -187,7 +187,7 @@ export default function SubscriptionPlansSection({ onSelectPlan }) {
               </div>
 
               <div className="pt-5 mt-5 border-t border-[#F3F4F6] text-[11px] text-[#6B7280] text-center">
-                Registrations never stop past 15 teams — unlock any time from Wallet
+                All student rosters stay unlocked automatically during testing mode
               </div>
             </div>
 

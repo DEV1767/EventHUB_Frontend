@@ -134,7 +134,16 @@ export default function FacultyWalletModal({
                 <strong>Razorpay Setup Pending on Server:</strong> Add{' '}
                 <code className="font-mono bg-amber-100 px-1 rounded">RAZORPAY_KEY_ID</code> and{' '}
                 <code className="font-mono bg-amber-100 px-1 rounded">RAZORPAY_KEY_SECRET</code> in backend{' '}
-                <code className="font-mono">.env</code> to enable live online wallet recharges &amp; event checkout.
+                <code className="font-mono">.env</code> to enable live online wallet recharges.
+              </span>
+            </div>
+          )}
+
+          {walletData?.quotaLockEnabled === false && (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 mt-0.5 text-emerald-600" />
+              <span>
+                <strong>Testing Mode Active:</strong> The 15-team roster quota lock is currently disabled—all teams stay unlocked automatically with no wallet deduction.
               </span>
             </div>
           )}

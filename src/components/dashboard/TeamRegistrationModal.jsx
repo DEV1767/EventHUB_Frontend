@@ -15,7 +15,9 @@ import {
   Link as LinkIcon,
   UtensilsCrossed,
   QrCode,
-  ExternalLink
+  ExternalLink,
+  Share2,
+  Check
 } from 'lucide-react';
 import { registerForEvent, createTeamRazorpayOrderApi } from '../../api/teams';
 import { openRazorpayCheckout } from '../../utils/razorpayCheckout';
@@ -60,7 +62,7 @@ export default function TeamRegistrationModal({
   const paymentCollectionMode = String(
     event?.paymentCollectionMode ?? sourceEv?.paymentCollectionMode ?? 'manual_upi'
   ).trim();
-  const isRazorpayMode = initialRegistrationFee > 0 && paymentCollectionMode === 'razorpay';
+  const isRazorpayMode = false; // Manual UPI + QR flow active for direct organizer payments
   const isPptRequired = Boolean(submissionSettings?.isRequired);
   const showDriveInputOnRegister = Boolean(isPptRequired && initialRegistrationFee === 0);
 
@@ -86,6 +88,28 @@ export default function TeamRegistrationModal({
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [qrShared, setQrShared] = useState(false);
+
+  const handleShareQr = async () => {
+    if (!paymentQrUrl) return;
+    const shareTitle = `${event?.title || sourceEv?.title || 'Event'} Payment QR`;
+    const shareText = `Scan QR to pay ₹${initialRegistrationFee}${paymentUpiId ? ` (UPI: ${paymentUpiId})` : ''}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: shareTitle, text: shareText, url: paymentQrUrl });
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(paymentQrUrl);
+        setQrShared(true);
+        setTimeout(() => setQrShared(false), 2000);
+      }
+    } catch {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(paymentQrUrl).catch(() => {});
+        setQrShared(true);
+        setTimeout(() => setQrShared(false), 2000);
+      }
+    }
+  };
 
   // Team Leader ID Card state
   const hasProfileIdCard = Boolean(student?.idCard?.url || student?.idCard);
@@ -825,15 +849,34 @@ export default function TeamRegistrationModal({
                             <p className="text-[11px] text-slate-600 leading-snug">
                               Scan with GPay, PhonePe, Paytm, or any UPI app, then enter the 12-digit UTR &amp; upload your payment screenshot below.
                             </p>
-                            <a
-                              href={paymentQrUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF6B00] hover:underline"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              <span>Open Full QR Image</span>
-                            </a>
+                            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                              <a
+                                href={paymentQrUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF6B00] hover:underline"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>Open Full QR Image</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={handleShareQr}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-[#FF6B00] bg-orange-50 hover:bg-orange-100/80 px-2.5 py-1 rounded-lg border border-orange-200 transition-colors cursor-pointer"
+                              >
+                                {qrShared ? (
+                                  <>
+                                    <Check className="w-3 h-3 text-emerald-600" />
+                                    <span className="text-emerald-700">QR Link Copied</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Share2 className="w-3 h-3 text-[#FF6B00]" />
+                                    <span>Share QR</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       )}
