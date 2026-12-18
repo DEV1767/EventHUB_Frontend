@@ -1133,23 +1133,25 @@ export default function FacultyDashboard({
 
           {/* Faculty Identity Bottom Card */}
           <div className="pt-3.5 mt-3 border-t border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-full overflow-hidden bg-black text-white font-mono text-sm font-bold flex items-center justify-center border border-orange-200 flex-shrink-0">
-                <img
-                  src={faculty.avatar || '/default-avatar.png'}
-                  alt={faculty.name}
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = '/default-avatar.png';
-                  }}
-                />
-              </div>
-              <div className="min-w-0">
-                <p className="text-base font-bold truncate text-slate-900 leading-tight">{faculty.name}</p>
-                <p className="text-xs font-mono text-slate-500 truncate mt-0.5">{faculty.employeeId}</p>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('profile');
+                setMobileSidebarOpen(false);
+              }}
+              title={faculty.name}
+              className="w-11 h-11 rounded-full overflow-hidden bg-black text-white font-mono text-sm font-bold flex items-center justify-center border border-orange-200 flex-shrink-0 cursor-pointer"
+            >
+              <img
+                src={faculty.avatar || '/default-avatar.png'}
+                alt={faculty.name}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/default-avatar.png';
+                }}
+              />
+            </button>
             <button
               type="button"
               onClick={onLogout}
@@ -1465,9 +1467,6 @@ export default function FacultyDashboard({
                         <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                           Active Campus Events Portfolio
                         </h2>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Current published competitions, workshops, and symposiums.
-                        </p>
                       </div>
                       <button
                         type="button"
@@ -1589,9 +1588,6 @@ export default function FacultyDashboard({
                         <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                           Recent Team Submissions
                         </h2>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Incoming student rosters ready for verification.
-                        </p>
                       </div>
                       <button
                         type="button"
@@ -2248,16 +2244,11 @@ export default function FacultyDashboard({
               {/* Teams Roster List */}
               {Array.isArray(walletData?.lockedEvents) && walletData.lockedEvents.length > 0 && (
                 <div className="p-4 rounded-2xl border border-orange-200 bg-orange-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
-                    <Lock className="w-4 h-4 text-[#FF6B00] mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-xs font-bold text-slate-900">
-                        Some teams past your 15 free registrations are showing Team Name &amp; Bill only
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        Recharge your EventHub Wallet (5% fee under ₹1,500 · 2.5% fee for ₹1,500+) to unlock full student member rosters &amp; contact details.
-                      </p>
-                    </div>
+                  <div className="flex items-center gap-2.5">
+                    <Lock className="w-4 h-4 text-[#FF6B00] flex-shrink-0" />
+                    <p className="text-xs font-bold text-slate-900">
+                      Some teams past your free registrations are showing Team Name &amp; Bill only
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -2482,9 +2473,6 @@ export default function FacultyDashboard({
                     <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
                       Live Gate Scanner & Manual USN Check-In Desk
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Verify student credentials, issue badges, and record gate check-ins.
-                    </p>
                   </div>
                   <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
                     <button
@@ -2670,11 +2658,6 @@ export default function FacultyDashboard({
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500">
-                    {selectedBudgetEvent
-                      ? `Tracking budget limits and expense claims for "${selectedBudgetEvent.title}"`
-                      : 'Select an event to view and configure its allocated budget and category limits'}
-                  </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
@@ -2805,9 +2788,6 @@ export default function FacultyDashboard({
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       Category Allocations & Burn Rate
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Real-time category spending with automated 90% threshold alerts.
-                    </p>
                   </div>
                   <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 self-start sm:self-auto">
                     {categoryGauges.length} Categories
@@ -2882,9 +2862,6 @@ export default function FacultyDashboard({
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
                       Expense Claims & Reimbursements
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Review submitted receipts, approve claims, and record settlement UTRs.
-                    </p>
                   </div>
 
                   {/* Filter Pills with Horizontal Scroll on Mobile */}

@@ -34,8 +34,20 @@ import {
   Link,
   QrCode
 } from 'lucide-react';
-import { createEventApi, updateEventApi } from '../../api/events';
+import { createEventApi, fetchEventById, updateEventApi } from '../../api/events';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
+
+const parseBoolFlag = (val, fallback) => {
+  if (val === undefined || val === null) return fallback;
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'number') return val !== 0;
+  if (typeof val === 'string') {
+    const clean = val.trim().toLowerCase();
+    if (clean === 'false' || clean === '0' || clean === 'no') return false;
+    if (clean === 'true' || clean === '1' || clean === 'yes') return true;
+  }
+  return Boolean(val);
+};
 
 // Canonical Categories directly matching backend Mongoose EventSchema & Joi validator
 const DB_CATEGORIES = [
@@ -302,7 +314,7 @@ export default function EventFormBuilderModal({
     initialEvent?.prizes?.otherNote || ''
   );
   const [collectWinnerBankDetails, setCollectWinnerBankDetails] = useState(
-    Boolean(initialEvent?.collectWinnerBankDetails)
+    parseBoolFlag(initialEvent?.collectWinnerBankDetails, false)
   );
 
   const handleAddPrizeTier = () => {
@@ -325,20 +337,20 @@ export default function EventFormBuilderModal({
   };
 
   // Teammate Form Verification Fields
-  const [requireUsn, setRequireUsn] = useState(
-    initialEvent?.formConfiguration?.requireUsn ?? true
+  const [requireUsn, setRequireUsn] = useState(() =>
+    parseBoolFlag(initialEvent?.formConfiguration?.requireUsn, true)
   );
-  const [requirePhone, setRequirePhone] = useState(
-    initialEvent?.formConfiguration?.requirePhone ?? true
+  const [requirePhone, setRequirePhone] = useState(() =>
+    parseBoolFlag(initialEvent?.formConfiguration?.requirePhone, true)
   );
-  const [requireDepartment, setRequireDepartment] = useState(
-    initialEvent?.formConfiguration?.requireDepartment ?? true
+  const [requireDepartment, setRequireDepartment] = useState(() =>
+    parseBoolFlag(initialEvent?.formConfiguration?.requireDepartment, true)
   );
-  const [requireRole, setRequireRole] = useState(
-    initialEvent?.formConfiguration?.requireRole ?? true
+  const [requireRole, setRequireRole] = useState(() =>
+    parseBoolFlag(initialEvent?.formConfiguration?.requireRole, true)
   );
-  const [collectDomainTrack, setCollectDomainTrack] = useState(
-    Boolean(initialEvent?.formConfiguration?.collectDomainTrack)
+  const [collectDomainTrack, setCollectDomainTrack] = useState(() =>
+    parseBoolFlag(initialEvent?.formConfiguration?.collectDomainTrack, false)
   );
   const [customTracks, setCustomTracks] = useState(() =>
     Array.isArray(initialEvent?.formConfiguration?.tracks)
@@ -346,11 +358,11 @@ export default function EventFormBuilderModal({
       : []
   );
   const [newTrackInput, setNewTrackInput] = useState('');
-  const [collectProjectConcept, setCollectProjectConcept] = useState(
-    Boolean(initialEvent?.formConfiguration?.collectProjectConcept)
+  const [collectProjectConcept, setCollectProjectConcept] = useState(() =>
+    parseBoolFlag(initialEvent?.formConfiguration?.collectProjectConcept, false)
   );
-  const [requireProjectConcept, setRequireProjectConcept] = useState(
-    Boolean(initialEvent?.formConfiguration?.requireProjectConcept)
+  const [requireProjectConcept, setRequireProjectConcept] = useState(() =>
+    parseBoolFlag(initialEvent?.formConfiguration?.requireProjectConcept, false)
   );
 
   const handleAddTrack = () => {
@@ -433,21 +445,23 @@ export default function EventFormBuilderModal({
   const isBudgetOverAllocated = totalAllocatedSum > totalEventBudget;
 
   // Abstract / Pitch Deck Requirement (Google Drive Only)
-  const [requireSubmissionDoc, setRequireSubmissionDoc] = useState(
-    Boolean(initialEvent?.submissionSettings?.isRequired)
+  const [requireSubmissionDoc, setRequireSubmissionDoc] = useState(() =>
+    parseBoolFlag(initialEvent?.submissionSettings?.isRequired, false)
   );
-  const [submissionNote, setSubmissionNote] = useState(
-    initialEvent?.submissionSettings?.facultyNote ||
-      'Share 5-slide project concept presentation via Google Drive link'
+  const [submissionNote, setSubmissionNote] = useState(() =>
+    isEditMode
+      ? (initialEvent?.submissionSettings?.facultyNote ?? '')
+      : (initialEvent?.submissionSettings?.facultyNote ||
+          'Share 5-slide project concept presentation via Google Drive link')
   );
   const [maxDocSizeMB, setMaxDocSizeMB] = useState(
     initialEvent?.submissionSettings?.maxSizeMB || 15
   );
-  const [requirePostShortlistConfirmation, setRequirePostShortlistConfirmation] = useState(
-    Boolean(
-      initialEvent?.submissionSettings?.requirePostShortlistConfirmation ??
-      ((Number(initialEvent?.submissionSettings?.finalParticipationFee) || 0) > 0 ||
-        Boolean(initialEvent?.submissionSettings?.isRequired))
+  const [requirePostShortlistConfirmation, setRequirePostShortlistConfirmation] = useState(() =>
+    parseBoolFlag(
+      initialEvent?.submissionSettings?.requirePostShortlistConfirmation,
+      (Number(initialEvent?.submissionSettings?.finalParticipationFee) || 0) > 0 ||
+        Boolean(initialEvent?.submissionSettings?.isRequired)
     )
   );
   const [chargeFinalPptFee, setChargeFinalPptFee] = useState(
@@ -464,12 +478,14 @@ export default function EventFormBuilderModal({
   );
 
   // Meal Pass Distribution & Food Slots
-  const [isMealDistributionEnabled, setIsMealDistributionEnabled] = useState(
-    initialEvent?.isMealDistributionEnabled ?? true
+  const [isMealDistributionEnabled, setIsMealDistributionEnabled] = useState(() =>
+    parseBoolFlag(initialEvent?.isMealDistributionEnabled, true)
   );
   const [foodSlots, setFoodSlots] = useState(() => {
-    if (initialEvent?.foodSlots && Array.isArray(initialEvent.foodSlots) && initialEvent.foodSlots.length > 0) {
-      return initialEvent.foodSlots;
+    if (Array.isArray(initialEvent?.foodSlots)) {
+      if (isEditMode || initialEvent.foodSlots.length > 0) {
+        return initialEvent.foodSlots;
+      }
     }
     return [
       { slotId: 'breakfast', name: 'Morning Breakfast', startTime: '08:00 AM', endTime: '10:30 AM', isActive: true },
@@ -499,29 +515,63 @@ export default function EventFormBuilderModal({
   };
 
   // AI Event Assistant Toggle
-  const [isAiChatEnabled, setIsAiChatEnabled] = useState(
-    initialEvent?.isAiChatEnabled ?? true
+  const [isAiChatEnabled, setIsAiChatEnabled] = useState(() =>
+    parseBoolFlag(initialEvent?.isAiChatEnabled, true)
   );
 
   // Certificate Grant
-  const [certificateProvided, setCertificateProvided] = useState(
-    initialEvent?.certificate?.isProvided ?? true
+  const [certificateProvided, setCertificateProvided] = useState(() =>
+    parseBoolFlag(initialEvent?.certificate?.isProvided, true)
   );
   const [certificateType, setCertificateType] = useState(
     initialEvent?.certificate?.type || 'Participation'
   );
 
   // Rules & Guidelines
-  const [rules, setRules] = useState(
-    Array.isArray(initialEvent?.rules) && initialEvent.rules.length > 0
-      ? initialEvent.rules
-      : PRESET_RULES.slice(0, 3)
-  );
+  const [rules, setRules] = useState(() => {
+    if (Array.isArray(initialEvent?.rules) && (isEditMode || initialEvent.rules.length > 0)) {
+      return initialEvent.rules;
+    }
+    return PRESET_RULES.slice(0, 3);
+  });
   const [newRuleInput, setNewRuleInput] = useState('');
-  const [termsAndConditions, setTermsAndConditions] = useState(
-    initialEvent?.termsAndConditions ||
-      'By registering, students agree to abide by the university disciplinary code. Organizers reserve the right to verify registration credentials.'
+  const [termsAndConditions, setTermsAndConditions] = useState(() =>
+    isEditMode
+      ? (initialEvent?.termsAndConditions ?? '')
+      : (initialEvent?.termsAndConditions ||
+          'By registering, students agree to abide by the university disciplinary code. Organizers reserve the right to verify registration credentials.')
   );
+
+  useEffect(() => {
+    const editId = initialEvent?._id || initialEvent?.id;
+    if (!isEditMode || !editId || initialEvent?.formConfiguration !== undefined) return;
+    let active = true;
+    fetchEventById(editId)
+      .then((res) => {
+        const fresh = res?.data;
+        if (!active || !fresh) return;
+        if (fresh.formConfiguration) {
+          setRequireUsn(parseBoolFlag(fresh.formConfiguration.requireUsn, true));
+          setRequirePhone(parseBoolFlag(fresh.formConfiguration.requirePhone, true));
+          setRequireDepartment(parseBoolFlag(fresh.formConfiguration.requireDepartment, true));
+          setRequireRole(parseBoolFlag(fresh.formConfiguration.requireRole, true));
+          setCollectDomainTrack(parseBoolFlag(fresh.formConfiguration.collectDomainTrack, false));
+          setCustomTracks(Array.isArray(fresh.formConfiguration.tracks) ? fresh.formConfiguration.tracks.filter(Boolean) : []);
+          setCollectProjectConcept(parseBoolFlag(fresh.formConfiguration.collectProjectConcept, false));
+          setRequireProjectConcept(parseBoolFlag(fresh.formConfiguration.requireProjectConcept, false));
+        }
+        if (typeof fresh.isMealDistributionEnabled === 'boolean') {
+          setIsMealDistributionEnabled(fresh.isMealDistributionEnabled);
+        }
+        if (typeof fresh.isAiChatEnabled === 'boolean') {
+          setIsAiChatEnabled(fresh.isAiChatEnabled);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isEditMode, initialEvent?._id, initialEvent?.id, initialEvent?.formConfiguration]);
 
   const handleAddRule = () => {
     if (!newRuleInput.trim()) return;
@@ -1080,9 +1130,6 @@ export default function EventFormBuilderModal({
                     placeholder="e.g., National Engineering Hackathon 2026"
                     className="w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00] shadow-2xs transition-all"
                   />
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Display name for the event. Minimum 3 characters, maximum 100 characters.
-                  </p>
                 </div>
 
                 {/* Description */}
@@ -1091,9 +1138,6 @@ export default function EventFormBuilderModal({
                     <label className="block text-xs font-semibold text-slate-800">
                       About The Event / Description <span className="text-[#FF6B00]">*</span>
                     </label>
-                    <span className="text-[11px] font-medium text-slate-500">
-                      Supports up to ~5,000 words
-                    </span>
                   </div>
                   <textarea
                     rows={6}
@@ -1101,11 +1145,10 @@ export default function EventFormBuilderModal({
                     maxLength={50000}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Write a comprehensive About section (up to ~5,000 words): event overview, problem statements, schedule, judging criteria, eligibility, and prizes..."
+                    placeholder="Write event overview, schedule, judging criteria, eligibility, and prizes..."
                     className="w-full px-3.5 py-2.5 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00] shadow-2xs transition-all leading-relaxed resize-y"
                   />
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1">
-                    <span>Indexed in AI event assistant for student queries.</span>
+                  <div className="flex items-center justify-end text-[11px] text-slate-400 mt-1">
                     <span className="font-mono">
                       {(description.trim() ? description.trim().split(/\s+/).length : 0).toLocaleString()} / 5,000 words ({description.length.toLocaleString()} chars)
                     </span>
@@ -1305,25 +1348,6 @@ export default function EventFormBuilderModal({
                         />
                       </div>
                     </div>
-
-                    <div className="p-3 rounded-xl bg-orange-50/70 border border-orange-200/80 text-[11px] text-slate-700 space-y-1">
-                      <p className="font-semibold text-[#FF6B00]">
-                        Allowed Registration Cutoff Date Range:
-                      </p>
-                      <p>
-                        {!isNaN(startMsVal) ? (
-                          <>
-                            <strong>{fmtHuman(Date.now() + 60000)}</strong> to{' '}
-                            <strong>{fmtHuman(startMsVal - 60000)}</strong>{' '}
-                            <span className="text-slate-500">
-                              (must close strictly before Event Start Date &amp; Time)
-                            </span>
-                          </>
-                        ) : (
-                          'Select Event Start Date & Time first; registration cutoff must fall between Now and 1 minute before Event Start.'
-                        )}
-                      </p>
-                    </div>
                   </div>
                 );
               })()}
@@ -1336,9 +1360,6 @@ export default function EventFormBuilderModal({
                       <Image className="w-4 h-4 text-[#FF6B00]" />
                       <span>Event Cover Banner</span>
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Fixed Size: <strong className="text-slate-800">1280 × 720 px (16:9)</strong> — shown identically in the slider box on Phone &amp; Laptop
-                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     {(bannerPreview || bannerUrl) && (
@@ -1389,10 +1410,7 @@ export default function EventFormBuilderModal({
                   >
                     <Upload className="w-5 h-5 text-[#FF6B00]" />
                     <span className="text-xs font-bold text-slate-800">
-                      Click to upload 1280 × 720 px (16:9) Event Banner
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Slides inside the fixed Hero Showcase box on both Phone &amp; Laptop
+                      Upload 1280 × 720 px (16:9) Event Banner
                     </span>
                   </button>
                 )}
@@ -1560,11 +1578,6 @@ export default function EventFormBuilderModal({
                 <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <span className="text-xs font-bold text-slate-900 block">Registration Fee</span>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {isPaidEvent
-                        ? 'Paid Entry: Students pay the designated fee upon team registration.'
-                        : 'Free Event: Open to eligible students with no registration fee.'}
-                    </p>
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -1622,9 +1635,6 @@ export default function EventFormBuilderModal({
                               Manual Verify
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                            Students upload a 12-digit UTR &amp; payment screenshot; you approve each team in Rosters.
-                          </p>
                         </button>
 
                         <button
@@ -1644,9 +1654,6 @@ export default function EventFormBuilderModal({
                               Auto-Verify
                             </span>
                           </div>
-                          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                            Instant UPI/Card checkout with automatic verification &amp; instant QR passes.
-                          </p>
                         </button>
                       </div>
                     </div>
@@ -1655,7 +1662,7 @@ export default function EventFormBuilderModal({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Official Payment UPI ID (Optional — shown to registering students)
+                            Official Payment UPI ID (Optional)
                           </label>
                           <input
                             type="text"
@@ -1668,7 +1675,7 @@ export default function EventFormBuilderModal({
 
                         <div>
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Upload Payment QR Code (Optional — students scan &amp; pay)
+                            Upload Payment QR Code (Optional)
                           </label>
                           <input
                             type="file"
@@ -1737,11 +1744,7 @@ export default function EventFormBuilderModal({
                           )}
                         </div>
                       </div>
-                    ) : (
-                      <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed">
-                        <strong>Razorpay Instant Checkout Selected:</strong> Students pay securely via Razorpay and receive verified passes automatically. First <strong>15 teams are free</strong>; teams #16+ use a <strong>5% fee (&lt; ₹1,500)</strong> or <strong>2.5% fee (₹1,500+)</strong> from your EventHub Wallet (rechargeable via Razorpay in your dashboard).
-                      </div>
-                    )}
+                    ) : null}
                   </div>
                 )}
               </div>
@@ -1752,9 +1755,6 @@ export default function EventFormBuilderModal({
                   <h3 className="text-sm font-bold text-slate-900">
                     Optional Registration Form Fields
                   </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Only enabled options below will appear on the student registration form.
-                  </p>
                 </div>
 
                 {/* Track / Domain Option & Creator */}
@@ -1763,9 +1763,6 @@ export default function EventFormBuilderModal({
                     <div>
                       <span className="text-xs font-bold text-slate-900 block">
                         Enable Track / Domain Selection
-                      </span>
-                      <span className="text-[11px] text-slate-500">
-                        Create your own tracks/domains so teams pick one when registering.
                       </span>
                     </div>
                     <input
@@ -1837,9 +1834,6 @@ export default function EventFormBuilderModal({
                       <span className="text-xs font-bold text-slate-900 block">
                         Ask for Project Concept / Idea Summary
                       </span>
-                      <span className="text-[11px] text-slate-500">
-                        Shows the Project Concept text box during registration only when checked.
-                      </span>
                     </div>
                     <input
                       type="checkbox"
@@ -1880,9 +1874,6 @@ export default function EventFormBuilderModal({
                           <Award className="w-4 h-4 text-[#FF6B00]" />
                           <span>Prizes &amp; Participant Rewards</span>
                         </h3>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Add as many prize positions as you want (or remove unused ones), plus rewards for all other students.
-                        </p>
                       </div>
                       <div className="flex items-center gap-2">
                         {livePrizePool > 0 && (
@@ -2029,11 +2020,6 @@ export default function EventFormBuilderModal({
                           <span className="block text-xs font-bold text-slate-900">
                             Ask registering students for Bank Account Number &amp; IFSC Code (Prize Payout)
                           </span>
-                          <span className="block text-[11px] text-slate-500 leading-snug">
-                            {livePrizePool > 0
-                              ? 'Enabled: Team leads will enter encrypted bank payout details during registration in case their team wins a cash prize.'
-                              : 'Add at least one prize amount above (> ₹0) to enable student winner bank detail collection.'}
-                          </span>
                         </div>
                       </label>
                     </div>
@@ -2047,9 +2033,6 @@ export default function EventFormBuilderModal({
                   <ShieldCheck className="w-4 h-4 text-[#FF6B00]" />
                   <span>Required Teammate Details</span>
                 </h3>
-                <p className="text-xs text-slate-500">
-                  Select which credentials the team lead must supply for each nominated team member:
-                </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                   {[
@@ -2085,9 +2068,6 @@ export default function EventFormBuilderModal({
                     <h3 className="text-sm font-bold text-slate-900">
                       Custom Application Questions
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Custom prompts, URLs, or abstract fields required during registration.
-                    </p>
                   </div>
                   <button
                     type="button"
@@ -2246,16 +2226,6 @@ export default function EventFormBuilderModal({
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-200/80 flex items-start gap-2 text-[11px] text-slate-700">
-                      <Link className="w-3.5 h-3.5 text-blue-600 flex-shrink-0 mt-0.5" />
-                      <span>
-                        <strong>Google Drive Link Only:</strong> Direct file upload is disabled.{' '}
-                        {isPaidEvent && Number(registrationFee) > 0
-                          ? 'Since an Initial Registration Fee applies, PPT Drive link submission will unlock for students only after the organizer or coordinator verifies their initial registration payment.'
-                          : 'Students will submit their Google Drive presentation link during registration.'}
-                      </span>
-                    </div>
-
                     {/* Official Demo PPT Template Upload */}
                     <div className="p-3.5 rounded-xl bg-orange-50/50 border border-orange-200/80 space-y-2">
                       <div className="flex items-center justify-between">
@@ -2267,9 +2237,6 @@ export default function EventFormBuilderModal({
                           Student Downloadable
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600">
-                        Upload a sample pitch deck or presentation outline (.pptx or .pdf). Students will be able to download this template directly during registration.
-                      </p>
 
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <input
@@ -2313,13 +2280,6 @@ export default function EventFormBuilderModal({
                         )}
                       </div>
                     </div>
-
-                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-start gap-2 text-[11px] text-slate-600">
-                      <Link className="w-3.5 h-3.5 text-blue-500 flex-shrink-0 mt-0.5" />
-                      <span>
-                        Make sure to remind students to set Google Drive sharing permission to &quot;Anyone with the link can view&quot;.
-                      </span>
-                    </div>
                   </div>
                 )}
               </div>
@@ -2329,14 +2289,9 @@ export default function EventFormBuilderModal({
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <UtensilsCrossed className="w-4 h-4 text-[#FF6B00]" />
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        Food Passes & Meal Distribution
-                      </h3>
-                      <p className="text-[11px] text-slate-500">
-                        Define meal schedules (Breakfast, Lunch, Dinner). Dynamic passes and QR tokens will be generated only for confirmed & paid teams.
-                      </p>
-                    </div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Food Passes & Meal Distribution
+                    </h3>
                   </div>
                   <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
                     <input
@@ -2428,14 +2383,9 @@ export default function EventFormBuilderModal({
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <Bot className="w-4 h-4 text-[#FF6B00]" />
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        Campus AI Event Assistant
-                      </h3>
-                      <p className="text-[11px] text-slate-500">
-                        Enables 24/7 AI chat answering student queries regarding venue, rules, prizes, and submission guidelines.
-                      </p>
-                    </div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Campus AI Event Assistant
+                    </h3>
                   </div>
                   <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
                     <input
@@ -2497,14 +2447,9 @@ export default function EventFormBuilderModal({
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                   <div className="flex items-center gap-2">
                     <IndianRupee className="w-4 h-4 text-[#FF6B00]" />
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        Event Budget & Spending Caps
-                      </h3>
-                      <p className="text-[11px] text-slate-500">
-                        Assign total authorized funding and categorical limits for this particular event.
-                      </p>
-                    </div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Event Budget & Spending Caps
+                    </h3>
                   </div>
                   {totalEventBudget > 0 && (
                     <span className={`text-xs font-mono font-bold px-2.5 py-1 rounded-md ${
