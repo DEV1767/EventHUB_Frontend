@@ -225,34 +225,48 @@ export function AiThinkingBubble({ stages = DEFAULT_AI_STAGES, statusText = '', 
   const label = statusText || stageLabel;
 
   return (
-    <div className="flex items-start animate-view-fade" role="status" aria-live="polite">
+    <div className="flex items-start gap-2 animate-view-fade" role="status" aria-live="polite">
       <div
-        className={`inline-flex items-center gap-3.5 bg-white border border-slate-100 rounded-full shadow-[0_2px_12px_rgba(15,23,42,0.05)] ${
-          compact ? 'pl-2.5 pr-4 py-2' : 'pl-3 pr-5 py-2.5'
+        className={`eh-ai-shimmer border border-orange-200/80 rounded-2xl rounded-bl-xs shadow-xs ${
+          compact ? 'px-3.5 py-2.5' : 'px-4 py-3'
         }`}
       >
-        {/* Glossy animated orange orb matching reference */}
-        <span className="relative flex items-center justify-center flex-shrink-0 w-7 h-7 sm:w-8 sm:h-8">
-          <span
-            className="absolute inset-0 rounded-full bg-[#FF5A00]/25 blur-sm animate-pulse motion-reduce:animate-none"
-            aria-hidden="true"
-          />
-          <span
-            className="relative w-full h-full rounded-full eh-ai-orb overflow-hidden"
-            aria-hidden="true"
-          >
-            <span className="absolute inset-0 rounded-full eh-ai-orb-inner motion-reduce:animate-none" />
-            <span className="absolute top-1 left-1.5 w-2.5 h-1.5 rounded-full bg-white/70 blur-[0.5px] -rotate-25" />
+        <div className="flex items-center gap-2.5">
+          <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-orange-100 text-[#FF6B00] flex-shrink-0">
+            <span className="absolute inset-0 rounded-full bg-orange-400/25 animate-ping motion-reduce:animate-none" />
+            <Sparkles className="relative w-3.5 h-3.5" />
           </span>
-        </span>
 
-        {/* Smoothly transitioning clean gray-slate stage text */}
-        <span
-          key={label}
-          className="eh-ai-text-enter text-[13px] sm:text-sm font-normal text-slate-500 tracking-tight leading-none"
-        >
-          {label}
-        </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span key={label} className="text-xs font-bold text-slate-800 tracking-tight">
+                {label}
+              </span>
+              <span className="flex items-end gap-0.5 h-3 flex-shrink-0" aria-hidden="true">
+                <span className="w-0.5 h-full rounded-full bg-[#FF6B00] animate-eq-1" />
+                <span className="w-0.5 h-full rounded-full bg-amber-400 animate-eq-2" />
+                <span className="w-0.5 h-full rounded-full bg-[#FF6B00] animate-eq-3" />
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {!statusText && stages.length > 1 && (
+          <div className="flex items-center gap-1 mt-2 pl-8">
+            {stages.map((s, idx) => (
+              <span
+                key={typeof s === 'string' ? s : s.label}
+                className={`h-1 rounded-full transition-all duration-300 ${
+                  idx === stageIdx
+                    ? 'w-5 bg-[#FF6B00]'
+                    : idx < stageIdx
+                      ? 'w-2.5 bg-orange-300'
+                      : 'w-2.5 bg-slate-200'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

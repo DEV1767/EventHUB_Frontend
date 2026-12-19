@@ -4,6 +4,27 @@ const sentDedupeMap = new Map();
 const DEDUPE_WINDOW_MS = 2 * 60 * 1000;
 let isInitialized = false;
 let lastCapturedError = null;
+let hasServer500Issue = false;
+const triggerListeners = new Set();
+
+function notifyTriggerListeners() {
+  triggerListeners.forEach((cb) => {
+    try {
+      cb(hasServer500Issue);
+    } catch {}
+  });
+}
+
+export function subscribeServer500Issue(cb) {
+  triggerListeners.add(cb);
+  cb(hasServer500Issue);
+  return () => triggerListeners.delete(cb);
+}
+
+export function clearServer500Issue() {
+  hasServer500Issue = false;
+  notifyTriggerListeners();
+}
 
 function sanitizeText(val = '') {
   return String(val || '')
@@ -79,6 +100,11 @@ export function dispatchAutoError(details) {
     requestId: String(details?.requestId || '').slice(0, 120),
     capturedAt: new Date().toISOString(),
   };
+
+  if (httpStatus && httpStatus >= 500) {
+    hasServer500Issue = true;
+    notifyTriggerListeners();
+  }
 
   const fp = `${category}|${endpoint}|${httpStatus || ''}|${errMsg.slice(0, 100)}|${ctx.route}`;
   if (!shouldSendFingerprint(fp)) return;
