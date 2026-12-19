@@ -277,6 +277,7 @@ export default function App() {
 
   // Sync events (always public) and user profile/registrations (when authenticated)
   useEffect(() => {
+    if (!maintenanceState.checked || maintenanceState.active) return undefined;
     let isMounted = true;
 
     const loadBackendData = async () => {
@@ -341,7 +342,7 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [user?._id || user?.email]);
+  }, [user?._id || user?.email, maintenanceState.checked, maintenanceState.active]);
 
   // Keep active user session refreshed before short-lived accessToken expires
   useEffect(() => {
@@ -582,7 +583,7 @@ export default function App() {
               setUser(loggedInUser);
               setViewMode('dashboard');
               navigateToPath('/dashboard');
-              showAlert(`Welcome back, ${loggedInUser.name || 'User'}!`, 'success');
+              showAlert('Welcome back!', 'success');
             }}
           />
         </div>
@@ -746,23 +747,12 @@ export default function App() {
     );
   };
 
-  if (!maintenanceState.checked) {
-    return (
-      <div className="min-h-screen w-full bg-[#ECEEF2] flex items-center justify-center">
-        <div className="w-8 h-8 rounded-full border-4 border-[#FF6B00]/30 border-t-[#FF6B00] animate-spin" />
-      </div>
-    );
-  }
-
   if (maintenanceState.active) {
     return (
-      <>
-        <MaintenancePage
-          message={maintenanceState.message}
-          maintenanceUntil={maintenanceState.maintenanceUntil}
-        />
-        <ToastAlert alert={appAlert} onClose={() => setAppAlert(null)} />
-      </>
+      <MaintenancePage
+        message={maintenanceState.message}
+        maintenanceUntil={maintenanceState.maintenanceUntil}
+      />
     );
   }
 

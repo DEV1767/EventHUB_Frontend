@@ -107,26 +107,38 @@ export function ToastAlert({ alert, onClose }) {
   const type = alert.type || 'info';
   const styles = {
     success: {
-      wrap: 'bg-[#111827] text-white border-emerald-500/40',
-      icon: <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />,
+      wrap: 'bg-white/95 backdrop-blur-md text-[#111827] border-emerald-200 shadow-snow-xl',
+      icon: (
+        <span className="w-7 h-7 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center flex-shrink-0">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+        </span>
+      ),
     },
     error: {
-      wrap: 'bg-red-950 text-white border-red-500/50',
-      icon: <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />,
+      wrap: 'bg-white/95 backdrop-blur-md text-[#111827] border-red-200 shadow-snow-xl',
+      icon: (
+        <span className="w-7 h-7 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center flex-shrink-0">
+          <AlertCircle className="w-4 h-4 text-red-600" />
+        </span>
+      ),
     },
     info: {
-      wrap: 'bg-[#111827] text-white border-orange-500/40',
-      icon: <Info className="w-4 h-4 text-[#FF8A33] flex-shrink-0" />,
+      wrap: 'bg-white/95 backdrop-blur-md text-[#111827] border-orange-200 shadow-snow-xl',
+      icon: (
+        <span className="w-7 h-7 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center flex-shrink-0">
+          <Info className="w-4 h-4 text-[#FF6B00]" />
+        </span>
+      ),
     },
   };
 
   const current = styles[type] || styles.info;
 
   return (
-    <div className="fixed bottom-5 inset-x-4 z-[80] flex justify-center pointer-events-none">
+    <div className="fixed bottom-5 left-3 right-16 sm:inset-x-4 z-[80] flex justify-start sm:justify-center pointer-events-none">
       <div
         role="alert"
-        className={`pointer-events-auto w-auto max-w-[92vw] sm:max-w-lg px-4 py-2.5 rounded-2xl border shadow-2xl flex items-center gap-2.5 text-xs sm:text-[13px] font-semibold animate-view-fade ${current.wrap}`}
+        className={`pointer-events-auto w-auto max-w-full sm:max-w-lg px-3.5 py-2.5 rounded-2xl border flex items-center gap-2.5 text-xs sm:text-[13px] font-semibold animate-view-fade ${current.wrap}`}
       >
         {current.icon}
         <span className="leading-snug break-words min-w-0">{alert.message}</span>
@@ -135,7 +147,7 @@ export function ToastAlert({ alert, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Dismiss alert"
-            className="p-0.5 rounded-full hover:bg-white/15 text-white/70 hover:text-white transition-colors cursor-pointer flex-shrink-0"
+            className="p-1 rounded-full hover:bg-slate-100 text-slate-400 hover:text-[#111827] transition-colors cursor-pointer flex-shrink-0"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -267,28 +279,28 @@ export function BackendActivityIndicator() {
 
       {/* Single non-blocking floating notification for requests > 2.5s */}
       <div
-        className={`fixed top-3.5 inset-x-3 sm:inset-x-auto sm:top-4 sm:right-5 z-[95] flex justify-center sm:justify-end pointer-events-none transition-all duration-300 ease-out motion-reduce:transition-none ${
+        className={`fixed bottom-4 inset-x-3 sm:inset-x-auto sm:bottom-auto sm:top-4 sm:right-5 z-[95] flex justify-center sm:justify-end pointer-events-none transition-all duration-300 ease-out motion-reduce:transition-none ${
           isVisible
             ? 'opacity-100 translate-y-0 scale-100'
-            : 'opacity-0 -translate-y-2 scale-95'
+            : 'opacity-0 translate-y-2 sm:-translate-y-2 scale-95'
         }`}
         aria-hidden={!isVisible}
       >
         <div
           role="status"
-          className={`w-full max-w-[310px] px-3.5 py-2.5 rounded-2xl bg-[#111827]/95 text-white border border-[#FF6B00]/45 shadow-2xl backdrop-blur-md flex items-center gap-3 ${
+          className={`w-full max-w-[360px] sm:max-w-[310px] px-3.5 py-2.5 rounded-2xl bg-white/95 text-[#111827] border border-orange-200 shadow-snow-xl backdrop-blur-md flex items-center gap-3 ${
             isVisible ? 'pointer-events-auto' : 'pointer-events-none'
           }`}
         >
-          <span className="w-8 h-8 rounded-xl bg-[#FF6B00]/15 border border-[#FF6B00]/30 flex items-center justify-center flex-shrink-0">
-            <Loader2 className="w-4 h-4 text-[#FF8A33] animate-spin motion-reduce:animate-none" />
+          <span className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center flex-shrink-0">
+            <Loader2 className="w-4 h-4 text-[#FF6B00] animate-spin motion-reduce:animate-none" />
           </span>
 
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-extrabold tracking-tight leading-tight text-[#FF8A33]">
+            <div className="text-xs font-extrabold tracking-tight leading-tight text-[#FF6B00]">
               Hang tight!
             </div>
-            <p className="mt-0.5 text-[11.5px] text-slate-200 leading-snug">
+            <p className="mt-0.5 text-[11.5px] font-medium text-[#4B5563] leading-snug">
               We&apos;re getting things ready...
             </p>
           </div>
@@ -297,7 +309,7 @@ export function BackendActivityIndicator() {
             type="button"
             onClick={() => setDismissed(true)}
             aria-label="Dismiss loading notification"
-            className="p-1 rounded-full hover:bg-white/15 text-slate-400 hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+            className="p-1 rounded-full hover:bg-slate-100 text-slate-400 hover:text-[#111827] transition-colors flex-shrink-0 cursor-pointer"
           >
             <X className="w-3.5 h-3.5" />
           </button>
