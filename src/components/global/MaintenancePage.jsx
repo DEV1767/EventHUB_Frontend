@@ -52,30 +52,28 @@ export default function MaintenancePage({
 
   return (
     <div
-      className="min-h-screen w-full flex items-stretch sm:items-center justify-center p-0 sm:p-8 lg:p-12 relative overflow-hidden"
+      className="min-h-screen w-full bg-white relative overflow-hidden flex flex-col"
       style={{
-        background: 'linear-gradient(135deg, #FFF3E6 0%, #FFE6CC 45%, #FFD8B3 100%)',
         fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
       }}
     >
-      {/* Subtle EventHub orange ambient glows (desktop/tablet) */}
+      {/* Top EventHub orange accent bar */}
+      <div className="h-1.5 w-full bg-gradient-to-r from-[#FF6B00] via-[#FF8A33] to-[#EA5E00] flex-shrink-0" />
+
+      {/* Subtle EventHub orange ambient glows */}
       <div
-        className="hidden sm:block absolute -top-32 -left-32 w-96 h-96 rounded-full bg-[#FF6B00]/15 blur-3xl pointer-events-none"
+        className="absolute -top-36 -left-36 w-[420px] h-[420px] rounded-full bg-[#FF6B00]/10 blur-3xl pointer-events-none"
         aria-hidden="true"
       />
       <div
-        className="hidden sm:block absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-[#FF6B00]/20 blur-3xl pointer-events-none"
+        className="absolute -bottom-36 -right-36 w-[420px] h-[420px] rounded-full bg-[#FF6B00]/10 blur-3xl pointer-events-none"
         aria-hidden="true"
       />
 
-      <div className="relative w-full max-w-[1040px] min-h-screen sm:min-h-0 bg-white rounded-none sm:rounded-[28px] shadow-none sm:shadow-[0_28px_70px_rgba(255,107,0,0.16)] border-0 sm:border sm:border-orange-200/80 overflow-hidden flex flex-col">
-        {/* Top EventHub orange accent bar */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#FF6B00] via-[#FF8A33] to-[#EA5E00] flex-shrink-0" />
-
-        <div className="flex-1 flex flex-col justify-between px-5 pt-6 pb-8 sm:px-14 sm:pt-11 sm:pb-12">
-          <div>
-            {/* Header Row: EventHub Brand + Status Pill */}
-            <div className="flex flex-wrap items-center justify-between gap-4 mb-8 sm:mb-10">
+      <div className="relative z-10 w-full max-w-7xl mx-auto flex-1 flex flex-col justify-between px-5 pt-6 pb-8 sm:px-12 sm:pt-10 sm:pb-12 lg:px-16">
+        <div>
+          {/* Header Row: EventHub Brand + Status Pill */}
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-8 sm:mb-12">
             <div className="flex items-center gap-2.5">
               <img
                 src="/eventhub-logo.png"
@@ -155,13 +153,13 @@ export default function MaintenancePage({
 
           </div>
 
-          {/* Bottom-right Illustration */}
-          <div className="mt-10 sm:mt-4 flex justify-end pointer-events-none select-none">
-            <svg
-              viewBox="0 0 640 270"
-              className="w-full max-w-[580px] h-auto -mr-5 sm:-mr-14 -mb-8 sm:-mb-12"
-              aria-hidden="true"
-            >
+        {/* Bottom-right Illustration */}
+        <div className="mt-10 sm:mt-6 flex justify-end pointer-events-none select-none">
+          <svg
+            viewBox="0 0 640 270"
+            className="w-full max-w-[600px] lg:max-w-[660px] h-auto -mr-5 sm:-mr-12 lg:-mr-16 -mb-8 sm:-mb-12"
+            aria-hidden="true"
+          >
               {/* Faint background UI blocks */}
               <rect x="275" y="18" width="90" height="72" rx="12" fill="#FFF7ED" />
               <rect x="378" y="18" width="90" height="72" rx="12" fill="#FFF7ED" />
@@ -309,18 +307,17 @@ export default function MaintenancePage({
                   );
                 })}
               </g>
-              <rect
-                x="148"
-                y="156"
-                width="358"
-                height="22"
-                rx="4"
-                fill="none"
-                stroke="#FED7AA"
-                strokeWidth="1"
-              />
-            </svg>
-          </div>
+            <rect
+              x="148"
+              y="156"
+              width="358"
+              height="22"
+              rx="4"
+              fill="none"
+              stroke="#FED7AA"
+              strokeWidth="1"
+            />
+          </svg>
         </div>
       </div>
     </div>
