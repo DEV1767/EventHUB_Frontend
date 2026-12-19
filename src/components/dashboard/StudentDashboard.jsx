@@ -65,13 +65,14 @@ import {
   CreditCard,
   Share2,
   Trash2,
-  Copy
+  Copy,
+  Mail
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture, uploadIdCard } from '../../api/auth';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
 import { fetchAllEvents } from '../../api/events';
 import { fetchEventExpensesApi } from '../../api/expenses';
-import { fetchMyRegistrations, verifyQrCheckInApi, fetchEventTeamsApi } from '../../api/teams';
+import { fetchMyRegistrations, verifyQrCheckInApi, fetchEventTeamsApi, resendTeamHallPassApi } from '../../api/teams';
 import { fetchEventCoordinatorsApi } from '../../api/events';
 import ProfilePasswordCard from './ProfilePasswordCard';
 import ExportEventModal from './ExportEventModal';
@@ -304,6 +305,7 @@ export default function StudentDashboard({
   const [mentorsModalEvent, setMentorsModalEvent] = useState(null);
   const [qrScannerOpen, setQrScannerOpen] = useState(false);
   const [exportModalEvent, setExportModalEvent] = useState(null);
+  const [resendingPassTeamId, setResendingPassTeamId] = useState(null);
   const [copiedEventId, setCopiedEventId] = useState(null);
 
   const handleOpenEventDetails = (event) => {
@@ -1007,6 +1009,22 @@ export default function StudentDashboard({
     setCoordTeams((prev) =>
       prev.map((t) => (String(t._id || t.id) === updId ? { ...t, ...updatedTeam } : t))
     );
+  };
+
+  const handleResendCoordHallPass = async (cTeam) => {
+    const tid = cTeam?._id || cTeam?.id;
+    if (!tid || resendingPassTeamId) return;
+    setResendingPassTeamId(String(tid));
+    try {
+      const res = await resendTeamHallPassApi(tid);
+      const sentTo = res?.data?.sentTo || 'team leader email';
+      setUpdateFeedback(`Hall Pass resent to ${sentTo} for "${cTeam.teamName || cTeam.name || 'team'}".`);
+    } catch (err) {
+      setUpdateFeedback(err?.message || 'Failed to resend Hall Pass email.');
+    } finally {
+      setResendingPassTeamId(null);
+      setTimeout(() => setUpdateFeedback(''), 4000);
+    }
   };
 
   // Handle successful team registration
@@ -2408,7 +2426,7 @@ export default function StudentDashboard({
                           title="Verify team registration & final UPI payments"
                         >
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Verify Payments ({coordTeams.filter((t) => t.paymentStatus === 'pending' || t.finalPayment?.status === 'pending').length})</span>
+                          <span>Teams &amp; Payments ({coordTeams.filter((t) => t.paymentStatus === 'pending' || t.finalPayment?.status === 'pending').length})</span>
                         </button>
                         <button
                           type="button"
@@ -2436,10 +2454,10 @@ export default function StudentDashboard({
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
                           <div>
                             <h2 className="text-sm font-bold text-slate-900">
-                              Team Payment Verification ({currentCoordEvent.title})
+                              Registered Teams, Payments &amp; Hall Pass Emails ({currentCoordEvent.title})
                             </h2>
                             <p className="text-[11px] text-slate-500">
-                              Verify initial registration payments to unlock student PPT Drive uploads &amp; verify final selection fees for QR entry passes.
+                              Verify UPI payments, inspect team details, or resend a team&apos;s QR Hall Pass directly to their email.
                             </p>
                           </div>
                           <button
@@ -2537,6 +2555,18 @@ export default function StudentDashboard({
                                         <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
                                           Reg: {cTeam.registrationStatus || 'pending'}
                                         </span>
+                                        {cTeam.registrationStatus === 'confirmed' && (
+                                          <button
+                                            type="button"
+                                            disabled={resendingPassTeamId === cKey}
+                                            onClick={() => handleResendCoordHallPass(cTeam)}
+                                            title="Resend Hall Pass QR & Registration ID to team leader's email"
+                                            className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                                          >
+                                            <Mail className="w-3.5 h-3.5" />
+                                            <span>{resendingPassTeamId === cKey ? 'Sending...' : 'Resend Hall Pass'}</span>
+                                          </button>
+                                        )}
                                         <button
                                           type="button"
                                           onClick={() =>

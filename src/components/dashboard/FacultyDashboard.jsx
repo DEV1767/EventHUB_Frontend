@@ -83,7 +83,7 @@ import {
 } from '../../api/expenses';
 import { fetchAllEvents, deleteEventApi, preloadEventDataApi } from '../../api/events';
 import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
-import { fetchEventTeamsApi, fetchTeamWinnerBankApi } from '../../api/teams';
+import { fetchEventTeamsApi, fetchTeamWinnerBankApi, resendTeamHallPassApi } from '../../api/teams';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
 export default function FacultyDashboard({
@@ -172,6 +172,7 @@ export default function FacultyDashboard({
   const [facultyScannerOpen, setFacultyScannerOpen] = useState(false);
   const [preloadingEventId, setPreloadingEventId] = useState(null);
   const [toastNotice, setToastNotice] = useState('');
+  const [resendingPassTeamId, setResendingPassTeamId] = useState(null);
   const [copiedEventId, setCopiedEventId] = useState(null);
 
   const handleShareEvent = async (e, ev) => {
@@ -2250,6 +2251,33 @@ export default function FacultyDashboard({
                               <span className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
                                 {team.registrationNumber || 'REG-CONFIRMED'}
                               </span>
+                              {team.registrationStatus === 'confirmed' && (
+                                <button
+                                  type="button"
+                                  disabled={resendingPassTeamId === teamKey}
+                                  onClick={async () => {
+                                    const tid = team?._id || team?.id;
+                                    if (!tid || resendingPassTeamId) return;
+                                    setResendingPassTeamId(teamKey);
+                                    try {
+                                      const res = await resendTeamHallPassApi(tid);
+                                      setToastNotice(
+                                        `Hall Pass emailed to ${res?.data?.sentTo || 'team leader'} for "${team.teamName || team.name || 'team'}".`
+                                      );
+                                    } catch (err) {
+                                      setToastNotice(err?.message || 'Failed to resend Hall Pass email.');
+                                    } finally {
+                                      setResendingPassTeamId(null);
+                                      setTimeout(() => setToastNotice(''), 4000);
+                                    }
+                                  }}
+                                  title="Resend QR Hall Pass to team leader's email"
+                                  className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                                >
+                                  <Mail className="w-3.5 h-3.5" />
+                                  <span>{resendingPassTeamId === teamKey ? 'Sending...' : 'Resend Pass'}</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() =>

@@ -291,3 +291,18 @@ export async function verifyFinalPaymentApi(teamId, { status }) {
   });
   return handleResponse(response);
 }
+
+/**
+ * Resend confirmed QR Hall Pass email to the team leader (/api/v1/teams/:teamId/resend-hall-pass)
+ */
+export async function resendTeamHallPassApi(teamId) {
+  const response = await fetch(`${BASE_URL}/${teamId}/resend-hall-pass`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
