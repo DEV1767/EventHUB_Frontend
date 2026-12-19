@@ -10,7 +10,10 @@ import {
   RotateCcw,
   Utensils,
   CheckSquare,
-  Square
+  Square,
+  Upload,
+  Zap,
+  Users
 } from 'lucide-react';
 import { verifyQrCheckInApi, claimMealPassApi, fetchMealStatsApi, toggleMealSlotApi } from '../../api/teams';
 import { preloadEventDataApi } from '../../api/events';
@@ -58,6 +61,8 @@ export default function QrCheckInModal({
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(null);
   const [facingMode, setFacingMode] = useState('environment'); // 'environment' | 'user'
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const [manualInput, setManualInput] = useState('');
   const [isVerifying, setIsVerifying] = useState(false);
   const [verificationResult, setVerificationResult] = useState(null);
@@ -84,6 +89,7 @@ export default function QrCheckInModal({
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const fileInputRef = useRef(null);
   const streamRef = useRef(null);
   const scanIntervalRef = useRef(null);
   const isVerifyingRef = useRef(false);
@@ -205,6 +211,11 @@ export default function QrCheckInModal({
       }
 
       streamRef.current = stream;
+      const videoTrack = stream.getVideoTracks?.()[0];
+      const capabilities = videoTrack?.getCapabilities?.();
+      setTorchSupported(Boolean(capabilities?.torch));
+      setTorchOn(false);
+
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         setCameraActive(true);
@@ -244,6 +255,8 @@ export default function QrCheckInModal({
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
+    setTorchSupported(false);
+    setTorchOn(false);
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
@@ -283,6 +296,9 @@ export default function QrCheckInModal({
       const now = Date.now();
       if (cleaned !== lastScanRef.current.code || now - lastScanRef.current.at > 3500) {
         lastScanRef.current = { code: cleaned, at: now };
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(60);
+        }
         handleVerifyPass(cleaned);
       }
     };
@@ -414,6 +430,7 @@ export default function QrCheckInModal({
               '',
             department: teamData.department || 'CAMPUS',
             membersCount: teamData.members?.length || 1,
+            members: Array.isArray(teamData.members) ? teamData.members : [],
             alreadyCheckedIn: res?.data?.alreadyCheckedIn || false,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           };
@@ -529,6 +546,55 @@ export default function QrCheckInModal({
   };
 
   if (!isOpen) return null;
+
+  const handleToggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks?.()[0];
+    if (!track?.applyConstraints) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next }] });
+      setTorchOn(next);
+    } catch {
+      setTorchSupported(false);
+    }
+  };
+
+  const handleQrImageUpload = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = canvasRef.current || document.createElement('canvas');
+        const maxDim = 1024;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const decoded = jsQR(imageData.data, canvas.width, canvas.height, {
+          inversionAttempts: 'attemptBoth',
+        });
+        if (decoded?.data) {
+          handleVerifyPass(decoded.data);
+        } else {
+          setVerificationResult({
+            success: false,
+            purpose: scanConfigRef.current.purpose,
+            ticketId: '',
+            message: 'No readable QR code found in the selected image.',
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          });
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
 
   const resetForScan = () => {
     setVerificationResult(null);
@@ -647,7 +713,7 @@ export default function QrCheckInModal({
             )}
           </div>
 
-          <div className="inline-flex bg-white p-0.5 rounded-lg border border-slate-200">
+          <div className="inline-flex bg-white p-0.5 rounded-lg border border-slate-200 ml-auto">
             <button
               type="button"
               onClick={() => setScanMode('camera')}
@@ -666,15 +732,24 @@ export default function QrCheckInModal({
               }`}
             >
               <Search className="w-3.5 h-3.5" />
-              <span>Manual ID</span>
+              <span>Manual</span>
             </button>
           </div>
         </div>
 
+        {/* Hidden QR Image Upload Input */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleQrImageUpload}
+          className="hidden"
+        />
+
         {/* Body */}
-        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3.5">
           {scanMode === 'camera' ? (
-            <div className="relative rounded-xl overflow-hidden bg-slate-900 border border-slate-800 flex items-center justify-center min-h-[240px]">
+            <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center min-h-[240px]">
               <video
                 ref={videoRef}
                 autoPlay
@@ -685,35 +760,82 @@ export default function QrCheckInModal({
 
               {cameraActive ? (
                 <>
+                  {/* Clean corner-bracket scan target */}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="w-48 h-48 border-2 border-[#FF6B00]/80 rounded-xl relative shadow-[0_0_0_9999px_rgba(15,23,42,0.35)]" />
+                    <div className="w-48 h-48 relative rounded-2xl shadow-[0_0_0_9999px_rgba(2,6,23,0.45)]">
+                      <span className="absolute top-0 left-0 w-6 h-6 border-t-[3px] border-l-[3px] border-[#FF6B00] rounded-tl-xl" />
+                      <span className="absolute top-0 right-0 w-6 h-6 border-t-[3px] border-r-[3px] border-[#FF6B00] rounded-tr-xl" />
+                      <span className="absolute bottom-0 left-0 w-6 h-6 border-b-[3px] border-l-[3px] border-[#FF6B00] rounded-bl-xl" />
+                      <span className="absolute bottom-0 right-0 w-6 h-6 border-b-[3px] border-r-[3px] border-[#FF6B00] rounded-br-xl" />
+                    </div>
                   </div>
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/75 text-[11px] font-medium text-white">
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/80 text-[11px] font-medium text-white backdrop-blur-xs">
                     <span className={`w-2 h-2 rounded-full ${isVerifying ? 'bg-amber-400 animate-ping' : 'bg-emerald-400'}`} />
-                    <span>{isVerifying ? 'Checking pass...' : 'Ready to scan'}</span>
+                    <span>{isVerifying ? 'Verifying pass...' : 'Point at QR pass'}</span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setFacingMode((p) => (p === 'environment' ? 'user' : 'environment'))}
-                    className="absolute top-2.5 right-2.5 p-2 rounded-lg bg-slate-900/75 text-white hover:bg-slate-900 cursor-pointer"
-                    title="Switch Camera"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
+                  <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                    {torchSupported && (
+                      <button
+                        type="button"
+                        onClick={handleToggleTorch}
+                        className={`p-2 rounded-lg backdrop-blur-xs cursor-pointer transition-colors ${
+                          torchOn ? 'bg-[#FF6B00] text-white' : 'bg-slate-900/80 text-white hover:bg-slate-900'
+                        }`}
+                        title="Toggle Flashlight"
+                      >
+                        <Zap className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="p-2 rounded-lg bg-slate-900/80 text-white hover:bg-slate-900 backdrop-blur-xs cursor-pointer"
+                      title="Upload QR Image"
+                    >
+                      <Upload className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setFacingMode((p) => (p === 'environment' ? 'user' : 'environment'))}
+                      className="p-2 rounded-lg bg-slate-900/80 text-white hover:bg-slate-900 backdrop-blur-xs cursor-pointer"
+                      title="Switch Camera"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  </div>
                 </>
               ) : (
-                <div className="p-6 text-center space-y-2.5 text-slate-300">
-                  <Camera className="w-10 h-10 mx-auto text-slate-500" />
-                  <p className="text-xs text-slate-400 max-w-xs mx-auto">
-                    {cameraError || 'Camera paused. Click below to start scanning.'}
+                <div className="p-6 text-center space-y-3 text-slate-300">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto">
+                    <Camera className="w-5 h-5 text-slate-400" />
+                  </div>
+                  <p className="text-xs text-slate-300 max-w-xs mx-auto leading-relaxed">
+                    {cameraError || 'Camera paused. Start camera, upload a QR image, or enter ID manually.'}
                   </p>
-                  <button
-                    type="button"
-                    onClick={startCamera}
-                    className="px-4 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold cursor-pointer"
-                  >
-                    Start Camera
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={startCamera}
+                      className="px-3.5 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Retry Camera
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>Upload QR</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setScanMode('manual')}
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                      Manual ID
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -855,7 +977,7 @@ export default function QrCheckInModal({
           {/* GATE ENTRY RESULT CARD */}
           {verificationResult && (
             <div
-              className={`p-4 rounded-xl border ${
+              className={`p-4 rounded-2xl border space-y-3 ${
                 verificationResult.success
                   ? verificationResult.alreadyCheckedIn
                     ? 'bg-amber-50 border-amber-200'
@@ -864,43 +986,77 @@ export default function QrCheckInModal({
               }`}
             >
               {verificationResult.success ? (
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <CheckCircle2
-                      className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
-                        verificationResult.alreadyCheckedIn ? 'text-amber-600' : 'text-emerald-600'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-sm font-bold text-slate-900">{verificationResult.teamName}</h3>
-                        <span
-                          className={`text-[10.5px] font-mono px-2 py-0.5 rounded font-semibold ${
-                            verificationResult.alreadyCheckedIn
-                              ? 'bg-amber-200 text-amber-900'
-                              : 'bg-emerald-200 text-emerald-900'
-                          }`}
-                        >
-                          {verificationResult.alreadyCheckedIn ? 'Already Checked In' : 'Checked In ✓'}
-                        </span>
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <CheckCircle2
+                        className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
+                          verificationResult.alreadyCheckedIn ? 'text-amber-600' : 'text-emerald-600'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-sm font-bold text-slate-900">{verificationResult.teamName}</h3>
+                          <span
+                            className={`text-[10.5px] font-mono px-2 py-0.5 rounded-full font-semibold ${
+                              verificationResult.alreadyCheckedIn
+                                ? 'bg-amber-200 text-amber-900'
+                                : 'bg-emerald-200 text-emerald-900'
+                            }`}
+                          >
+                            {verificationResult.alreadyCheckedIn ? 'Already Checked In' : 'Checked In ✓'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-600 mt-1">
+                          {verificationResult.ticketId} • Lead: {verificationResult.leadName} •{' '}
+                          {verificationResult.membersCount} Members
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-600 mt-1">
-                        {verificationResult.ticketId} • Lead: {verificationResult.leadName} •{' '}
-                        {verificationResult.membersCount} Members
-                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={resetForScan}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 flex-shrink-0 cursor-pointer"
+                    >
+                      Scan Next
+                    </button>
+                  </div>
+
+                  {Array.isArray(verificationResult.members) && verificationResult.members.length > 0 && (
+                    <div className="bg-white/90 rounded-xl border border-slate-200/80 p-2.5 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 uppercase tracking-wide">
+                        <Users className="w-3.5 h-3.5 text-[#FF6B00]" />
+                        <span>Team Roster ({verificationResult.members.length})</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {verificationResult.members.map((m, idx) => (
+                          <span
+                            key={m._id || m.email || idx}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-medium"
+                          >
+                            {m.name || m.fullName || m.email || `Member ${idx + 1}`}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex items-start justify-between gap-2.5 text-xs text-red-800">
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold">Verification Failed</p>
+                      <p className="text-red-700 mt-0.5">{verificationResult.message}</p>
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono text-slate-500 flex-shrink-0">
-                    {verificationResult.timestamp}
-                  </span>
-                </div>
-              ) : (
-                <div className="flex items-start gap-2.5 text-xs text-red-800">
-                  <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold">Verification Failed</p>
-                    <p className="text-red-700 mt-0.5">{verificationResult.message}</p>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={resetForScan}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-red-200 text-[11px] font-semibold text-red-700 hover:bg-red-100 flex-shrink-0 cursor-pointer"
+                  >
+                    Retry
+                  </button>
                 </div>
               )}
             </div>
@@ -923,21 +1079,6 @@ export default function QrCheckInModal({
               ))}
             </div>
           )}
-        </div>
-
-        {/* Minimal Footer */}
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-500">
-          <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${redisReady ? 'bg-emerald-500' : 'bg-slate-300'}`} />
-            <span>{redisReady ? 'Redis cache active' : 'Live verification'}</span>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
-          >
-            Close
-          </button>
         </div>
       </div>
     </div>
