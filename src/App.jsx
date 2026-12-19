@@ -252,6 +252,7 @@ export default function App() {
             meRes.status === 'rejected' && meRes.reason?.statusCode === 401;
 
           if (isMounted && isSessionExpired) {
+            setAuthToken('', '');
             try {
               localStorage.removeItem('eventhub_user');
             } catch {}

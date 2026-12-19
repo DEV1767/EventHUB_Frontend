@@ -7,21 +7,63 @@ import { getApiBaseUrl } from './config';
 
 const BASE_URL = getApiBaseUrl('users');
 
+const ACCESS_STORAGE_KEY = 'eventhub_session_access';
+const REFRESH_STORAGE_KEY = 'eventhub_session_refresh';
+let inMemoryAccessToken = '';
+let inMemoryRefreshToken = '';
+
 export function getAuthToken() {
+  if (inMemoryAccessToken) return inMemoryAccessToken;
+  try {
+    const saved = typeof window !== 'undefined' ? window.sessionStorage.getItem(ACCESS_STORAGE_KEY) : '';
+    if (saved) {
+      inMemoryAccessToken = saved;
+      return saved;
+    }
+  } catch {}
   return '';
 }
 
-export function setAuthToken() {
-  // Tokens are managed securely via HTTP cookies (accessToken and refreshToken)
+export function getRefreshToken() {
+  if (inMemoryRefreshToken) return inMemoryRefreshToken;
   try {
+    const saved = typeof window !== 'undefined' ? window.sessionStorage.getItem(REFRESH_STORAGE_KEY) : '';
+    if (saved) {
+      inMemoryRefreshToken = saved;
+      return saved;
+    }
+  } catch {}
+  return '';
+}
+
+export function setAuthToken(accessToken = '', refreshToken = null) {
+  inMemoryAccessToken = typeof accessToken === 'string' ? accessToken.trim() : '';
+  if (refreshToken !== null) {
+    inMemoryRefreshToken = typeof refreshToken === 'string' ? refreshToken.trim() : '';
+  }
+  try {
+    if (typeof window !== 'undefined') {
+      if (inMemoryAccessToken) {
+        window.sessionStorage.setItem(ACCESS_STORAGE_KEY, inMemoryAccessToken);
+      } else {
+        window.sessionStorage.removeItem(ACCESS_STORAGE_KEY);
+      }
+      if (refreshToken !== null) {
+        if (inMemoryRefreshToken) {
+          window.sessionStorage.setItem(REFRESH_STORAGE_KEY, inMemoryRefreshToken);
+        } else {
+          window.sessionStorage.removeItem(REFRESH_STORAGE_KEY);
+        }
+      }
+    }
     localStorage.removeItem('eventhub_token');
     localStorage.removeItem('token');
   } catch {}
 }
 
 export function getAuthHeaders() {
-  // Authentication is managed via HTTP cookies automatically sent with credentials: 'include'
-  return {};
+  const token = getAuthToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 /**
@@ -143,28 +185,36 @@ export async function loginUser(credentials) {
     }),
   });
 
-  // Tokens are managed exclusively via HTTP cookies (accessToken and refreshToken)
-  setAuthToken();
+  // Store session-scoped Bearer fallback alongside HttpOnly cookies so cross-site LB auth never fails
+  setAuthToken(res?.data?.accessToken || '', res?.data?.refreshToken || '');
   return res;
 }
 
 let refreshPromise = null;
 
 /**
- * Silently refreshes accessToken cookie using the httpOnly refreshToken cookie.
+ * Silently refreshes accessToken cookie/token using the httpOnly refreshToken cookie or session fallback.
  */
 export async function refreshAuthSession() {
   if (!refreshPromise) {
+    const rt = getRefreshToken();
     refreshPromise = safeFetch(`${BASE_URL}/refresh-token`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       credentials: 'include',
-      body: JSON.stringify({}),
-    }).finally(() => {
-      refreshPromise = null;
-    });
+      body: JSON.stringify(rt ? { refreshToken: rt } : {}),
+    })
+      .then((res) => {
+        if (res?.data?.accessToken || res?.data?.refreshToken) {
+          setAuthToken(res?.data?.accessToken || '', res?.data?.refreshToken || '');
+        }
+        return res;
+      })
+      .finally(() => {
+        refreshPromise = null;
+      });
   }
   return refreshPromise;
 }
@@ -177,6 +227,9 @@ export async function getCurrentUser() {
   try {
     return await safeFetch(`${BASE_URL}/me`, {
       method: 'GET',
+      headers: {
+        ...getAuthHeaders(),
+      },
       credentials: 'include',
     });
   } catch (err) {
@@ -184,6 +237,9 @@ export async function getCurrentUser() {
       await refreshAuthSession();
       return safeFetch(`${BASE_URL}/me`, {
         method: 'GET',
+        headers: {
+          ...getAuthHeaders(),
+        },
         credentials: 'include',
       });
     }
@@ -258,7 +314,7 @@ export async function logoutUser() {
   } catch (err) {
     console.warn('Backend logout warning:', err.message);
   } finally {
-    setAuthToken();
+    setAuthToken('', '');
     try {
       localStorage.removeItem('eventhub_user');
       localStorage.removeItem('user');

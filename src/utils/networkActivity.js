@@ -4,6 +4,7 @@ import {
   getBackendOriginPool,
   switchToNextBackendOrigin,
 } from '../api/config';
+import { getAuthToken } from '../api/auth';
 
 let activeTotal = 0;
 let activeMutations = 0;
@@ -83,9 +84,33 @@ function getRetryFailoverUrl(urlStr, method) {
   return `${nextOrigin}${urlStr.slice(matchedOrigin.length)}`;
 }
 
+function isBackendApiUrl(url) {
+  if (!url) return false;
+  const configuredApiUrl = import.meta.env.VITE_API_URL || '';
+  const pool = getBackendOriginPool();
+  return (
+    url.includes('/api/') ||
+    (configuredApiUrl && url.startsWith(configuredApiUrl)) ||
+    pool.some((origin) => url.startsWith(origin))
+  );
+}
+
+function attachAuthHeaderIfMissing(init, url) {
+  if (!isBackendApiUrl(url)) return init;
+  const token = getAuthToken();
+  if (!token) return init;
+  const nextInit = { ...(init || {}) };
+  const headers = new Headers(nextInit.headers || undefined);
+  if (!headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  nextInit.headers = headers;
+  return nextInit;
+}
+
 /**
  * Installs a single idempotent wrapper around window.fetch so every backend
- * API call automatically triggers the global loading animation.
+ * API call automatically triggers the global loading animation and injects Bearer auth.
  */
 export function initBackendActivityTracker() {
   if (typeof window === 'undefined' || isPatched || typeof window.fetch !== 'function') {
@@ -95,14 +120,16 @@ export function initBackendActivityTracker() {
   const originalFetch = window.fetch.bind(window);
 
   window.fetch = async (input, init = undefined) => {
-    if (!isBackendApiRequest(input)) {
-      return originalFetch(input, init);
-    }
-
     const rawUrl = typeof input === 'string' ? input : (input?.url || '');
     const routedUrl = typeof input === 'string' ? resolveCurrentPooledUrl(rawUrl) : input;
+    const authInit = attachAuthHeaderIfMissing(init, rawUrl);
+
+    if (!isBackendApiRequest(input)) {
+      return originalFetch(routedUrl, authInit);
+    }
+
     const method = (
-      init?.method ||
+      authInit?.method ||
       (input && typeof input === 'object' && input.method) ||
       'GET'
     ).toUpperCase();
@@ -116,11 +143,11 @@ export function initBackendActivityTracker() {
     notifyListeners();
 
     try {
-      const response = await originalFetch(routedUrl, init);
+      const response = await originalFetch(routedUrl, authInit);
       if ([502, 503, 504].includes(response.status) && typeof routedUrl === 'string') {
         const fallbackUrl = getRetryFailoverUrl(routedUrl, method);
         if (fallbackUrl) {
-          return await originalFetch(fallbackUrl, init);
+          return await originalFetch(fallbackUrl, authInit);
         }
       }
       return response;
@@ -128,7 +155,7 @@ export function initBackendActivityTracker() {
       if (typeof routedUrl === 'string') {
         const fallbackUrl = getRetryFailoverUrl(routedUrl, method);
         if (fallbackUrl) {
-          return await originalFetch(fallbackUrl, init);
+          return await originalFetch(fallbackUrl, authInit);
         }
       }
       throw err;
