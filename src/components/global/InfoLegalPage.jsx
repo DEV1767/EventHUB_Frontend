@@ -73,13 +73,50 @@ const FOUNDERS_AND_TEAM = [
   },
 ];
 
+function TeamActionLinks({ member, compact = false }) {
+  const linkClass = compact
+    ? 'inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-white hover:bg-[#0A66C2] text-[#111827] hover:text-white border border-slate-200 hover:border-[#0A66C2] text-[11px] font-bold transition-colors shadow-2xs'
+    : 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#0A66C2] text-[#111827] hover:text-white border border-slate-200 hover:border-[#0A66C2] text-xs font-bold transition-colors shadow-2xs';
+  const portfolioClass = compact
+    ? 'inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#FF6B00] hover:bg-[#E65100] text-white text-[11px] font-bold transition-colors shadow-xs'
+    : 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FF6B00] hover:bg-[#E65100] text-white text-xs font-bold transition-colors shadow-xs';
+  const iconSize = compact ? 11 : 12;
+
+  return (
+    <>
+      {member.linkedinUrl && (
+        <a
+          href={member.linkedinUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}
+        >
+          <span>LinkedIn</span>
+          <ExternalLink size={iconSize} />
+        </a>
+      )}
+      {member.portfolioUrl && (
+        <a
+          href={member.portfolioUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={portfolioClass}
+        >
+          <span>Portfolio</span>
+          <Globe size={iconSize} />
+        </a>
+      )}
+    </>
+  );
+}
+
 function TeamMemberCard({ member }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   return (
-    <div className="p-4 sm:p-5 rounded-2xl flex flex-col items-center text-center justify-between gap-4 hover:bg-[#FFF9F3]/80 transition-colors">
-      <div className="flex flex-col items-center space-y-3">
-        <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full p-1 bg-white border-2 border-orange-200 shadow-snow flex-shrink-0 overflow-hidden">
+    <div className="py-4 px-1.5 sm:p-5 rounded-2xl flex flex-row sm:flex-col items-center text-left sm:text-center justify-start sm:justify-between gap-4 hover:bg-[#FFF9F3]/80 transition-colors">
+      <div className="flex flex-row sm:flex-col items-center gap-3.5 sm:gap-0 sm:space-y-3 flex-1 min-w-0">
+        <div className="w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28 rounded-full p-1 bg-white border-2 border-orange-200 shadow-snow flex-shrink-0 overflow-hidden">
           {member.photoUrl && !imgFailed ? (
             <img
               src={member.photoUrl}
@@ -94,40 +131,23 @@ function TeamMemberCard({ member }) {
           )}
         </div>
 
-        <div className="space-y-1">
-          <h3 className="text-lg font-extrabold text-[#111827]">{member.name}</h3>
-          <p className="text-xs font-bold text-[#FF6B00]">{member.role}</p>
-          <p className="text-xs font-semibold text-[#4B5563] inline-flex items-center justify-center gap-1 pt-0.5">
+        <div className="space-y-0.5 sm:space-y-1 flex-1 min-w-0">
+          <h3 className="text-base sm:text-lg font-extrabold text-[#111827] leading-tight">{member.name}</h3>
+          <p className="text-xs font-bold text-[#FF6B00] leading-snug">{member.role}</p>
+          <p className="text-[11px] sm:text-xs font-semibold text-[#4B5563] inline-flex items-center sm:justify-center gap-1 pt-0.5">
             <Building2 size={12} className="text-[#FF6B00] flex-shrink-0" />
             <span>{member.college}</span>
           </p>
-          <p className="text-[11px] text-[#6B7280]">{member.focus}</p>
+          <p className="text-[11px] text-[#6B7280] leading-snug">{member.focus}</p>
+
+          <div className="flex sm:hidden flex-wrap items-center gap-2 pt-2">
+            <TeamActionLinks member={member} compact />
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-        {member.linkedinUrl && (
-          <a
-            href={member.linkedinUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white hover:bg-[#0A66C2] text-[#111827] hover:text-white border border-slate-200 hover:border-[#0A66C2] text-xs font-bold transition-colors shadow-2xs"
-          >
-            <span>LinkedIn</span>
-            <ExternalLink size={12} />
-          </a>
-        )}
-        {member.portfolioUrl && (
-          <a
-            href={member.portfolioUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FF6B00] hover:bg-[#E65100] text-white text-xs font-bold transition-colors shadow-xs"
-          >
-            <span>Portfolio</span>
-            <Globe size={12} />
-          </a>
-        )}
+      <div className="hidden sm:flex flex-wrap items-center justify-center gap-2 pt-1">
+        <TeamActionLinks member={member} />
       </div>
     </div>
   );
@@ -318,7 +338,7 @@ export default function InfoLegalPage({
       <main className="flex-1 py-6 sm:py-12">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {activeKey === 'about' ? (
-            <div className="space-y-12 sm:space-y-16 pt-2">
+            <div className="space-y-8 sm:space-y-16 pt-2">
               {/* Open Editorial Hero Section */}
               <div className="text-center max-w-3xl mx-auto space-y-4 sm:space-y-5">
                 <h1 className="text-2xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-[#111827] leading-[1.15]">
@@ -365,7 +385,7 @@ export default function InfoLegalPage({
               </div>
 
               {/* Clean Team Band */}
-              <div className="border-t border-orange-200/60 pt-10 sm:pt-12 space-y-8">
+              <div className="border-t border-orange-200/60 pt-8 sm:pt-12 space-y-6 sm:space-y-8">
                 <div className="text-center max-w-2xl mx-auto space-y-2">
                   <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-[#FF6B00] border border-orange-200/80 text-xs font-extrabold uppercase tracking-wider shadow-2xs">
                     <Heart size={13} className="fill-[#FF6B00]" />
@@ -379,7 +399,7 @@ export default function InfoLegalPage({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y divide-orange-200/50 sm:divide-y-0 gap-0 sm:gap-6">
                   {FOUNDERS_AND_TEAM.map((member) => (
                     <TeamMemberCard key={member.name} member={member} />
                   ))}

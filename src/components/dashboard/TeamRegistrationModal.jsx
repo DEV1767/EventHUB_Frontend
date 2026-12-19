@@ -32,13 +32,17 @@ export default function TeamRegistrationModal({
 }) {
   if (!isOpen || !event) return null;
 
-  // Team size constraints
-  const minMembers = event.teamSize?.min || 2;
-  const maxMembers = event.teamSize?.max || 4;
+  // Team size / Individual mode constraints
+  const sourceEv = event?.raw || event;
+  const isIndividualEvent =
+    String(event?.participationType || sourceEv?.participationType || '').toLowerCase() === 'individual' ||
+    Number(event?.teamSize?.max ?? sourceEv?.teamSize?.max) === 1;
+  const minMembers = isIndividualEvent ? 1 : (Number(event.teamSize?.min ?? sourceEv?.teamSize?.min) || 2);
+  const maxMembers = isIndividualEvent ? 1 : (Number(event.teamSize?.max ?? sourceEv?.teamSize?.max) || 4);
 
   const [teamName, setTeamName] = useState('');
-  const sourceEv = event?.raw || event;
   const formConfig = event?.formConfiguration || sourceEv?.formConfiguration || {};
+  const requireTeammateUsn = formConfig?.requireUsn !== false;
   const submissionSettings = event?.submissionSettings || sourceEv?.submissionSettings || {};
   const facultyTracks =
     formConfig?.collectDomainTrack && Array.isArray(formConfig?.tracks)
@@ -74,16 +78,20 @@ export default function TeamRegistrationModal({
   const [transactionId, setTransactionId] = useState('');
   const [paymentScreenshotFile, setPaymentScreenshotFile] = useState(null);
 
-  // Teammates state (Member #2 onwards)
-  const [members, setMembers] = useState([
-    {
-      name: '',
-      email: '',
-      usn: '',
-      department: 'AIML',
-      role: 'Team Member',
-    },
-  ]);
+  // Teammates state (Member #2 onwards; empty for Solo/Individual events)
+  const [members, setMembers] = useState(() =>
+    isIndividualEvent
+      ? []
+      : [
+          {
+            name: '',
+            email: '',
+            usn: '',
+            department: 'AIML',
+            role: 'Team Member',
+          },
+        ]
+  );
 
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -194,13 +202,17 @@ export default function TeamRegistrationModal({
     e.preventDefault();
     setErrorMsg('');
 
-    if (!teamName.trim()) {
+    const effectiveTeamName = isIndividualEvent
+      ? (teamName.trim() || student?.name || 'Solo Participant')
+      : teamName.trim();
+
+    if (!isIndividualEvent && !effectiveTeamName) {
       setErrorMsg('Please enter a team name.');
       return;
     }
 
     if (hasTrackField && !domainTrack.trim()) {
-      setErrorMsg('Please select a Track / Domain for your team.');
+      setErrorMsg('Please select a Track / Category for your entry.');
       return;
     }
 
@@ -209,20 +221,26 @@ export default function TeamRegistrationModal({
       return;
     }
 
-    if (totalMemberCount < minMembers) {
+    if (!isIndividualEvent && totalMemberCount < minMembers) {
       setErrorMsg(`At least ${minMembers} members are required.`);
       return;
     }
 
-    for (let i = 0; i < members.length; i++) {
-      const m = members[i];
-      if (!m.name.trim() || !m.email.trim() || !m.usn.trim()) {
-        setErrorMsg(`Please fill in Name, Email, and USN for Teammate #${i + 2}.`);
-        return;
-      }
-      if (!m.email.includes('@')) {
-        setErrorMsg(`Invalid email address for Teammate #${i + 2}.`);
-        return;
+    if (!isIndividualEvent) {
+      for (let i = 0; i < members.length; i++) {
+        const m = members[i];
+        if (!m.name.trim() || !m.email.trim() || (requireTeammateUsn && !m.usn.trim())) {
+          setErrorMsg(
+            requireTeammateUsn
+              ? `Please fill in Name, Email, and USN for Teammate #${i + 2}.`
+              : `Please fill in Name and Email for Teammate #${i + 2}.`
+          );
+          return;
+        }
+        if (!m.email.includes('@')) {
+          setErrorMsg(`Invalid email address for Teammate #${i + 2}.`);
+          return;
+        }
       }
     }
 
@@ -275,10 +293,20 @@ export default function TeamRegistrationModal({
 
     // Validate Custom Registration Questions
     if (Array.isArray(event?.customQuestions)) {
-      for (const q of event.customQuestions) {
-        if (q.required && !customAnswers[q.id]?.toString().trim()) {
-          setErrorMsg(`Please answer the required question: "${q.label}"`);
-          return;
+      for (let idx = 0; idx < event.customQuestions.length; idx++) {
+        const q = event.customQuestions[idx];
+        const qKey = q.id || q._id || `q-${idx}`;
+        const ans = customAnswers[qKey];
+        if (q.required) {
+          if (q.type === 'checkbox') {
+            if (!ans) {
+              setErrorMsg(`Please confirm: "${q.label}"`);
+              return;
+            }
+          } else if (!ans?.toString().trim()) {
+            setErrorMsg(`Please answer the required question: "${q.label}"`);
+            return;
+          }
         }
       }
     }
@@ -324,17 +352,25 @@ export default function TeamRegistrationModal({
         role: 'Team Lead',
       };
 
-      const allMembersList = [leaderMember, ...members];
+      const allMembersList = isIndividualEvent ? [leaderMember] : [leaderMember, ...members];
       const targetEventId = event._id || event.id;
       if (!targetEventId) {
         throw new Error('Valid event required for registration.');
       }
 
-      const customAnswersList = (event?.customQuestions || []).map((q) => ({
-        questionId: q.id,
-        questionLabel: q.label,
-        answer: customAnswers[q.id] || '',
-      }));
+      const customAnswersList = (event?.customQuestions || []).map((q, idx) => {
+        const qKey = q.id || q._id || `q-${idx}`;
+        return {
+          questionId: qKey,
+          questionLabel: q.label,
+          answer:
+            q.type === 'checkbox'
+              ? customAnswers[qKey]
+                ? 'Yes'
+                : 'No'
+              : customAnswers[qKey] || '',
+        };
+      });
 
       let razorpayConfirmation = null;
       if (isRazorpayMode) {
@@ -363,7 +399,7 @@ export default function TeamRegistrationModal({
       if (selectedIdCardFile || paymentScreenshotFile) {
         // Send as FormData for multipart upload
         const formData = new FormData();
-        formData.append('teamName', teamName.trim());
+        formData.append('teamName', effectiveTeamName);
         formData.append(
           'paymentMethod',
           initialRegistrationFee > 0 ? (isRazorpayMode ? 'razorpay' : 'manual_upi') : 'free'
@@ -412,7 +448,7 @@ export default function TeamRegistrationModal({
       } else {
         // Send as JSON payload
         const payload = {
-          teamName: teamName.trim(),
+          teamName: effectiveTeamName,
           paymentMethod: initialRegistrationFee > 0 ? (isRazorpayMode ? 'razorpay' : 'free') : 'free',
           ...(isRazorpayMode && razorpayConfirmation ? razorpayConfirmation : {}),
           ...(hasTrackField && domainTrack.trim() ? { domainTrack: domainTrack.trim() } : {}),
@@ -482,7 +518,7 @@ export default function TeamRegistrationModal({
         ...createdTeam,
         id: createdTeam._id || createdTeam.id || targetEventId,
         _id: createdTeam._id || createdTeam.id || targetEventId,
-        name: createdTeam.teamName || teamName.trim(),
+        name: createdTeam.teamName || effectiveTeamName,
         event: populatedEventObj.title || event.title,
         eventId: populatedEventObj,
         role: 'Team Lead',
@@ -519,7 +555,7 @@ export default function TeamRegistrationModal({
         submissionStatus: createdTeam?.submissionStatus || 'not_required',
         attendanceRequired: 'Roll Call & ID Check',
         prerequisites: 'Student ID',
-        teamName: createdTeam.teamName || teamName.trim(),
+        teamName: createdTeam.teamName || effectiveTeamName,
         teamRole: 'Team Lead',
         rawTeam: newTeam,
       };
@@ -551,10 +587,12 @@ export default function TeamRegistrationModal({
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900 leading-tight">
-                Team Registration
+                {isIndividualEvent ? 'Event Registration' : 'Team Registration'}
               </h2>
               <p className="text-[11px] text-slate-500">
-                Register team roster & generate entry passes
+                {isIndividualEvent
+                  ? 'Register your entry & generate your pass'
+                  : 'Register team roster & generate entry passes'}
               </p>
             </div>
           </div>
@@ -593,7 +631,7 @@ export default function TeamRegistrationModal({
 
             <div className="text-right flex-shrink-0">
               <span className="text-[10px] font-semibold text-emerald-700 bg-white px-2 py-0.5 rounded-md border border-emerald-200 block shadow-2xs">
-                {minMembers}–{maxMembers} Members
+                {isIndividualEvent ? 'Solo Entry' : `${minMembers}–${maxMembers} Members`}
               </span>
               <span className="text-[10px] text-slate-600 mt-0.5 block font-semibold">
                 {initialRegistrationFee > 0 ? `Reg Fee: ₹${initialRegistrationFee}` : 'Free Entry'}
@@ -610,74 +648,80 @@ export default function TeamRegistrationModal({
             </div>
           )}
 
-          {/* 1. Team Identity */}
-          <div className="space-y-2.5">
-            <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-              <span>Team & Track Details</span>
-            </h3>
+          {/* 1. Team / Category Identity */}
+          {(!isIndividualEvent || hasTrackField || hasConceptField) && (
+            <div className="space-y-2.5">
+              <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                <span>
+                  {isIndividualEvent ? 'Category & Entry Details' : 'Team & Track Details'}
+                </span>
+              </h3>
 
-            <div className={`grid grid-cols-1 ${hasTrackField ? 'sm:grid-cols-2' : ''} gap-2.5`}>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                  Team Name <span className="text-[#FF6B00]">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={teamName}
-                  onChange={(e) => setTeamName(e.target.value)}
-                  placeholder="e.g. Cyber Knights"
-                  className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] transition-colors"
-                />
+              <div className={`grid grid-cols-1 ${!isIndividualEvent && hasTrackField ? 'sm:grid-cols-2' : ''} gap-2.5`}>
+                {!isIndividualEvent && (
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Team Name <span className="text-[#FF6B00]">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                      placeholder="e.g. Cyber Knights / XI Strikers"
+                      className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] transition-colors"
+                    />
+                  </div>
+                )}
+
+                {hasTrackField && (
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-700 mb-1">
+                      Track / Category <span className="text-[#FF6B00]">*</span>
+                    </label>
+                    <select
+                      value={domainTrack}
+                      onChange={(e) => setDomainTrack(e.target.value)}
+                      className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] cursor-pointer transition-colors"
+                    >
+                      {facultyTracks.map((track) => (
+                        <option key={track} value={track}>
+                          {track}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
-              {hasTrackField && (
+              {hasConceptField && (
                 <div>
                   <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                    Track / Domain <span className="text-[#FF6B00]">*</span>
+                    Project Concept{' '}
+                    {isConceptRequired ? (
+                      <span className="text-[#FF6B00]">*</span>
+                    ) : (
+                      <span className="text-slate-400">(Optional)</span>
+                    )}
                   </label>
-                  <select
-                    value={domainTrack}
-                    onChange={(e) => setDomainTrack(e.target.value)}
-                    className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] cursor-pointer transition-colors"
-                  >
-                    {facultyTracks.map((track) => (
-                      <option key={track} value={track}>
-                        {track}
-                      </option>
-                    ))}
-                  </select>
+                  <textarea
+                    rows={2}
+                    required={isConceptRequired}
+                    value={projectConcept}
+                    onChange={(e) => setProjectConcept(e.target.value)}
+                    placeholder="Briefly describe what your team proposes to build..."
+                    className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] resize-none transition-colors"
+                  />
                 </div>
               )}
             </div>
+          )}
 
-            {hasConceptField && (
-              <div>
-                <label className="block text-[11px] font-medium text-slate-700 mb-1">
-                  Project Concept{' '}
-                  {isConceptRequired ? (
-                    <span className="text-[#FF6B00]">*</span>
-                  ) : (
-                    <span className="text-slate-400">(Optional)</span>
-                  )}
-                </label>
-                <textarea
-                  rows={2}
-                  required={isConceptRequired}
-                  value={projectConcept}
-                  onChange={(e) => setProjectConcept(e.target.value)}
-                  placeholder="Briefly describe what your team proposes to build..."
-                  className="w-full px-3 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] resize-none transition-colors"
-                />
-              </div>
-            )}
-          </div>
-
-          {/* 2. Team Leader (Compact Verified Card) */}
+          {/* 2. Participant / Team Leader (Compact Verified Card) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold text-slate-900">
-                Team Leader (You)
+                {isIndividualEvent ? 'Participant (You)' : 'Team Leader (You)'}
               </h3>
               <span className="text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 font-semibold flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3 text-emerald-600" />
@@ -1027,35 +1071,62 @@ export default function TeamRegistrationModal({
                 Additional Application Details
               </h3>
               <div className="space-y-2.5">
-                {event.customQuestions.map((q) => (
-                  <div key={q.id || q._id} className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-slate-700">
-                      {q.label} {q.required && <span className="text-[#FF6B00]">*</span>}
-                    </label>
-                    {q.type === 'select' && Array.isArray(q.options) && q.options.length > 0 ? (
-                      <select
-                        value={customAnswers[q.id] || ''}
-                        onChange={(e) => handleCustomAnswerChange(q.id, e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                      >
-                        <option value="">-- Select Option --</option>
-                        {q.options.map((opt, oIdx) => (
-                          <option key={oIdx} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type="text"
-                        value={customAnswers[q.id] || ''}
-                        onChange={(e) => handleCustomAnswerChange(q.id, e.target.value)}
-                        placeholder={`Enter ${q.label}...`}
-                        className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                      />
-                    )}
-                  </div>
-                ))}
+                {event.customQuestions.map((q, idx) => {
+                  const qKey = q.id || q._id || `q-${idx}`;
+                  return (
+                    <div key={qKey} className="space-y-1">
+                      {q.type === 'checkbox' ? (
+                        <label className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(customAnswers[qKey])}
+                            onChange={(e) => handleCustomAnswerChange(qKey, e.target.checked)}
+                            className="w-4 h-4 rounded border-slate-300 text-[#FF6B00] focus:ring-[#FF6B00]"
+                          />
+                          <span className="text-[11px] font-semibold text-slate-700">
+                            {q.label} {q.required && <span className="text-[#FF6B00]">*</span>}
+                          </span>
+                        </label>
+                      ) : (
+                        <>
+                          <label className="block text-[11px] font-semibold text-slate-700">
+                            {q.label} {q.required && <span className="text-[#FF6B00]">*</span>}
+                          </label>
+                          {q.type === 'select' && Array.isArray(q.options) && q.options.length > 0 ? (
+                            <select
+                              value={customAnswers[qKey] || ''}
+                              onChange={(e) => handleCustomAnswerChange(qKey, e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                            >
+                              <option value="">-- Select Option --</option>
+                              {q.options.map((opt, oIdx) => (
+                                <option key={oIdx} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          ) : q.type === 'textarea' ? (
+                            <textarea
+                              rows={2}
+                              value={customAnswers[qKey] || ''}
+                              onChange={(e) => handleCustomAnswerChange(qKey, e.target.value)}
+                              placeholder={`Enter ${q.label}...`}
+                              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] resize-none"
+                            />
+                          ) : (
+                            <input
+                              type="text"
+                              value={customAnswers[qKey] || ''}
+                              onChange={(e) => handleCustomAnswerChange(qKey, e.target.value)}
+                              placeholder={`Enter ${q.label}...`}
+                              className="w-full px-2.5 py-1.5 rounded-lg text-xs border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                            />
+                          )}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1211,7 +1282,8 @@ export default function TeamRegistrationModal({
             </div>
           )}
 
-          {/* 3. Team Members */}
+          {/* 3. Team Members (Only for Team / Squad Events) */}
+          {!isIndividualEvent && (
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <div>
@@ -1276,10 +1348,10 @@ export default function TeamRegistrationModal({
                     <div>
                       <input
                         type="text"
-                        required
+                        required={requireTeammateUsn}
                         value={member.usn}
                         onChange={(e) => handleMemberChange(idx, 'usn', e.target.value.toUpperCase())}
-                        placeholder="USN / Roll No *"
+                        placeholder={requireTeammateUsn ? 'USN / Roll No *' : 'USN / Roll No (Optional)'}
                         className="w-full px-2.5 py-1.5 rounded-lg text-xs font-mono uppercase border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
                       />
                     </div>
@@ -1299,6 +1371,7 @@ export default function TeamRegistrationModal({
               ))}
             </div>
           </div>
+          )}
 
           {/* 4. Simple Declaration Checkbox */}
           <div className="pt-2">
@@ -1310,7 +1383,9 @@ export default function TeamRegistrationModal({
                 className="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 text-[#FF6B00] focus:ring-[#FF6B00] cursor-pointer"
               />
               <span className="text-[11px] text-slate-500 leading-tight">
-                All team members are enrolled students and agree to event rules and campus guidelines.
+                {isIndividualEvent
+                  ? 'I confirm that I am an enrolled student and agree to event rules and campus guidelines.'
+                  : 'All team members are enrolled students and agree to event rules and campus guidelines.'}
               </span>
             </label>
           </div>

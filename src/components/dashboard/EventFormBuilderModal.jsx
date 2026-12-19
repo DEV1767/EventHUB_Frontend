@@ -76,10 +76,182 @@ const COMMON_DEPARTMENTS = [
 
 const PRESET_RULES = [
   'All participants must carry their student ID cards.',
-  'Strict anti-plagiarism and originality verification enforced for code/artifacts.',
-  'Mandatory attendance roll call required at the allocated gate scanner.',
   'Participants must report to the venue 15 minutes before the scheduled start time.',
+  'Mandatory attendance roll call required at the allocated gate scanner.',
+  'Strict anti-plagiarism and originality verification enforced for code/artifacts.',
   'Use of unauthorized hardware or software tools will lead to immediate disqualification.',
+];
+
+const PRESET_RULES_BY_CATEGORY = {
+  Hackathon: PRESET_RULES,
+  Technical: [
+    'All participants must carry their student ID cards.',
+    'Participants must report to the venue 15 minutes before the scheduled start time.',
+    'Mandatory attendance roll call required at the allocated gate scanner.',
+    'Mobile phones and unauthorized reference material are prohibited unless permitted.',
+    'Judge and quizmaster decisions are final and binding.',
+  ],
+  Sports: [
+    'All squad members must carry valid college ID cards for ground verification.',
+    'Teams must report to the ground/court 20 minutes before match time (walkover after 10 min delay).',
+    'Proper sports attire and footwear are mandatory for all players.',
+    'Standard tournament rules apply; umpire/referee decisions are final.',
+  ],
+  Cultural: [
+    'All participants must carry their college ID cards.',
+    'Performers must report backstage 30 minutes prior to their slot.',
+    'Audio tracks or stage props must be submitted to coordinators before the event.',
+    'Decorum and campus guidelines must be strictly maintained during performances.',
+  ],
+  Workshop: [
+    'All attendees must carry their student ID cards.',
+    'Check-in via QR gate scanner is mandatory to receive participation certificates.',
+    'Participants should arrive 15 minutes early for system/lab setup.',
+    'Bring your laptop & charger if required by the instructor.',
+  ],
+  Seminar: [
+    'All attendees must carry their student ID cards.',
+    'Please arrive at the auditorium 15 minutes before the session begins.',
+    'QR check-in attendance is required for E-Certificate eligibility.',
+    'Maintain auditorium etiquette and keep phones on silent mode.',
+  ],
+  Other: PRESET_RULES,
+};
+
+const EVENT_TEMPLATES = [
+  {
+    id: 'hackathon',
+    label: 'Hackathon / Tech Sprint',
+    badge: 'Team · 2–4',
+    category: 'Hackathon',
+    participationType: 'Team',
+    minTeamSize: 2,
+    maxTeamSize: 4,
+    maxParticipants: 100,
+    hasPrizes: true,
+    requireSubmissionDoc: false,
+    collectDomainTrack: true,
+    tracks: ['AI & ML', 'Web / App Dev', 'FinTech / Open Innovation'],
+    collectProjectConcept: true,
+    requireProjectConcept: false,
+    customQuestions: [],
+    venueHint: 'Tech Park Innovation Complex, Hall 4',
+    descHint:
+      'Join us for a hands-on team hackathon. Build innovative prototypes, pitch to industry mentors, and compete for cash prizes & certificates.',
+  },
+  {
+    id: 'cricket',
+    label: 'Cricket / Team Sport',
+    badge: 'Squad · 11–15',
+    category: 'Sports',
+    participationType: 'Team',
+    minTeamSize: 11,
+    maxTeamSize: 15,
+    maxParticipants: 32,
+    hasPrizes: true,
+    requireSubmissionDoc: false,
+    collectDomainTrack: false,
+    tracks: [],
+    collectProjectConcept: false,
+    requireProjectConcept: false,
+    customQuestions: [
+      {
+        id: 'q-sport-cat',
+        label: 'Team Division / Category',
+        type: 'select',
+        options: ['Men', 'Women'],
+        optionsText: 'Men, Women',
+        required: true,
+      },
+      {
+        id: 'q-captain-jersey',
+        label: 'Captain Jersey Size & Playing Notes',
+        type: 'text',
+        options: [],
+        required: false,
+      },
+    ],
+    venueHint: 'Main College Cricket Ground',
+    descHint:
+      'Inter-department / inter-college tournament. Register your complete squad (playing XI + substitutes), complete captain check-in, and view fixture updates.',
+  },
+  {
+    id: 'quiz',
+    label: 'Quiz / Debate Contest',
+    badge: 'Team · 2–3',
+    category: 'Technical',
+    participationType: 'Team',
+    minTeamSize: 2,
+    maxTeamSize: 3,
+    maxParticipants: 80,
+    hasPrizes: true,
+    requireSubmissionDoc: false,
+    collectDomainTrack: true,
+    tracks: ['General Tech Quiz', 'Coding & Aptitude', 'Science & GK'],
+    collectProjectConcept: false,
+    requireProjectConcept: false,
+    customQuestions: [],
+    venueHint: 'Auditorium / Seminar Hall 2',
+    descHint:
+      'Fast-paced multi-round quiz competition testing speed, logic, and domain knowledge. Register solo or with your quiz partner.',
+  },
+  {
+    id: 'workshop',
+    label: 'Workshop / Seminar',
+    badge: 'Solo · Individual',
+    category: 'Workshop',
+    participationType: 'Individual',
+    minTeamSize: 1,
+    maxTeamSize: 1,
+    maxParticipants: 150,
+    hasPrizes: false,
+    requireSubmissionDoc: false,
+    collectDomainTrack: false,
+    tracks: [],
+    collectProjectConcept: false,
+    requireProjectConcept: false,
+    customQuestions: [
+      {
+        id: 'q-laptop',
+        label: 'Will you bring your own laptop?',
+        type: 'select',
+        options: ['Yes', 'No (Need Lab System)'],
+        optionsText: 'Yes, No (Need Lab System)',
+        required: true,
+      },
+    ],
+    venueHint: 'CSE / AIML Seminar Hall',
+    descHint:
+      'Interactive hands-on session led by domain experts. Register individually to reserve your seat and receive your QR entry pass & certificate.',
+  },
+  {
+    id: 'cultural',
+    label: 'Cultural / Stage Event',
+    badge: 'Group · 2–8',
+    category: 'Cultural',
+    participationType: 'Team',
+    minTeamSize: 2,
+    maxTeamSize: 8,
+    maxParticipants: 60,
+    hasPrizes: true,
+    requireSubmissionDoc: false,
+    collectDomainTrack: true,
+    tracks: ['Group Dance', 'Band / Music', 'Skit & Drama'],
+    collectProjectConcept: false,
+    requireProjectConcept: false,
+    customQuestions: [
+      {
+        id: 'q-audio-req',
+        label: 'Track / Stage Mic Requirements',
+        type: 'text',
+        options: [],
+        required: false,
+      },
+    ],
+    venueHint: 'Main Open-Air Auditorium',
+    descHint:
+      'Celebrate talent and creativity on stage! Register your act or troupe, share performance requirements, and get your entry pass.',
+  },
 ];
 
 const PRESET_BANNERS = [
@@ -313,6 +485,14 @@ export default function EventFormBuilderModal({
   const [collectWinnerBankDetails, setCollectWinnerBankDetails] = useState(
     parseBoolFlag(initialEvent?.collectWinnerBankDetails, false)
   );
+  const [hasPrizes, setHasPrizes] = useState(() => {
+    if (!isEditMode) return true;
+    const pool = Number(initialEvent?.prizes?.totalPool) || 0;
+    const hasTiers =
+      Array.isArray(initialEvent?.prizes?.tiers) &&
+      initialEvent.prizes.tiers.some((t) => Number(t.amount) > 0 || t.rewardNote);
+    return pool > 0 || Number(initialEvent?.prizes?.first) > 0 || hasTiers;
+  });
 
   const handleAddPrizeTier = () => {
     const nextIdx = prizeTiers.length + 1;
@@ -378,17 +558,28 @@ export default function EventFormBuilderModal({
   };
 
   // Custom Form Questions (Configured by Organizer)
-  const [customQuestions, setCustomQuestions] = useState(
-    initialEvent?.customQuestions || initialEvent?.formConfiguration?.customQuestions || []
-  );
+  const [customQuestions, setCustomQuestions] = useState(() => {
+    const rawList = initialEvent?.customQuestions || initialEvent?.formConfiguration?.customQuestions || [];
+    return Array.isArray(rawList)
+      ? rawList.map((q, i) => ({
+          ...q,
+          id: q.id || q._id || `q-${i}-${Date.now()}`,
+          type: q.type || 'text',
+          options: Array.isArray(q.options) ? q.options : [],
+          optionsText: Array.isArray(q.options) ? q.options.join(', ') : (q.optionsText || ''),
+        }))
+      : [];
+  });
 
   const handleAddQuestion = () => {
     setCustomQuestions([
       ...customQuestions,
       {
         id: `q-${Date.now()}`,
-        label: 'Field Prompt / Question for Student',
+        label: '',
         type: 'text',
+        options: [],
+        optionsText: '',
         required: false,
       },
     ]);
@@ -524,6 +715,37 @@ export default function EventFormBuilderModal({
     initialEvent?.certificate?.type || 'Participation'
   );
 
+  const [selectedTemplateId, setSelectedTemplateId] = useState(isEditMode ? '' : 'hackathon');
+
+  const applyEventTemplate = (tpl) => {
+    if (!tpl) return;
+    setSelectedTemplateId(tpl.id);
+    setCategory(tpl.category);
+    setParticipationType(tpl.participationType);
+    if (tpl.participationType === 'Team') {
+      setMinTeamSize(tpl.minTeamSize);
+      setMaxTeamSize(tpl.maxTeamSize);
+    }
+    setMaxParticipants(tpl.maxParticipants);
+    setHasPrizes(tpl.hasPrizes);
+    if (!tpl.hasPrizes) {
+      setCollectWinnerBankDetails(false);
+    }
+    setRequireSubmissionDoc(Boolean(tpl.requireSubmissionDoc));
+    setCollectDomainTrack(Boolean(tpl.collectDomainTrack));
+    setCustomTracks(Array.isArray(tpl.tracks) ? tpl.tracks : []);
+    setCollectProjectConcept(Boolean(tpl.collectProjectConcept));
+    setRequireProjectConcept(Boolean(tpl.requireProjectConcept));
+    setCustomQuestions(Array.isArray(tpl.customQuestions) ? tpl.customQuestions : []);
+    const catRules = PRESET_RULES_BY_CATEGORY[tpl.category] || PRESET_RULES;
+    setRules(catRules.slice(0, 3));
+    if (!isEditMode) {
+      setVenue(tpl.venueHint);
+      setDescription(tpl.descHint);
+    }
+    setErrorMsg('');
+  };
+
   // Rules & Guidelines
   const [rules, setRules] = useState(() => {
     if (Array.isArray(initialEvent?.rules) && (isEditMode || initialEvent.rules.length > 0)) {
@@ -648,13 +870,29 @@ export default function EventFormBuilderModal({
     if (participationType === 'Team') {
       const minNum = Number(minTeamSize);
       const maxNum = Number(maxTeamSize);
-      if (minNum < 2) {
-        setErrorMsg('Minimum team size must be at least 2 members.');
+      if (minNum < 2 || minNum > 25) {
+        setErrorMsg('Minimum team size must be between 2 and 25 members.');
         return false;
       }
-      if (maxNum < minNum) {
-        setErrorMsg('Maximum team size cannot be smaller than minimum team size.');
+      if (maxNum < minNum || maxNum > 30) {
+        setErrorMsg('Maximum team size must be between minimum size and 30 members.');
         return false;
+      }
+    }
+    for (const q of customQuestions) {
+      if (!String(q.label || '').trim()) {
+        setErrorMsg('Please enter a label for every custom application question or remove empty ones.');
+        return false;
+      }
+      if (q.type === 'select') {
+        const opts = (q.optionsText || (Array.isArray(q.options) ? q.options.join(',') : ''))
+          .split(',')
+          .map((o) => o.trim())
+          .filter(Boolean);
+        if (opts.length < 2) {
+          setErrorMsg(`Dropdown question "${q.label}" needs at least 2 comma-separated options.`);
+          return false;
+        }
       }
     }
     if (Number(maxParticipants) < 1) {
@@ -732,13 +970,15 @@ export default function EventFormBuilderModal({
 
       const numBudget = Number(totalEventBudget) || 0;
       const numFee = isPaidEvent ? Number(registrationFee) : 0;
-      const cleanedTiers = prizeTiers
-        .filter((t) => t.label?.trim() || Number(t.amount) > 0 || t.rewardNote?.trim())
-        .map((t, idx) => ({
-          label: t.label?.trim() || `Prize #${idx + 1}`,
-          amount: Math.max(0, Number(t.amount) || 0),
-          rewardNote: (t.rewardNote || '').trim(),
-        }));
+      const cleanedTiers = hasPrizes
+        ? prizeTiers
+            .filter((t) => t.label?.trim() || Number(t.amount) > 0 || t.rewardNote?.trim())
+            .map((t, idx) => ({
+              label: t.label?.trim() || `Prize #${idx + 1}`,
+              amount: Math.max(0, Number(t.amount) || 0),
+              rewardNote: (t.rewardNote || '').trim(),
+            }))
+        : [];
       const totalPrizePool = cleanedTiers.reduce((s, t) => s + t.amount, 0);
       const prizesPayload = {
         first: cleanedTiers[0]?.amount || 0,
@@ -748,6 +988,24 @@ export default function EventFormBuilderModal({
         tiers: cleanedTiers,
         otherNote: prizeOtherNote.trim(),
       };
+      const normalizedCustomQuestions = customQuestions
+        .filter((q) => String(q.label || '').trim())
+        .map((q, idx) => {
+          const parsedOptions =
+            q.type === 'select' || q.type === 'radio'
+              ? String(q.optionsText ?? (Array.isArray(q.options) ? q.options.join(',') : ''))
+                  .split(',')
+                  .map((opt) => opt.trim())
+                  .filter(Boolean)
+              : [];
+          return {
+            id: q.id || `q-${idx}-${Date.now()}`,
+            label: String(q.label || '').trim(),
+            type: q.type || 'text',
+            options: parsedOptions,
+            required: Boolean(q.required),
+          };
+        });
       const minTeam = participationType === 'Team' ? Number(minTeamSize) : 1;
       const maxTeam = participationType === 'Team' ? Number(maxTeamSize) : 1;
 
@@ -825,7 +1083,7 @@ export default function EventFormBuilderModal({
         isAiChatEnabled: Boolean(isAiChatEnabled),
         isMealDistributionEnabled: Boolean(isMealDistributionEnabled),
         foodSlots,
-        customQuestions,
+        customQuestions: normalizedCustomQuestions,
       };
 
       // Prepare FormData for multipart upload (banner, demo PPT)
@@ -935,7 +1193,7 @@ export default function EventFormBuilderModal({
             ? Boolean(createdEvent.isMealDistributionEnabled)
             : Boolean(isMealDistributionEnabled),
         foodSlots: createdEvent.foodSlots || foodSlots,
-        customQuestions: createdEvent.customQuestions || customQuestions,
+        customQuestions: createdEvent.customQuestions || normalizedCustomQuestions,
         banner: createdEvent.banner || {
           url: bannerPreview || bannerUrl,
           public_id: '',
@@ -1110,6 +1368,46 @@ export default function EventFormBuilderModal({
              ==================================================== */}
           {activeStep === 'essentials' && (
             <div className="space-y-5 animate-view-fade">
+              {/* Quick Event Type Presets */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#FF6B00]" />
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                      Quick Event Preset (Optional)
+                    </h3>
+                  </div>
+                  <span className="text-[11px] text-slate-500">
+                    Auto-configures squad size, rules &amp; form fields for any event type
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                  {EVENT_TEMPLATES.map((tpl) => {
+                    const active = selectedTemplateId === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => applyEventTemplate(tpl)}
+                        className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#FFF7ED] border-[#FF6B00] ring-1 ring-[#FF6B00]/25'
+                            : 'bg-slate-50/70 border-slate-200 hover:border-orange-300 hover:bg-orange-50/40'
+                        }`}
+                      >
+                        <div className="text-xs font-extrabold text-slate-900 leading-snug">
+                          {tpl.label}
+                        </div>
+                        <div className="text-[10.5px] font-semibold text-[#FF6B00] mt-0.5">
+                          {tpl.badge}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* Event Title */}
               <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
                 <div>
@@ -1507,7 +1805,7 @@ export default function EventFormBuilderModal({
                       <input
                         type="number"
                         min="2"
-                        max="10"
+                        max="25"
                         value={minTeamSize}
                         onChange={(e) => setMinTeamSize(e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] shadow-2xs"
@@ -1521,7 +1819,7 @@ export default function EventFormBuilderModal({
                       <input
                         type="number"
                         min={minTeamSize}
-                        max="12"
+                        max="30"
                         value={maxTeamSize}
                         onChange={(e) => setMaxTeamSize(e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] shadow-2xs"
@@ -1809,37 +2107,55 @@ export default function EventFormBuilderModal({
 
               {/* Flexible Event Prizes & Participation Rewards */}
               {(() => {
-                const livePrizePool = prizeTiers.reduce(
-                  (sum, t) => sum + (Math.max(0, Number(t.amount) || 0)),
-                  0
-                );
+                const livePrizePool = hasPrizes
+                  ? prizeTiers.reduce(
+                      (sum, t) => sum + (Math.max(0, Number(t.amount) || 0)),
+                      0
+                    )
+                  : 0;
                 return (
                   <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                      <div>
+                      <div className="flex items-center gap-3 flex-wrap">
                         <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                           <Award className="w-4 h-4 text-[#FF6B00]" />
                           <span>Prizes &amp; Participant Rewards</span>
                         </h3>
+                        <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200">
+                          <input
+                            type="checkbox"
+                            checked={hasPrizes}
+                            onChange={(e) => {
+                              setHasPrizes(e.target.checked);
+                              if (!e.target.checked) setCollectWinnerBankDetails(false);
+                            }}
+                            className="w-3.5 h-3.5 text-[#FF6B00] rounded cursor-pointer"
+                          />
+                          <span>Award Prizes</span>
+                        </label>
                       </div>
-                      <div className="flex items-center gap-2">
-                        {livePrizePool > 0 && (
-                          <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200">
-                            Pool: ₹{livePrizePool.toLocaleString()}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={handleAddPrizeTier}
-                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 flex items-center gap-1 cursor-pointer transition-colors"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Add Prize</span>
-                        </button>
-                      </div>
+                      {hasPrizes && (
+                        <div className="flex items-center gap-2">
+                          {livePrizePool > 0 && (
+                            <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200">
+                              Pool: ₹{livePrizePool.toLocaleString()}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={handleAddPrizeTier}
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Prize</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
 
-                    {prizeTiers.length === 0 ? (
+                    {hasPrizes && (
+                      <>
+                        {prizeTiers.length === 0 ? (
                       <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 text-center space-y-2">
                         <p className="text-xs text-slate-500">
                           No specific cash/position prize tiers added yet.
@@ -1970,11 +2286,14 @@ export default function EventFormBuilderModal({
                         </div>
                       </label>
                     </div>
+                      </>
+                    )}
                   </div>
                 );
               })()}
 
-              {/* Teammate Verification Fields */}
+              {/* Teammate Verification Fields (Only relevant for Team events) */}
+              {participationType === 'Team' && (
               <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
                 <h3 className="text-sm font-bold text-slate-900 pb-2 border-b border-slate-100 flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-[#FF6B00]" />
@@ -2007,6 +2326,7 @@ export default function EventFormBuilderModal({
                   ))}
                 </div>
               </div>
+              )}
 
               {/* Custom Form Application Questions */}
               <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
@@ -2030,45 +2350,58 @@ export default function EventFormBuilderModal({
                   {customQuestions.map((q, idx) => (
                     <div
                       key={q.id || idx}
-                      className="p-3 rounded-xl bg-slate-50/80 border border-slate-200 flex flex-col sm:flex-row sm:items-center gap-2.5 shadow-2xs"
+                      className="p-3 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2 shadow-2xs"
                     >
-                      <input
-                        type="text"
-                        value={q.label}
-                        onChange={(e) => handleUpdateQuestion(q.id, 'label', e.target.value)}
-                        placeholder="e.g. GitHub Repository URL or Problem Track"
-                        className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-white border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00]"
-                      />
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        <select
-                          value={q.type}
-                          onChange={(e) => handleUpdateQuestion(q.id, 'type', e.target.value)}
-                          className="px-2.5 py-1.5 rounded-lg text-xs bg-white border border-slate-200 text-slate-800 focus:outline-none cursor-pointer"
-                        >
-                          <option value="text">Short Text</option>
-                          <option value="select">Dropdown Choice</option>
-                          <option value="textarea">Paragraph</option>
-                        </select>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                        <input
+                          type="text"
+                          value={q.label}
+                          onChange={(e) => handleUpdateQuestion(q.id, 'label', e.target.value)}
+                          placeholder="e.g., Batting Role / T-Shirt Size / Laptop Required"
+                          className="flex-1 px-3 py-1.5 rounded-lg text-xs bg-white border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                        />
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <select
+                            value={q.type}
+                            onChange={(e) => handleUpdateQuestion(q.id, 'type', e.target.value)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs bg-white border border-slate-200 text-slate-800 focus:outline-none cursor-pointer"
+                          >
+                            <option value="text">Short Text</option>
+                            <option value="select">Dropdown Choice</option>
+                            <option value="textarea">Paragraph</option>
+                            <option value="checkbox">Yes / No Checkbox</option>
+                          </select>
 
-                        <label className="flex items-center gap-1 text-[11px] text-slate-600 font-medium px-2 py-1 rounded bg-white border border-slate-200 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(q.required)}
-                            onChange={(e) => handleUpdateQuestion(q.id, 'required', e.target.checked)}
-                            className="w-3.5 h-3.5 text-[#FF6B00] rounded"
-                          />
-                          <span>Required</span>
-                        </label>
+                          <label className="flex items-center gap-1 text-[11px] text-slate-600 font-medium px-2 py-1 rounded bg-white border border-slate-200 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(q.required)}
+                              onChange={(e) => handleUpdateQuestion(q.id, 'required', e.target.checked)}
+                              className="w-3.5 h-3.5 text-[#FF6B00] rounded"
+                            />
+                            <span>Required</span>
+                          </label>
 
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveQuestion(q.id)}
-                          className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
-                          title="Remove question"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveQuestion(q.id)}
+                            className="p-1.5 text-slate-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                            title="Remove question"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
+
+                      {q.type === 'select' && (
+                        <input
+                          type="text"
+                          value={q.optionsText ?? (Array.isArray(q.options) ? q.options.join(', ') : '')}
+                          onChange={(e) => handleUpdateQuestion(q.id, 'optionsText', e.target.value)}
+                          placeholder="Comma-separated options (e.g., Batsman, Bowler, All-rounder, Wicketkeeper)"
+                          className="w-full px-3 py-1.5 rounded-lg text-xs bg-white border border-orange-200 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00]"
+                        />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -2529,7 +2862,9 @@ export default function EventFormBuilderModal({
                     Quick suggestions:
                   </span>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {PRESET_RULES.filter((pr) => !rules.includes(pr)).map((preset, idx) => (
+                    {(PRESET_RULES_BY_CATEGORY[category] || PRESET_RULES)
+                      .filter((pr) => !rules.includes(pr))
+                      .map((preset, idx) => (
                       <button
                         key={idx}
                         type="button"
