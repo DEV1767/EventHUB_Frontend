@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import StudentIdPass from './StudentIdPass';
 import StudentRagChat from './StudentRagChat';
 import TeamRegistrationModal from './TeamRegistrationModal';
 import EventDetailsModal from './EventDetailsModal';
@@ -65,7 +64,8 @@ import {
   Upload,
   CreditCard,
   Share2,
-  Trash2
+  Trash2,
+  Copy
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture, uploadIdCard } from '../../api/auth';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
@@ -74,6 +74,7 @@ import { fetchEventExpensesApi } from '../../api/expenses';
 import { fetchMyRegistrations, verifyQrCheckInApi, fetchEventTeamsApi } from '../../api/teams';
 import { fetchEventCoordinatorsApi } from '../../api/events';
 import ProfilePasswordCard from './ProfilePasswordCard';
+import ExportEventModal from './ExportEventModal';
 
 const isTeamForActiveEvent = (team) =>
   Boolean(
@@ -254,8 +255,8 @@ export default function StudentDashboard({
   // Profile menu dropdown state
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
-  // Selected event for Pass Modal
-  const [selectedPassEvent, setSelectedPassEvent] = useState(null);
+  // Copied registration ID indicator
+  const [copiedRegId, setCopiedRegId] = useState(null);
 
   // Floating RAG Chatbot state (Bottom-Right Floating Popover)
   const [ragChatOpen, setRagChatOpen] = useState(false);
@@ -287,12 +288,7 @@ export default function StudentDashboard({
       return;
     }
     if (isUserRegisteredForEvent(event)) {
-      const existingPass = getPassForEvent(event);
-      if (existingPass) {
-        setSelectedPassEvent(existingPass);
-      } else {
-        setActiveTab('passes');
-      }
+      setActiveTab('overview');
       setUpdateFeedback(`You are already registered for "${event?.title || 'this event'}".`);
       setTimeout(() => setUpdateFeedback(''), 3000);
       return;
@@ -307,6 +303,7 @@ export default function StudentDashboard({
   const [knowledgeBaseEvent, setKnowledgeBaseEvent] = useState(null);
   const [mentorsModalEvent, setMentorsModalEvent] = useState(null);
   const [qrScannerOpen, setQrScannerOpen] = useState(false);
+  const [exportModalEvent, setExportModalEvent] = useState(null);
   const [copiedEventId, setCopiedEventId] = useState(null);
 
   const handleOpenEventDetails = (event) => {
@@ -903,12 +900,7 @@ export default function StudentDashboard({
     }
 
     if (isUserRegisteredForEvent(targetEv)) {
-      const existingPass = getPassForEvent(targetEv);
-      if (existingPass) {
-        setSelectedPassEvent(existingPass);
-      } else {
-        setActiveTab('passes');
-      }
+      setActiveTab('overview');
       setUpdateFeedback(`You are already registered for "${targetEv?.title || 'this event'}".`);
       setTimeout(() => setUpdateFeedback(''), 3000);
       onConsumeInitialRegisterEvent?.();
@@ -954,14 +946,18 @@ export default function StudentDashboard({
   const notices = upcomingEvents
     .map((pass, i) => ({
       id: `notice-${pass.id || i}`,
-      title: `Pass Confirmed: ${pass.title}`,
-      description: `Official Hall Pass #${pass.ticketId} is confirmed and active for gate entry at ${pass.venue}.`,
-      category: 'Pass Alert',
-      time: 'Confirmed',
+      title: pass.registrationStatus === 'confirmed'
+        ? `Registration Confirmed: ${pass.title}`
+        : `Registration Submitted: ${pass.title}`,
+      description: pass.registrationStatus === 'confirmed'
+        ? `Registration ID ${pass.ticketId} is confirmed for ${pass.venue}. Your QR Hall Pass has been sent to your email.`
+        : `Registration ID ${pass.ticketId} received for ${pass.venue}. QR Hall Pass will be emailed after confirmation.`,
+      category: 'Registration',
+      time: pass.registrationStatus === 'confirmed' ? 'Confirmed' : 'Pending',
       unread: !readNotices[`notice-${pass.id || i}`],
       iconType: 'pass',
-      actionEventId: pass.id,
-      actionLabel: 'View Entry Pass',
+      actionTab: 'overview',
+      actionLabel: 'View Registration',
     }))
     .filter((n) => !deletedNotices[n.id]);
 
@@ -1030,9 +1026,13 @@ export default function StudentDashboard({
       return updated;
     });
 
-    // Switch to passes tab
-    setActiveTab('passes');
-    setUpdateFeedback('Team registered successfully!');
+    // Switch to overview to show registration & registration ID
+    setActiveTab('overview');
+    setUpdateFeedback(
+      newTeam?.registrationStatus === 'confirmed'
+        ? `Registered! Reg ID ${newTeam.registrationNumber || ''} — your QR Hall Pass has been emailed to you.`
+        : `Registration submitted! Reg ID ${newTeam.registrationNumber || ''} — your QR Hall Pass will be emailed once confirmed.`
+    );
     setTimeout(() => setUpdateFeedback(''), 5500);
   };
 
@@ -1078,7 +1078,6 @@ export default function StudentDashboard({
                 {[
                   { id: 'explore', label: 'Home', icon: Home },
                   { id: 'overview', label: 'Overview', icon: LayoutGrid },
-                  { id: 'passes', label: 'Hall Passes', icon: QrCode },
                   ...(isStudentCoordinator ? [
                     { id: 'coordinator', label: 'Coordinator Desk', icon: Receipt },
                     { id: 'scan', label: 'Gate Scanner', icon: QrCode, badge: 'Gate' }
@@ -1308,8 +1307,7 @@ export default function StudentDashboard({
                                     if (n.actionTab) {
                                       setActiveTab(n.actionTab);
                                     } else if (n.actionEventId) {
-                                      const ev = upcomingEvents.find((e) => e.id === n.actionEventId);
-                                      if (ev) setSelectedPassEvent(ev);
+                                      setActiveTab('overview');
                                     }
                                   }}
                                   className="text-[10px] font-semibold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
@@ -1416,12 +1414,12 @@ export default function StudentDashboard({
                       type="button"
                       onClick={() => {
                         setProfileMenuOpen(false);
-                        setActiveTab('passes');
+                        setActiveTab('overview');
                       }}
                       className="w-full text-left px-2.5 py-1.5 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center justify-between cursor-pointer transition-colors"
                     >
-                      <span>Registered Passes</span>
-                      <QrCode className="w-3.5 h-3.5 text-slate-400" />
+                      <span>My Registrations</span>
+                      <CalendarCheck className="w-3.5 h-3.5 text-slate-400" />
                     </button>
                     <button
                       type="button"
@@ -1479,12 +1477,12 @@ export default function StudentDashboard({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 {[
                   {
-                    title: 'Active Hall Passes',
-                    value: String(upcomingEvents.length).padStart(2, '0'),
-                    status: 'Verified QR gate ready',
+                    title: 'Confirmed Registrations',
+                    value: String(upcomingEvents.filter((e) => e.registrationStatus === 'confirmed').length).padStart(2, '0'),
+                    status: 'QR Hall Pass sent to email',
                     tag: 'Confirmed',
                     tagColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                    icon: QrCode,
+                    icon: CheckCircle2,
                   },
                   {
                     title: 'Enrolled Events',
@@ -1535,23 +1533,23 @@ export default function StudentDashboard({
               {/* REGISTERED EVENTS & PASSES SECTION */}
               <div className="space-y-5">
                 <div className="space-y-5">
-                  {/* Card: My Event Registrations & Passes */}
+                  {/* Card: My Event Registrations */}
                   <div className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 bg-white shadow-xs">
                     <div className="flex items-start sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-200">
                       <div className="min-w-0 flex-1">
                         <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                          My Event Registrations & Passes
+                          My Event Registrations
                         </h2>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          All events you have registered for along with team details and entry passes
+                          Your registered events, team details, and Registration IDs — QR Hall Passes are emailed upon confirmation
                         </p>
                       </div>
                       <button
                         type="button"
-                        onClick={() => setActiveTab('passes')}
+                        onClick={() => setActiveTab('explore')}
                         className="text-xs font-semibold text-[#FF6B00] hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap flex-shrink-0 pt-0.5 sm:pt-0"
                       >
-                        <span>Hall Passes ({upcomingEvents.length})</span>
+                        <span>Browse Events</span>
                         <ArrowUpRight className="w-3 h-3" />
                       </button>
                     </div>
@@ -1561,7 +1559,7 @@ export default function StudentDashboard({
                       {upcomingEvents.length === 0 ? (
                         <div className="text-center py-8 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
                           <p className="text-xs font-semibold text-slate-600">No event registrations yet.</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Register for campus events from Home to see your registrations and passes here.</p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">Register for campus events from Home to see your registrations and Registration IDs here.</p>
                           <button
                             type="button"
                             onClick={() => setActiveTab('explore')}
@@ -1636,9 +1634,29 @@ export default function StudentDashboard({
                                         {memberList.length} {memberList.length === 1 ? 'Member' : 'Members'}
                                       </span>
                                     )}
-                                    <span className="text-[10px] text-slate-500 font-mono whitespace-nowrap">
-                                      {event.ticketId}
-                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        navigator.clipboard?.writeText(event.ticketId).catch(() => {});
+                                        setCopiedRegId(event.id);
+                                        setTimeout(() => setCopiedRegId(null), 2000);
+                                      }}
+                                      title="Copy Registration ID"
+                                      className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-md bg-white text-slate-900 border border-slate-300 hover:border-[#FF6B00] cursor-pointer whitespace-nowrap shadow-2xs"
+                                    >
+                                      <span className="text-[#FF6B00]">Reg ID:</span>
+                                      <span>{event.ticketId}</span>
+                                      {copiedRegId === event.id ? (
+                                        <Check className="w-3 h-3 text-emerald-600" />
+                                      ) : (
+                                        <Copy className="w-3 h-3 text-slate-400" />
+                                      )}
+                                    </button>
+                                    {event.registrationStatus === 'confirmed' && (
+                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                        Pass Sent to Email
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -1676,14 +1694,6 @@ export default function StudentDashboard({
                                 >
                                   <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
                                   <span>Details</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setSelectedPassEvent(event)}
-                                  className="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6B00] hover:bg-[#EA5E00] text-white shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-1"
-                                >
-                                  <span>Entry Pass</span>
-                                  <ArrowUpRight className="w-3 h-3" />
                                 </button>
                               </div>
                             </div>
@@ -1809,19 +1819,16 @@ export default function StudentDashboard({
                           {isUserRegisteredForEvent(ev) ? (
                             <button
                               type="button"
-                              onClick={() => {
-                                const pass = getPassForEvent(ev);
-                                if (pass) {
-                                  setSelectedPassEvent(pass);
-                                } else {
-                                  setActiveTab('passes');
-                                }
-                              }}
+                              onClick={() => setActiveTab('overview')}
                               className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                              title="You are registered for this event. Click to view pass."
+                              title="Registered! Check Overview for your Registration ID & email for your QR pass."
                             >
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                              <span>View Pass</span>
+                              <span>
+                                {getPassForEvent(ev)?.ticketId
+                                  ? `Reg: ${getPassForEvent(ev).ticketId}`
+                                  : 'Registered'}
+                              </span>
                             </button>
                           ) : isUserCoordinatorForEvent(ev, student) || assignedCoordinatorEvents.some((ce) => String(ce._id || ce.id || '') === String(ev._id || ev.id || '')) ? (
                             <span
@@ -1856,46 +1863,6 @@ export default function StudentDashboard({
                         </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* HALL PASSES TAB */}
-          {activeTab === 'passes' && (
-            <div className="space-y-6 animate-view-fade">
-              <div>
-                <h1 className="text-xl font-bold text-slate-900">Verified Hall & Event Passes</h1>
-              </div>
-
-              {upcomingEvents.length === 0 ? (
-                <div className="text-center py-16 px-4 rounded-2xl border border-dashed border-slate-300 bg-white">
-                  <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#FF6B00] flex items-center justify-center mx-auto mb-3 border border-orange-200">
-                    <QrCode className="w-6 h-6 stroke-[2]" />
-                  </div>
-                  <h3 className="text-base font-bold text-slate-800">No Hall Passes Registered Yet</h3>
-                  <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                    You haven't registered for any events yet. Explore upcoming campus events to register and generate your official admit pass!
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('explore')}
-                    className="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-[#FF6B00] text-white hover:bg-[#EA5E00] transition-colors cursor-pointer"
-                  >
-                    Explore Campus Events
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 justify-items-center">
-                  {upcomingEvents.map((event) => (
-                    <StudentIdPass
-                      key={event.id}
-                      event={event}
-                      student={student}
-                      onAskAi={handleOpenRagForEvent}
-                      onOpenModal={() => setSelectedPassEvent(event)}
-                    />
                   ))}
                 </div>
               )}
@@ -2268,8 +2235,7 @@ export default function StudentDashboard({
                               if (notice.actionTab) {
                                 setActiveTab(notice.actionTab);
                               } else if (notice.actionEventId) {
-                                const ev = upcomingEvents.find((e) => e.id === notice.actionEventId);
-                                if (ev) setSelectedPassEvent(ev);
+                                setActiveTab('overview');
                               }
                             }}
                             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-all flex items-center gap-1 shadow-xs cursor-pointer"
@@ -2452,6 +2418,15 @@ export default function StudentDashboard({
                         >
                           <QrCode className="w-4 h-4 text-[#FF6B00]" />
                           <span>Gate &amp; Meal Scanner</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExportModalEvent(currentCoordEvent)}
+                          className="px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-800 border border-slate-300 hover:border-orange-300 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+                          title="Export student roster & event data as Excel or PDF"
+                        >
+                          <Download className="w-4 h-4 text-[#FF6B00]" />
+                          <span>Export Sheet (Excel / PDF)</span>
                         </button>
                       </div>
                     </div>
@@ -3221,23 +3196,6 @@ export default function StudentDashboard({
         </div>
       )}
 
-      {selectedPassEvent && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-view-fade overflow-y-auto"
-          onClick={() => setSelectedPassEvent(null)}
-        >
-          <div className="relative max-w-sm w-full flex justify-center" onClick={(e) => e.stopPropagation()}>
-            <StudentIdPass
-              event={selectedPassEvent}
-              student={student}
-              isModal={true}
-              onClose={() => setSelectedPassEvent(null)}
-              onAskAi={handleOpenRagForEvent}
-            />
-          </div>
-        </div>
-      )}
-
       {/* ========================================================
           4. FLOATING CAMPUS RAG CHATBOT
          ======================================================== */}
@@ -3246,7 +3204,7 @@ export default function StudentDashboard({
         onToggle={() => setRagChatOpen(!ragChatOpen)}
         activeEvent={activeRagEvent}
         onClearActiveEvent={() => setActiveRagEvent(null)}
-        onOpenPassModal={(ev) => setSelectedPassEvent(ev)}
+        onOpenPassModal={() => setActiveTab('overview')}
         student={student}
         events={directoryEvents}
         isDark={isDark}
@@ -3279,13 +3237,8 @@ export default function StudentDashboard({
         event={activeEventDetails}
         student={student}
         isRegistered={isUserRegisteredForEvent(activeEventDetails)}
-        onViewPass={(ev) => {
-          const pass = getPassForEvent(ev);
-          if (pass) {
-            setSelectedPassEvent(pass);
-          } else {
-            setActiveTab('passes');
-          }
+        onViewPass={() => {
+          setActiveTab('overview');
         }}
         onRegister={(ev) => handleOpenTeamRegistration(ev)}
         onAskAi={(ev) => handleOpenRagForEvent(ev)}
@@ -3395,6 +3348,22 @@ export default function StudentDashboard({
               ? `Served ${res.slotName || 'Meal'} to ${res?.teamName || 'attendee'}!`
               : `Checked in ${res?.teamName || 'attendee'} successfully!`
           );
+          setTimeout(() => setUpdateFeedback(''), 3500);
+        }}
+      />
+
+      <ExportEventModal
+        isOpen={Boolean(exportModalEvent)}
+        event={exportModalEvent}
+        onClose={() => setExportModalEvent(null)}
+        onExported={({ formatLabel, evTitle, stats }) => {
+          setUpdateFeedback(
+            `Exported ${formatLabel} for "${evTitle}" (${stats.studentCount} students across ${stats.teamCount} teams).`
+          );
+          setTimeout(() => setUpdateFeedback(''), 3500);
+        }}
+        onError={(msg) => {
+          setUpdateFeedback(msg);
           setTimeout(() => setUpdateFeedback(''), 3500);
         }}
       />

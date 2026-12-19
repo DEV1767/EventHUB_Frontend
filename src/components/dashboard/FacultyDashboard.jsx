@@ -74,13 +74,14 @@ import { updateUserProfile, updateProfilePicture } from '../../api/auth';
 import { fetchMyWalletApi, unlockEventTeamsWithWalletApi } from '../../api/wallet';
 import FacultyWalletModal from './FacultyWalletModal';
 import ProfilePasswordCard from './ProfilePasswordCard';
+import ExportEventModal from './ExportEventModal';
 import {
   fetchApproverQueueApi,
   fetchEventExpensesApi,
   decideExpenseApi,
   settleExpenseApi,
 } from '../../api/expenses';
-import { fetchAllEvents, deleteEventApi, exportEventDataApi, preloadEventDataApi } from '../../api/events';
+import { fetchAllEvents, deleteEventApi, preloadEventDataApi } from '../../api/events';
 import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
 import { fetchEventTeamsApi, fetchTeamWinnerBankApi } from '../../api/teams';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
@@ -163,7 +164,7 @@ export default function FacultyDashboard({
   const [revealedWinnerBank, setRevealedWinnerBank] = useState(null);
   const [loadingWinnerBank, setLoadingWinnerBank] = useState(false);
   const [eventToDelete, setEventToDelete] = useState(null);
-  const [exportingEventId, setExportingEventId] = useState(null);
+  const [exportModalState, setExportModalState] = useState(null);
   const [exportedBeforeDelete, setExportedBeforeDelete] = useState(false);
   const [deleteConfirmChecked, setDeleteConfirmChecked] = useState(false);
   const [deletingEvent, setDeletingEvent] = useState(false);
@@ -718,89 +719,10 @@ export default function FacultyDashboard({
     setEventToDelete(ev);
   };
 
-  const handleExportEventBackup = async (ev, markForDelete = false) => {
+  const handleExportEventBackup = (ev, markForDelete = false) => {
     const targetId = ev?._id || ev?.id;
     if (!targetId) return;
-    setExportingEventId(targetId);
-    try {
-      const res = await exportEventDataApi(targetId);
-      const payload = res?.data || {};
-      const info = payload.event || {};
-      const summary = payload.summary || {};
-      const exportTeams = Array.isArray(payload.teams) ? payload.teams : [];
-      const exportExpenses = Array.isArray(payload.expenses) ? payload.expenses : [];
-
-      const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const rows = [
-        ['EVENT SUMMARY'],
-        ['Event Title', info.title || ev.title || ''],
-        ['Category', info.category || ''],
-        ['Department', info.department || ''],
-        ['College', info.collegename || ''],
-        ['Venue', info.venue || ''],
-        ['Lifecycle Status', info.status || getEffectiveEventStatus(ev)],
-        ['Registration Status', info.registrationStatus || ''],
-        ['Start Date', info.startDate || ''],
-        ['End Date', info.endDate || ''],
-        ['Registration Fee', info.registrationFee ?? 0],
-        ['Total Teams', summary.totalTeams ?? exportTeams.length],
-        ['Confirmed Teams', summary.confirmedTeams ?? 0],
-        ['Checked-In Teams', summary.checkedInTeams ?? 0],
-        ['Total Participants', summary.totalParticipants ?? 0],
-        ['Estimated Revenue', summary.estimatedRevenue ?? 0],
-        ['Total Expenses', summary.totalExpenses ?? 0],
-        ['Approved Expenses', summary.approvedExpenses ?? 0],
-        ['Exported At', payload.exportedAt || new Date().toISOString()],
-        [],
-        ['REGISTERED TEAMS & PARTICIPANTS'],
-        ['Reg #', 'Team Name', 'Leader Name', 'Leader Email', 'Leader Phone', 'Department', 'Status', 'Payment', 'UTR / Txn ID', 'Checked In', 'Members'],
-        ...exportTeams.map((t) => [
-          t.registrationNumber,
-          t.teamName,
-          t.leaderName,
-          t.leaderEmail,
-          t.leaderPhone,
-          t.department,
-          t.registrationStatus,
-          t.paymentStatus,
-          t.transactionId,
-          t.checkedIn ? 'Yes' : 'No',
-          (t.members || []).map((m) => `${m.name}${m.usn ? ` (${m.usn})` : ''}`).join(' | '),
-        ]),
-        [],
-        ['EXPENSES LEDGER'],
-        ['Title', 'Category', 'Amount', 'Status', 'Submitted By', 'Notes'],
-        ...exportExpenses.map((ex) => [
-          ex.title,
-          ex.category,
-          ex.amount,
-          ex.status,
-          ex.submittedBy,
-          ex.notes,
-        ]),
-      ];
-
-      const csvContent = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\r\n');
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      const safeTitle = String(info.title || ev.title || 'Event').replace(/[^a-zA-Z0-9_-]+/g, '_');
-      const dateTag = new Date().toISOString().slice(0, 10);
-      link.href = url;
-      link.setAttribute('download', `EventHub_${safeTitle}_Backup_${dateTag}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-
-      if (markForDelete) setExportedBeforeDelete(true);
-      setToastNotice(`Exported full backup for "${info.title || ev.title}" (${exportTeams.length} teams, ${exportExpenses.length} expenses).`);
-    } catch (err) {
-      setToastNotice(err?.message || 'Failed to export event data.');
-    } finally {
-      setExportingEventId(null);
-      setTimeout(() => setToastNotice(''), 3500);
-    }
+    setExportModalState({ event: ev, markForDelete });
   };
 
   // Delete event confirmation (Connected to Backend API — 3-day soft-delete in Trash)
@@ -1917,12 +1839,11 @@ export default function FacultyDashboard({
                             <button
                               type="button"
                               onClick={() => handleExportEventBackup(ev, false)}
-                              disabled={exportingEventId === (ev._id || ev.id)}
-                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1 shadow-2xs disabled:opacity-50"
-                              title="Export full event data (teams, members, expenses) to CSV"
+                              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                              title="Export student roster & event data (Excel or PDF)"
                             >
                               <Download className="w-3.5 h-3.5 text-[#FF6B00]" />
-                              <span>{exportingEventId === (ev._id || ev.id) ? 'Exporting...' : 'Export'}</span>
+                              <span>Export</span>
                             </button>
                             <button
                               type="button"
@@ -2066,9 +1987,8 @@ export default function FacultyDashboard({
                                 <button
                                   type="button"
                                   onClick={() => handleExportEventBackup(ev, false)}
-                                  disabled={exportingEventId === (ev._id || ev.id)}
-                                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#FF6B00] hover:bg-orange-50 cursor-pointer disabled:opacity-40"
-                                  title="Export Event Data (CSV)"
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-[#FF6B00] hover:bg-orange-50 cursor-pointer"
+                                  title="Export Event Data (Excel / PDF)"
                                 >
                                   <Download className="w-3.5 h-3.5" />
                                 </button>
@@ -3586,17 +3506,16 @@ export default function FacultyDashboard({
               <div className="text-left min-w-0">
                 <p className="text-xs font-bold text-slate-800">Event Data Backup</p>
                 <p className="text-[11px] text-slate-500">
-                  {exportedBeforeDelete ? 'Backup CSV downloaded and ready.' : 'Download event details, teams & expenses first.'}
+                  {exportedBeforeDelete ? 'Backup downloaded and ready.' : 'Download student details, teams & expenses as Excel or PDF first.'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => handleExportEventBackup(eventToDelete, true)}
-                disabled={exportingEventId === (eventToDelete._id || eventToDelete.id)}
-                className="px-3 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold flex items-center gap-1.5 flex-shrink-0 cursor-pointer disabled:opacity-50"
+                className="px-3 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold flex items-center gap-1.5 flex-shrink-0 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{exportingEventId === (eventToDelete._id || eventToDelete.id) ? 'Exporting...' : exportedBeforeDelete ? 'Exported ✓' : 'Export Data'}</span>
+                <span>{exportedBeforeDelete ? 'Exported ✓' : 'Export Data'}</span>
               </button>
             </div>
 
@@ -3632,6 +3551,26 @@ export default function FacultyDashboard({
           </div>
         </div>
       )}
+
+      {/* ========================================================
+          5B. EXPORT FORMAT PICKER MODAL (EXCEL / PDF / CSV)
+         ======================================================== */}
+      <ExportEventModal
+        isOpen={Boolean(exportModalState?.event)}
+        event={exportModalState?.event}
+        onClose={() => setExportModalState(null)}
+        onExported={({ formatLabel, evTitle, stats }) => {
+          if (exportModalState?.markForDelete) setExportedBeforeDelete(true);
+          setToastNotice(
+            `Exported ${formatLabel} for "${evTitle}" (${stats.studentCount} students across ${stats.teamCount} teams).`
+          );
+          setTimeout(() => setToastNotice(''), 3500);
+        }}
+        onError={(msg) => {
+          setToastNotice(msg);
+          setTimeout(() => setToastNotice(''), 3500);
+        }}
+      />
 
       {/* ========================================================
           6. EVENT DETAILS PREVIEW MODAL (Reusing EventDetailsModal)

@@ -551,13 +551,13 @@ export default function StudentRagChat({
               `1. **Find Event:** Browse upcoming events on your Home or Overview tabs.\n` +
               `2. **Register Team/Solo:** Click **"Register"** on any active event card.\n` +
               `3. **Fill Details:** Add team members (Name, Email, USN) and attach your college student ID card.\n` +
-              `4. **Admit Pass:** Once submitted, your scannable **3D Lanyard Pass** is generated instantly in **Hall Passes**!`,
+              `4. **Admit Pass:** Once confirmed, your **QR Hall Pass** is emailed to your inbox and your Registration ID appears under **Overview**!`,
             source: 'EventHub Guide',
           };
         } else if (qLower.includes('pass') || qLower.includes('ticket') || qLower.includes('qr') || qLower.includes('gate')) {
           botResponse = {
             text: `**Campus Gate Check-in & Passes:**\n\n` +
-              `• **Scannable Pass:** Access your verified 3D Lanyard ID pass directly in the **Hall Passes** tab.\n` +
+              `• **Scannable Pass:** Once your registration is confirmed, your **QR Hall Pass** is sent directly to your registered email (and your Registration ID is shown under **Overview**).\n` +
               `• **Gate Entry:** Display the QR code at the entrance checkpoint. Coordinators will scan it for contactless check-in.\n` +
               `• **Physical ID:** Please carry your physical college ID card as required by campus security.`,
             source: 'Campus Pass Registry',

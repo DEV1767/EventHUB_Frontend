@@ -802,7 +802,7 @@ export default function EventDetailsModal({
                 className="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs hover:shadow transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>View Hall Pass</span>
+                <span>View Registration</span>
               </button>
             ) : !hideRegister && onRegister ? (
               !(isFacultyView || ['faculty', 'admin', 'principal'].includes(student?.role)) &&
