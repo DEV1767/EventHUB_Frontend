@@ -89,7 +89,7 @@ export default function GlobalHomePage({
     setRagChatOpen(true);
   };
 
-  const isStudentLoggedIn = Boolean(user && !['faculty', 'admin', 'principal'].includes(user.role));
+  const isStudentLoggedIn = Boolean(user && !['faculty', 'admin'].includes(user.role));
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-[#FFF3E6] via-[#FFFAF5] to-[#FFF5EB] text-[#111827] flex flex-col font-sans selection:bg-[#FFF7ED] selection:text-[#FF6B00] w-full max-w-[100vw] overflow-x-clip">
@@ -119,7 +119,7 @@ export default function GlobalHomePage({
         events={events}
         registeredEventIds={registeredEventIds}
         isLoading={isLoadingEvents}
-        isFacultyUser={['faculty', 'admin', 'principal'].includes(user?.role)}
+        isFacultyUser={['faculty', 'admin'].includes(user?.role)}
         currentUser={user}
         onRegisterEvent={onRegisterEvent}
         onOpenDashboard={onOpenDashboard}

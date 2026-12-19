@@ -48,7 +48,7 @@ export default function EventDetailPage({
   const [regModalOpen, setRegModalOpen] = useState(false);
 
   const isFacultyUser = Boolean(
-    user && ['faculty', 'admin', 'principal'].includes(user.role)
+    user && ['faculty', 'admin'].includes(user.role)
   );
 
   useEffect(() => {

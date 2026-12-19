@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   AlertCircle,
   IndianRupee,
-  Building2,
   User,
   ShieldCheck,
   Tag
@@ -66,7 +65,6 @@ export default function FileExpenseClaimModal({
   const [accountNumber, setAccountNumber] = useState('');
   const [ifscCode, setIfscCode] = useState('');
   const [bankName, setBankName] = useState('');
-  const [approverRole, setApproverRole] = useState('Faculty'); // 'Faculty' | 'Principal'
 
   // Bill file upload state
   const [billFile, setBillFile] = useState(null);
@@ -168,7 +166,7 @@ export default function FileExpenseClaimModal({
         formData.append('otherCategoryDetails', otherDetails.trim());
       }
       formData.append('requestedAmount', String(numAmount));
-      formData.append('assignedApproverRole', approverRole.toLowerCase());
+      formData.append('assignedApproverRole', 'faculty');
       if (cleanUpi) {
         formData.append('coordinatorUpiId', cleanUpi);
       }
@@ -341,33 +339,11 @@ export default function FileExpenseClaimModal({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Approver <span className="text-red-500">*</span>
+                Approver
               </label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setApproverRole('Faculty')}
-                  className={`flex-1 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    approverRole === 'Faculty'
-                      ? 'border-[#FF6B00] bg-orange-50 text-[#FF6B00]'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <User className="w-3.5 h-3.5" />
-                  <span>Faculty Mentor</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setApproverRole('Principal')}
-                  className={`flex-1 py-2 px-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                    approverRole === 'Principal'
-                      ? 'border-[#FF6B00] bg-orange-50 text-[#FF6B00]'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <Building2 className="w-3.5 h-3.5" />
-                  <span>Principal Desk</span>
-                </button>
+              <div className="py-2 px-3 rounded-xl border border-[#FF6B00] bg-orange-50 text-[#FF6B00] text-xs font-semibold flex items-center justify-center gap-1.5">
+                <User className="w-3.5 h-3.5" />
+                <span>Event Faculty In-Charge</span>
               </div>
             </div>
           </div>

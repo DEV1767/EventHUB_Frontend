@@ -67,7 +67,7 @@ export async function fetchEventExpensesApi(eventId, params = {}) {
 }
 
 /**
- * Fetch pending approver queue for Faculty or Principal
+ * Fetch pending approver queue for Faculty In-Charge
  * GET /api/v1/expenses/approver-queue
  */
 export async function fetchApproverQueueApi(status = 'pending') {
@@ -84,7 +84,7 @@ export async function fetchApproverQueueApi(status = 'pending') {
 }
 
 /**
- * Approve or Reject an expense claim (Faculty/Principal)
+ * Approve or Reject an expense claim (Faculty)
  * PATCH /api/v1/expenses/:expenseId/decision
  */
 export async function decideExpenseApi(expenseId, { action, approvedAmount, rejectionReason }) {
@@ -105,7 +105,8 @@ export async function decideExpenseApi(expenseId, { action, approvedAmount, reje
 }
 
 /**
- * Settle reimbursement with bank transaction UTR (Faculty/Principal)
+ * Settle reimbursement with bank transaction UTR (Faculty)
+ * PATCH /api/v1/expenses/:expenseId/settle
  * PATCH /api/v1/expenses/:expenseId/settle
  */
 export async function settleExpenseApi(expenseId, settlementTransactionId) {

@@ -805,7 +805,7 @@ export default function EventDetailsModal({
                 <span>View Registration</span>
               </button>
             ) : !hideRegister && onRegister ? (
-              !(isFacultyView || ['faculty', 'admin', 'principal'].includes(student?.role)) &&
+              !(isFacultyView || ['faculty', 'admin'].includes(student?.role)) &&
               !actionLabel &&
               isEventRegistrationClosed(ev) ? (
                 <button
@@ -826,7 +826,7 @@ export default function EventDetailsModal({
                 >
                   <span>
                     {actionLabel ||
-                      (isFacultyView || ['faculty', 'admin', 'principal'].includes(student?.role)
+                      (isFacultyView || ['faculty', 'admin'].includes(student?.role)
                         ? 'Edit Event'
                         : isTeam
                           ? 'Register Team'

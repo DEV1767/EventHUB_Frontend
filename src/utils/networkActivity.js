@@ -9,6 +9,7 @@ import { getAuthToken } from '../api/auth';
 let activeTotal = 0;
 let activeMutations = 0;
 let startedAt = null;
+let lastFailureAt = null;
 let isPatched = false;
 const listeners = new Set();
 
@@ -18,6 +19,7 @@ function notifyListeners() {
     isMutating: activeMutations > 0,
     activeCount: activeTotal,
     startedAt,
+    lastFailureAt,
   };
   listeners.forEach((cb) => {
     try {
@@ -138,26 +140,40 @@ export function initBackendActivityTracker() {
     if (activeTotal === 0) {
       startedAt = Date.now();
     }
+    lastFailureAt = null;
     activeTotal += 1;
     if (isMutation) activeMutations += 1;
     notifyListeners();
 
     try {
-      const response = await originalFetch(routedUrl, authInit);
+      let response = await originalFetch(routedUrl, authInit);
       if ([502, 503, 504].includes(response.status) && typeof routedUrl === 'string') {
         const fallbackUrl = getRetryFailoverUrl(routedUrl, method);
         if (fallbackUrl) {
-          return await originalFetch(fallbackUrl, authInit);
+          response = await originalFetch(fallbackUrl, authInit);
         }
+      }
+      if (response.status >= 500) {
+        lastFailureAt = Date.now();
       }
       return response;
     } catch (err) {
       if (typeof routedUrl === 'string') {
         const fallbackUrl = getRetryFailoverUrl(routedUrl, method);
         if (fallbackUrl) {
-          return await originalFetch(fallbackUrl, authInit);
+          try {
+            const retryResponse = await originalFetch(fallbackUrl, authInit);
+            if (retryResponse.status >= 500) {
+              lastFailureAt = Date.now();
+            }
+            return retryResponse;
+          } catch (retryErr) {
+            lastFailureAt = Date.now();
+            throw retryErr;
+          }
         }
       }
+      lastFailureAt = Date.now();
       throw err;
     } finally {
       activeTotal = Math.max(0, activeTotal - 1);
@@ -178,6 +194,7 @@ export function useBackendActivity() {
     isMutating: activeMutations > 0,
     activeCount: activeTotal,
     startedAt,
+    lastFailureAt,
   });
 
   useEffect(() => {
@@ -188,6 +205,7 @@ export function useBackendActivity() {
       isMutating: activeMutations > 0,
       activeCount: activeTotal,
       startedAt,
+      lastFailureAt,
     });
     return () => {
       listeners.delete(setState);

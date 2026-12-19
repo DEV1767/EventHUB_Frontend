@@ -223,57 +223,86 @@ export function AiThinkingBubble({ stages = DEFAULT_AI_STAGES, compact = false }
   );
 }
 
+export const SLOW_REQUEST_THRESHOLD_MS = 2500;
+
 /**
- * Global non-blocking loading animation bar (only shows cold-start pill after 3s)
+ * Global non-blocking 650ms loading bar and 2.5s slow-request notification
  */
 export function BackendActivityIndicator() {
   const { isLoading, startedAt } = useBackendActivity();
   const [showBar, setShowBar] = useState(false);
-  const [isExtendedWait, setIsExtendedWait] = useState(false);
+  const [isSlowRequest, setIsSlowRequest] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     if (!isLoading || !startedAt) {
       setShowBar(false);
-      setIsExtendedWait(false);
+      setIsSlowRequest(false);
+      setDismissed(false);
       return;
     }
 
     const elapsed = Date.now() - startedAt;
     const barDelay = Math.max(0, 650 - elapsed);
-    const pillDelay = Math.max(0, 3000 - elapsed);
+    const slowDelay = Math.max(0, SLOW_REQUEST_THRESHOLD_MS - elapsed);
 
     const barTimer = setTimeout(() => setShowBar(true), barDelay);
-    const pillTimer = setTimeout(() => setIsExtendedWait(true), pillDelay);
+    const slowTimer = setTimeout(() => setIsSlowRequest(true), slowDelay);
     return () => {
       clearTimeout(barTimer);
-      clearTimeout(pillTimer);
+      clearTimeout(slowTimer);
     };
   }, [isLoading, startedAt]);
 
-  if (!isLoading || !showBar) return null;
+  const isVisible = isLoading && isSlowRequest && !dismissed;
 
   return (
-    <div aria-live="polite" aria-busy="true">
-      {/* Subtle top edge shimmer bar for slow requests (>650ms) */}
-      <div className="fixed top-0 inset-x-0 z-[95] h-1 bg-orange-100/90 overflow-hidden pointer-events-none">
-        <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-[#FF6B00] via-amber-400 to-[#FF6B00] animate-backend-bar" />
-      </div>
-
-      {/* Show friendly pill ONLY on cold-start / extended waits (>= 3s) */}
-      {isExtendedWait && (
-        <div className="fixed top-3.5 inset-x-4 z-[95] flex justify-center pointer-events-none">
-          <div className="max-w-full px-4 py-2 rounded-full bg-[#111827]/95 text-white border border-orange-500/40 shadow-xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-view-fade transition-all duration-300">
-            <span className="flex items-end gap-0.5 h-3.5 flex-shrink-0" aria-hidden="true">
-              <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-1" />
-              <span className="w-1 h-full rounded-full bg-amber-400 animate-eq-2" />
-              <span className="w-1 h-full rounded-full bg-[#FF6B00] animate-eq-3" />
-            </span>
-            <span className="text-center leading-snug">
-              Waking server, almost ready...
-            </span>
-          </div>
+    <div aria-live="polite" aria-busy={isLoading ? 'true' : 'false'}>
+      {/* Subtle top edge shimmer bar for requests > 650ms */}
+      {isLoading && showBar && (
+        <div className="fixed top-0 inset-x-0 z-[95] h-1 bg-orange-100/90 overflow-hidden pointer-events-none">
+          <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-[#FF6B00] via-amber-400 to-[#FF6B00] animate-backend-bar motion-reduce:animate-none motion-reduce:w-full" />
         </div>
       )}
+
+      {/* Single non-blocking floating notification for requests > 2.5s */}
+      <div
+        className={`fixed top-3.5 inset-x-3 sm:inset-x-auto sm:top-4 sm:right-5 z-[95] flex justify-center sm:justify-end pointer-events-none transition-all duration-300 ease-out motion-reduce:transition-none ${
+          isVisible
+            ? 'opacity-100 translate-y-0 scale-100'
+            : 'opacity-0 -translate-y-2 scale-95'
+        }`}
+        aria-hidden={!isVisible}
+      >
+        <div
+          role="status"
+          className={`w-full max-w-[310px] px-3.5 py-2.5 rounded-2xl bg-[#111827]/95 text-white border border-[#FF6B00]/45 shadow-2xl backdrop-blur-md flex items-center gap-3 ${
+            isVisible ? 'pointer-events-auto' : 'pointer-events-none'
+          }`}
+        >
+          <span className="w-8 h-8 rounded-xl bg-[#FF6B00]/15 border border-[#FF6B00]/30 flex items-center justify-center flex-shrink-0">
+            <Loader2 className="w-4 h-4 text-[#FF8A33] animate-spin motion-reduce:animate-none" />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-extrabold tracking-tight leading-tight text-[#FF8A33]">
+              Hang tight!
+            </div>
+            <p className="mt-0.5 text-[11.5px] text-slate-200 leading-snug">
+              We&apos;re getting things ready...
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setDismissed(true)}
+            aria-label="Dismiss loading notification"
+            className="p-1 rounded-full hover:bg-white/15 text-slate-400 hover:text-white transition-colors flex-shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

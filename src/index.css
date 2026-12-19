@@ -363,3 +363,14 @@
   background-size: 220% 100%;
   animation: aiShimmer 2.1s ease-in-out infinite;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-backend-bar,
+  .animate-eq-1,
+  .animate-eq-2,
+  .animate-eq-3,
+  .animate-view-fade,
+  .eh-ai-shimmer {
+    animation: none !important;
+  }
+}

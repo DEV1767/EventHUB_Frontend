@@ -39,3 +39,15 @@ export function bookCallApi(payload) {
     ...(payload || {}),
   });
 }
+
+export async function fetchPublicSystemStatus() {
+  const response = await fetch(`${PUBLIC_BASE_URL}/status`, {
+    method: 'GET',
+    cache: 'no-store',
+  });
+  if (!response.ok) {
+    throw new Error(`Status check failed with ${response.status}`);
+  }
+  const payload = await response.json();
+  return payload?.data || {};
+}

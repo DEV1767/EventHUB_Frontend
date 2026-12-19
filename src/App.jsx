@@ -4,6 +4,7 @@ import GlobalHomePage from './components/global/GlobalHomePage';
 import EventDetailPage from './components/global/EventDetailPage';
 import HostGuidePage from './components/global/HostGuidePage';
 import InfoLegalPage from './components/global/InfoLegalPage';
+import MaintenancePage from './components/global/MaintenancePage';
 import { ToastAlert, BackendActivityIndicator } from './components/global/EventHubLoader';
 import { initBackendActivityTracker } from './utils/networkActivity';
 
@@ -13,6 +14,7 @@ import FacultyDashboard from './components/dashboard/FacultyDashboard';
 import { fetchAllEvents, fetchEventById } from './api/events';
 import { fetchMyRegistrations } from './api/teams';
 import { getCurrentUser, logoutUser, setAuthToken, refreshAuthSession } from './api/auth';
+import { fetchPublicSystemStatus } from './api/public';
 import { isUserCoordinatorForEvent } from './utils/eventRegistration';
 
 const INFO_PAGE_PATHS = {
@@ -91,7 +93,7 @@ export default function App() {
     }
   });
 
-  const isFacultyRole = (u) => Boolean(u && ['faculty', 'admin', 'principal'].includes(u.role));
+  const isFacultyRole = (u) => Boolean(u && ['faculty', 'admin'].includes(u.role));
 
   const initialRoute = getRouteContext();
   const [viewMode, setViewMode] = useState(() => {
@@ -117,6 +119,56 @@ export default function App() {
   const [isLoadingBackend, setIsLoadingBackend] = useState(true);
   const [isFetchingSharedEvent, setIsFetchingSharedEvent] = useState(false);
   const [appAlert, setAppAlert] = useState(null);
+  const [maintenanceState, setMaintenanceState] = useState({
+    checked: false,
+    active: false,
+    message: '',
+    maintenanceUntil: null,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    const checkStatus = async () => {
+      try {
+        const status = await fetchPublicSystemStatus();
+        if (cancelled) return;
+        setMaintenanceState({
+          checked: true,
+          active: Boolean(status?.maintenance),
+          message: typeof status?.message === 'string' ? status.message : '',
+          maintenanceUntil: status?.maintenanceUntil || null,
+        });
+      } catch {
+        if (cancelled) return;
+        setMaintenanceState((prev) => ({
+          ...prev,
+          checked: true,
+        }));
+      }
+    };
+
+    checkStatus();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        checkStatus();
+      }
+    }, 15000);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkStatus();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, []);
 
   const showAlert = (message, type = 'info') => {
     setAppAlert({ message, type });
@@ -693,6 +745,26 @@ export default function App() {
       />
     );
   };
+
+  if (!maintenanceState.checked) {
+    return (
+      <div className="min-h-screen w-full bg-[#ECEEF2] flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-4 border-[#FF6B00]/30 border-t-[#FF6B00] animate-spin" />
+      </div>
+    );
+  }
+
+  if (maintenanceState.active) {
+    return (
+      <>
+        <MaintenancePage
+          message={maintenanceState.message}
+          maintenanceUntil={maintenanceState.maintenanceUntil}
+        />
+        <ToastAlert alert={appAlert} onClose={() => setAppAlert(null)} />
+      </>
+    );
+  }
 
   return (
     <>
