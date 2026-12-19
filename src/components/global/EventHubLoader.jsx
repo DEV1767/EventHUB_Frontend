@@ -158,78 +158,101 @@ export function ToastAlert({ alert, onClose }) {
 }
 
 const DEFAULT_AI_STAGES = [
-  { label: 'Thinking...', sub: 'Understanding your question' },
-  { label: 'Fetching event details...', sub: 'Checking schedules, rules & notices' },
-  { label: 'Generating answer...', sub: 'Crafting verified reply' },
+  'Thinking...',
+  'Finding event details...',
+  'Gathering relevant information...',
+  'Preparing your answer...',
+  'Almost there...',
 ];
 
+const AI_STAGE_TIMINGS_MS = [0, 900, 2400, 4200, 7500];
+
+export const AI_STATUS_MESSAGES = {
+  rateLimit: "We're facing high traffic right now. Please wait a few minutes and try again.",
+  quotaExhausted: "You've reached the AI usage limit. Please wait a while and try again.",
+  disconnected: 'Reconnecting to AI...',
+  fallback: 'Trying another way...',
+  timeout: 'Taking longer than expected...',
+  unavailable: 'Our AI is temporarily unavailable.',
+};
+
+export function classifyAiFailureMessage(err) {
+  if (!err) return AI_STATUS_MESSAGES.unavailable;
+  const status = Number(err.statusCode || err?.data?.statusCode || 0);
+  const code = String(err?.data?.code || err?.code || '').toUpperCase();
+  const msg = String(err.message || err?.data?.message || '').toLowerCase();
+
+  if (
+    code.includes('QUOTA') ||
+    /quota|exhausted|usage limit|insufficient_quota|billing|credits/.test(msg)
+  ) {
+    return AI_STATUS_MESSAGES.quotaExhausted;
+  }
+  if (status === 429 || code === 'AI_RPM_LIMIT' || /rate limit|too many requests|rpm/.test(msg)) {
+    return AI_STATUS_MESSAGES.rateLimit;
+  }
+  if (err.name === 'AbortError' || status === 408 || status === 504 || /timeout|timed out|aborted/.test(msg)) {
+    return AI_STATUS_MESSAGES.timeout;
+  }
+  if (status === 502 || status === 503 || /failed to fetch|networkerror|network request failed|econnrefused/.test(msg)) {
+    return AI_STATUS_MESSAGES.unavailable;
+  }
+  return AI_STATUS_MESSAGES.unavailable;
+}
+
 /**
- * Polished multi-stage AI chat loader bubble (Thinking -> Fetching -> Generating)
+ * Minimal AI thinking indicator: glowing animated orange orb + smooth changing text
  */
-export function AiThinkingBubble({ stages = DEFAULT_AI_STAGES, compact = false }) {
+export function AiThinkingBubble({ stages = DEFAULT_AI_STAGES, statusText = '', compact = false }) {
   const [stageIdx, setStageIdx] = useState(0);
 
   useEffect(() => {
     setStageIdx(0);
     if (!Array.isArray(stages) || stages.length <= 1) return undefined;
-    const t1 = setTimeout(() => setStageIdx(1), 750);
-    const t2 = stages.length > 2 ? setTimeout(() => setStageIdx(2), 2100) : null;
+
+    const timers = [];
+    for (let i = 1; i < stages.length; i++) {
+      const delay = AI_STAGE_TIMINGS_MS[i] ?? i * 1800;
+      timers.push(setTimeout(() => setStageIdx(i), delay));
+    }
     return () => {
-      clearTimeout(t1);
-      if (t2) clearTimeout(t2);
+      timers.forEach((t) => clearTimeout(t));
     };
   }, [stages]);
 
-  const activeStage = stages[Math.min(stageIdx, stages.length - 1)] || DEFAULT_AI_STAGES[0];
+  const rawStage = stages[Math.min(stageIdx, stages.length - 1)] ?? DEFAULT_AI_STAGES[0];
+  const stageLabel = typeof rawStage === 'string' ? rawStage : rawStage?.label || 'Thinking...';
+  const label = statusText || stageLabel;
 
   return (
-    <div className="flex items-start gap-2 animate-view-fade">
+    <div className="flex items-start animate-view-fade" role="status" aria-live="polite">
       <div
-        className={`eh-ai-shimmer border border-orange-200/80 rounded-2xl rounded-bl-xs shadow-xs ${
-          compact ? 'px-3.5 py-2.5' : 'px-4 py-3'
+        className={`inline-flex items-center gap-3.5 bg-white border border-slate-100 rounded-full shadow-[0_2px_12px_rgba(15,23,42,0.05)] ${
+          compact ? 'pl-2.5 pr-4 py-2' : 'pl-3 pr-5 py-2.5'
         }`}
       >
-        <div className="flex items-center gap-2.5">
-          <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-orange-100 text-[#FF6B00] flex-shrink-0">
-            <span className="absolute inset-0 rounded-full bg-orange-400/25 animate-ping" />
-            <Sparkles className="relative w-3.5 h-3.5" />
+        {/* Glossy animated orange orb matching reference */}
+        <span className="relative flex items-center justify-center flex-shrink-0 w-7 h-7 sm:w-8 sm:h-8">
+          <span
+            className="absolute inset-0 rounded-full bg-[#FF5A00]/25 blur-sm animate-pulse motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          <span
+            className="relative w-full h-full rounded-full eh-ai-orb overflow-hidden"
+            aria-hidden="true"
+          >
+            <span className="absolute inset-0 rounded-full eh-ai-orb-inner motion-reduce:animate-none" />
+            <span className="absolute top-1 left-1.5 w-2.5 h-1.5 rounded-full bg-white/70 blur-[0.5px] -rotate-25" />
           </span>
+        </span>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-800 tracking-tight">
-                {activeStage.label}
-              </span>
-              <span className="flex items-end gap-0.5 h-3 flex-shrink-0" aria-hidden="true">
-                <span className="w-0.5 h-full rounded-full bg-[#FF6B00] animate-eq-1" />
-                <span className="w-0.5 h-full rounded-full bg-amber-400 animate-eq-2" />
-                <span className="w-0.5 h-full rounded-full bg-[#FF6B00] animate-eq-3" />
-              </span>
-            </div>
-            {activeStage.sub && (
-              <div className="text-[10.5px] text-slate-500 mt-0.5 leading-tight">
-                {activeStage.sub}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {stages.length > 1 && (
-          <div className="flex items-center gap-1 mt-2 pl-8">
-            {stages.map((s, idx) => (
-              <span
-                key={s.label}
-                className={`h-1 rounded-full transition-all duration-300 ${
-                  idx === stageIdx
-                    ? 'w-5 bg-[#FF6B00]'
-                    : idx < stageIdx
-                      ? 'w-2.5 bg-orange-300'
-                      : 'w-2.5 bg-slate-200'
-                }`}
-              />
-            ))}
-          </div>
-        )}
+        {/* Smoothly transitioning clean gray-slate stage text */}
+        <span
+          key={label}
+          className="eh-ai-text-enter text-[13px] sm:text-sm font-normal text-slate-500 tracking-tight leading-none"
+        >
+          {label}
+        </span>
       </div>
     </div>
   );

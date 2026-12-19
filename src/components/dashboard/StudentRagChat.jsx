@@ -21,7 +21,11 @@ import {
   Radio
 } from 'lucide-react';
 import { queryStudentRagApi } from '../../api/ai';
-import { AiThinkingBubble } from '../global/EventHubLoader';
+import {
+  AiThinkingBubble,
+  AI_STATUS_MESSAGES,
+  classifyAiFailureMessage,
+} from '../global/EventHubLoader';
 
 const RAG_THREAD_STORAGE_KEY = 'eh_rag_thread_id';
 const RAG_MESSAGES_STORAGE_KEY = 'eh_rag_messages_v1';
@@ -254,6 +258,8 @@ export default function StudentRagChat({
   });
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [aiStatusText, setAiStatusText] = useState('');
+  const [ragError, setRagError] = useState(null); // { message: string, failedQuery: string }
   const [isMinimized, setIsMinimized] = useState(false);
   const [liveNotices, setLiveNotices] = useState([]);
   const [trafficAlert, setTrafficAlert] = useState(null); // { level: 'high' | 'limit', message: string }
@@ -439,6 +445,8 @@ export default function StudentRagChat({
     };
 
     setMessages((prev) => [...prev, userMsg]);
+    setRagError(null);
+    setAiStatusText('');
     setIsTyping(true);
 
     try {
@@ -475,6 +483,7 @@ export default function StudentRagChat({
           : 'all';
 
       let rateLimitErr = null;
+      let lastApiError = null;
       try {
         const res = await queryStudentRagApi(ragTargetId, queryText, threadId);
         if (res?.data?.trafficNotice) {
@@ -497,27 +506,29 @@ export default function StudentRagChat({
           };
         }
       } catch (apiErr) {
+        lastApiError = apiErr;
         if (apiErr?.statusCode === 429) {
           rateLimitErr = apiErr;
+        } else {
+          setAiStatusText(AI_STATUS_MESSAGES.fallback);
         }
-        // Backend offline or non-429 error, continue to local fallback engine
       }
 
       if (rateLimitErr) {
         const waitSec = Number(rateLimitErr?.data?.retryAfterSec) || 30;
-        const limitMsg =
-          rateLimitErr?.message ||
-          `AI assistant is currently busy (30 requests/min capacity reached). Please wait ${waitSec}s and try again.`;
+        const friendlyMsg = classifyAiFailureMessage(rateLimitErr);
         setRpmCooldownSec(waitSec);
-        setTrafficAlert({ level: 'limit', message: limitMsg });
-        botResponse = {
-          text: `⚠️ **High Traffic Alert:** ${limitMsg}`,
-          source: 'EventHub Traffic Guard',
-          relatedEvent: targetEvent || null,
-        };
+        setTrafficAlert({ level: 'limit', message: friendlyMsg });
+        setIsTyping(false);
+        setAiStatusText('');
+        setRagError({
+          message: friendlyMsg,
+          failedQuery: queryText,
+        });
+        return;
       }
 
-      // 2. Intelligent Local Event Knowledge Engine
+      // 2. Intelligent Local Event Knowledge Engine (only when backend did not return an answer)
       if (!botResponse) {
         const qLower = queryText.toLowerCase();
 
@@ -592,17 +603,14 @@ export default function StudentRagChat({
         },
       ]);
       setIsTyping(false);
-    } catch {
+      setAiStatusText('');
+    } catch (err) {
       setIsTyping(false);
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `bot-err-${Date.now()}`,
-          sender: 'bot',
-          text: "I'm ready to help! Please ask about any event schedule, venue, or gate passes.",
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        },
-      ]);
+      setAiStatusText('');
+      setRagError({
+        message: classifyAiFailureMessage(err),
+        failedQuery: queryText,
+      });
     }
   };
 
@@ -880,8 +888,28 @@ export default function StudentRagChat({
                   );
                 })}
 
-                {/* Multi-stage Animated AI Loader */}
-                {isTyping && <AiThinkingBubble compact />}
+                {/* Minimal Animated AI Thinking Indicator */}
+                {isTyping && <AiThinkingBubble statusText={aiStatusText} compact />}
+
+                {!isTyping && ragError && (
+                  <div className="flex items-start animate-view-fade">
+                    <div className="inline-flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-red-50/90 border border-red-200 text-xs text-red-800 shadow-2xs">
+                      <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
+                      <span className="font-medium leading-snug">{ragError.message}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const q = ragError.failedQuery;
+                          setRagError(null);
+                          if (q) handleAskRag(q);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white hover:bg-red-100 text-red-700 border border-red-200 font-semibold cursor-pointer flex-shrink-0 transition-colors"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 <div ref={messagesEndRef} />
               </div>

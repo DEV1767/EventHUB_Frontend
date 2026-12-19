@@ -5,6 +5,7 @@ import {
   switchToNextBackendOrigin,
 } from '../api/config';
 import { getAuthToken } from '../api/auth';
+import { reportApiFailure } from './issueReporter';
 
 let activeTotal = 0;
 let activeMutations = 0;
@@ -153,6 +154,13 @@ export function initBackendActivityTracker() {
           response = await originalFetch(fallbackUrl, authInit);
         }
       }
+      if (!response.ok) {
+        reportApiFailure({
+          url: rawUrl,
+          status: response.status,
+          requestId: response.headers.get('x-request-id') || '',
+        });
+      }
       if (response.status >= 500) {
         lastFailureAt = Date.now();
       }
@@ -163,17 +171,30 @@ export function initBackendActivityTracker() {
         if (fallbackUrl) {
           try {
             const retryResponse = await originalFetch(fallbackUrl, authInit);
+            if (!retryResponse.ok) {
+              reportApiFailure({
+                url: rawUrl,
+                status: retryResponse.status,
+                requestId: retryResponse.headers.get('x-request-id') || '',
+              });
+            }
             if (retryResponse.status >= 500) {
               lastFailureAt = Date.now();
             }
             return retryResponse;
           } catch (retryErr) {
             lastFailureAt = Date.now();
+            if (retryErr?.name !== 'AbortError') {
+              reportApiFailure({ url: rawUrl, status: 0, message: retryErr?.message || 'Network error' });
+            }
             throw retryErr;
           }
         }
       }
       lastFailureAt = Date.now();
+      if (err?.name !== 'AbortError') {
+        reportApiFailure({ url: rawUrl, status: 0, message: err?.message || 'Network error' });
+      }
       throw err;
     } finally {
       activeTotal = Math.max(0, activeTotal - 1);

@@ -5,10 +5,13 @@ import EventDetailPage from './components/global/EventDetailPage';
 import HostGuidePage from './components/global/HostGuidePage';
 import InfoLegalPage from './components/global/InfoLegalPage';
 import MaintenancePage from './components/global/MaintenancePage';
+import ReportIssueModal from './components/global/ReportIssueModal';
 import { ToastAlert, BackendActivityIndicator } from './components/global/EventHubLoader';
 import { initBackendActivityTracker } from './utils/networkActivity';
+import { initAutoIssueReporter } from './utils/issueReporter';
 
 initBackendActivityTracker();
+initAutoIssueReporter();
 import StudentDashboard from './components/dashboard/StudentDashboard';
 import FacultyDashboard from './components/dashboard/FacultyDashboard';
 import { fetchAllEvents, fetchEventById } from './api/events';
@@ -766,6 +769,7 @@ export default function App() {
     <>
       <BackendActivityIndicator />
       {renderContent()}
+      <ReportIssueModal />
       <ToastAlert alert={appAlert} onClose={() => setAppAlert(null)} />
     </>
   );

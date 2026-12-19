@@ -364,13 +364,65 @@
   animation: aiShimmer 2.1s ease-in-out infinite;
 }
 
+@keyframes aiOrbFlow {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes aiTextIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.eh-ai-orb {
+  background:
+    radial-gradient(circle at 28% 25%, rgba(255, 224, 194, 0.9) 0%, rgba(255, 138, 51, 0.25) 28%, transparent 52%),
+    radial-gradient(circle at 72% 78%, #ff2e00 0%, #ff5a00 45%, #ff8c38 100%);
+  box-shadow:
+    inset -3px -4px 8px rgba(180, 35, 0, 0.45),
+    inset 2px 2px 6px rgba(255, 230, 200, 0.7),
+    0 2px 10px rgba(255, 90, 0, 0.35);
+  animation: aiOrbFlow 5s ease-in-out infinite;
+}
+
+.eh-ai-orb-inner {
+  background: conic-gradient(
+    from 0deg,
+    rgba(255, 255, 255, 0.26) 0deg,
+    rgba(255, 90, 0, 0.05) 90deg,
+    rgba(255, 180, 110, 0.28) 180deg,
+    rgba(255, 50, 0, 0.05) 270deg,
+    rgba(255, 255, 255, 0.26) 360deg
+  );
+  animation: aiOrbFlow 4s linear infinite;
+}
+
+.eh-ai-text-enter {
+  animation: aiTextIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-backend-bar,
   .animate-eq-1,
   .animate-eq-2,
   .animate-eq-3,
   .animate-view-fade,
-  .eh-ai-shimmer {
+  .eh-ai-shimmer,
+  .eh-ai-orb,
+  .eh-ai-text-enter {
     animation: none !important;
   }
 }
