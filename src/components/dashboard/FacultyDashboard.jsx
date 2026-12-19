@@ -1281,13 +1281,8 @@ export default function FacultyDashboard({
               <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                    Welcome back, {faculty.name}
+                    Welcome back!
                   </h1>
-                  <p className="text-sm font-medium text-slate-600 mt-1 flex items-center gap-2 flex-wrap">
-                    <span className="font-mono font-semibold">{faculty.employeeId}</span>
-                    <span>•</span>
-                    <span>{faculty.department}</span>
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
@@ -1454,11 +1449,11 @@ export default function FacultyDashboard({
                                 </p>
                               </div>
 
-                              <div className="flex items-center gap-2 flex-shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
+                              <div className="flex flex-wrap items-center gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200">
                                 <button
                                   type="button"
                                   onClick={(e) => handleShareEvent(e, ev)}
-                                  className="p-1.5 rounded-lg text-slate-600 hover:text-[#FF6B00] bg-white hover:bg-orange-50 border border-slate-200 hover:border-orange-200 cursor-pointer transition-colors shadow-2xs"
+                                  className="h-8 w-8 flex items-center justify-center rounded-lg text-slate-600 hover:text-[#FF6B00] bg-white hover:bg-orange-50 border border-slate-200 hover:border-orange-200 cursor-pointer transition-colors shadow-2xs flex-shrink-0"
                                   title="Copy shareable event link"
                                 >
                                   {copiedEventId === (ev._id || ev.id) ? (
@@ -1470,7 +1465,7 @@ export default function FacultyDashboard({
                                 <button
                                   type="button"
                                   onClick={() => setPreviewEvent(ev)}
-                                  className="p-1.5 rounded-lg text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 cursor-pointer transition-colors shadow-2xs"
+                                  className="h-8 w-8 flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 cursor-pointer transition-colors shadow-2xs flex-shrink-0"
                                   title="Preview Student View"
                                 >
                                   <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
@@ -1478,9 +1473,9 @@ export default function FacultyDashboard({
                                 <button
                                   type="button"
                                   onClick={() => handleEditEvent(ev)}
-                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
+                                  className="h-8 px-2.5 sm:px-3 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
                                 >
-                                  <Edit3 className="w-3.5 h-3.5" />
+                                  <Edit3 className="w-3.5 h-3.5 flex-shrink-0" />
                                   <span>Edit Form</span>
                                 </button>
                                 <button
@@ -1489,9 +1484,9 @@ export default function FacultyDashboard({
                                     setRosterEventFilter(ev.title);
                                     setActiveTab('rosters');
                                   }}
-                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-orange-100 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
+                                  className="h-8 px-2.5 sm:px-3 rounded-lg text-xs font-semibold bg-orange-100 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
                                 >
-                                  <Users className="w-3.5 h-3.5" />
+                                  <Users className="w-3.5 h-3.5 flex-shrink-0" />
                                   <span>Rosters</span>
                                 </button>
                               </div>
@@ -1849,9 +1844,9 @@ export default function FacultyDashboard({
                             <button
                               type="button"
                               onClick={() => handleEditEvent(ev)}
-                              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-300 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1 shadow-xs"
+                              className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 border border-slate-300 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1 shadow-xs whitespace-nowrap"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
+                              <Edit3 className="w-3.5 h-3.5 flex-shrink-0" />
                               <span>Edit Form</span>
                             </button>
                             <button

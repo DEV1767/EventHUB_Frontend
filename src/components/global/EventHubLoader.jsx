@@ -135,10 +135,10 @@ export function ToastAlert({ alert, onClose }) {
   const current = styles[type] || styles.info;
 
   return (
-    <div className="fixed bottom-5 left-3 right-16 sm:inset-x-4 z-[80] flex justify-start sm:justify-center pointer-events-none">
+    <div className="fixed bottom-5 inset-x-4 z-[80] flex justify-center pointer-events-none">
       <div
         role="alert"
-        className={`pointer-events-auto w-auto max-w-full sm:max-w-lg px-3.5 py-2.5 rounded-2xl border flex items-center gap-2.5 text-xs sm:text-[13px] font-semibold animate-view-fade ${current.wrap}`}
+        className={`pointer-events-auto w-auto max-w-[calc(100vw-32px)] sm:max-w-lg px-3.5 py-2.5 rounded-2xl border flex items-center gap-2.5 text-xs sm:text-[13px] font-semibold animate-view-fade ${current.wrap}`}
       >
         {current.icon}
         <span className="leading-snug break-words min-w-0">{alert.message}</span>

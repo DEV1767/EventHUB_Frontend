@@ -1481,17 +1481,8 @@ export default function StudentDashboard({
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1">
                 <div>
                   <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                    Welcome back, {student.name.split(' ')[0]}
+                    Welcome back!
                   </h1>
-                  <p className="text-sm font-medium text-slate-600 mt-1 flex items-center gap-2 flex-wrap">
-                    {student.usn && (
-                      <>
-                        <span className="font-mono font-semibold">{student.usn}</span>
-                        <span>•</span>
-                      </>
-                    )}
-                    <span>{student.department || student.deptShort}</span>
-                  </p>
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">

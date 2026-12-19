@@ -24,7 +24,12 @@ function padTwo(value) {
   return String(Math.max(0, value)).padStart(2, '0');
 }
 
-export default function MaintenancePage({ message = '', maintenanceUntil = null }) {
+export default function MaintenancePage({
+  title = '',
+  message = '',
+  maintenanceUntil = null,
+  isAutoMaintenance = false,
+}) {
   const targetMs = useMemo(() => {
     if (!maintenanceUntil) return null;
     if (typeof maintenanceUntil === 'number') return maintenanceUntil;
@@ -47,29 +52,30 @@ export default function MaintenancePage({ message = '', maintenanceUntil = null 
 
   return (
     <div
-      className="min-h-screen w-full flex items-center justify-center p-4 sm:p-8 lg:p-12 relative overflow-hidden"
+      className="min-h-screen w-full flex items-stretch sm:items-center justify-center p-0 sm:p-8 lg:p-12 relative overflow-hidden"
       style={{
         background: 'linear-gradient(135deg, #FFF3E6 0%, #FFE6CC 45%, #FFD8B3 100%)',
         fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
       }}
     >
-      {/* Subtle EventHub orange ambient glows */}
+      {/* Subtle EventHub orange ambient glows (desktop/tablet) */}
       <div
-        className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-[#FF6B00]/15 blur-3xl pointer-events-none"
+        className="hidden sm:block absolute -top-32 -left-32 w-96 h-96 rounded-full bg-[#FF6B00]/15 blur-3xl pointer-events-none"
         aria-hidden="true"
       />
       <div
-        className="absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-[#FF6B00]/20 blur-3xl pointer-events-none"
+        className="hidden sm:block absolute -bottom-32 -right-32 w-96 h-96 rounded-full bg-[#FF6B00]/20 blur-3xl pointer-events-none"
         aria-hidden="true"
       />
 
-      <div className="relative w-full max-w-[1040px] bg-white rounded-[28px] shadow-[0_28px_70px_rgba(255,107,0,0.16)] border border-orange-200/80 overflow-hidden">
+      <div className="relative w-full max-w-[1040px] min-h-screen sm:min-h-0 bg-white rounded-none sm:rounded-[28px] shadow-none sm:shadow-[0_28px_70px_rgba(255,107,0,0.16)] border-0 sm:border sm:border-orange-200/80 overflow-hidden flex flex-col">
         {/* Top EventHub orange accent bar */}
-        <div className="h-1.5 w-full bg-gradient-to-r from-[#FF6B00] via-[#FF8A33] to-[#EA5E00]" />
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#FF6B00] via-[#FF8A33] to-[#EA5E00] flex-shrink-0" />
 
-        <div className="px-6 pt-7 pb-8 sm:px-14 sm:pt-11 sm:pb-12">
-          {/* Header Row: EventHub Brand + Status Pill */}
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-8 sm:mb-10">
+        <div className="flex-1 flex flex-col justify-between px-5 pt-6 pb-8 sm:px-14 sm:pt-11 sm:pb-12">
+          <div>
+            {/* Header Row: EventHub Brand + Status Pill */}
+            <div className="flex flex-wrap items-center justify-between gap-4 mb-8 sm:mb-10">
             <div className="flex items-center gap-2.5">
               <img
                 src="/eventhub-logo.png"
@@ -86,15 +92,21 @@ export default function MaintenancePage({ message = '', maintenanceUntil = null 
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF6B00] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-[#FF6B00]" />
               </span>
-              Scheduled Upgrade
+              {isAutoMaintenance ? 'Service Interruption' : 'Scheduled Upgrade'}
             </div>
           </div>
 
           {/* Main Heading + Optional Countdown */}
           <div className="max-w-[540px] relative z-10">
             <h1 className="text-[32px] sm:text-[44px] font-black text-[#111827] leading-[1.14] tracking-tight">
-              Event<span className="text-[#FF6B00]">Hub</span> is under{' '}
-              <span className="text-[#FF6B00]">maintenance</span>
+              {title ? (
+                title
+              ) : (
+                <>
+                  Event<span className="text-[#FF6B00]">Hub</span> is under{' '}
+                  <span className="text-[#FF6B00]">maintenance</span>
+                </>
+              )}
             </h1>
 
             <p className="mt-4 text-sm sm:text-base text-[#4B5563] font-medium leading-relaxed">
@@ -128,7 +140,9 @@ export default function MaintenancePage({ message = '', maintenanceUntil = null 
 
                 {remaining.isExpired ? (
                   <p className="mt-3.5 text-xs sm:text-sm font-semibold text-[#EA5E00]">
-                    Maintenance is wrapping up — we will be back online shortly.
+                    {isAutoMaintenance
+                      ? "Recovery is taking longer than expected. Our servers are still unavailable, and we're actively working to restore EventHub."
+                      : 'Maintenance is wrapping up — we will be back online shortly.'}
                   </p>
                 ) : (
                   <p className="mt-3.5 text-xs text-[#6B7280] font-medium">
@@ -139,11 +153,13 @@ export default function MaintenancePage({ message = '', maintenanceUntil = null 
             )}
           </div>
 
+          </div>
+
           {/* Bottom-right Illustration */}
-          <div className="mt-8 sm:mt-4 flex justify-end pointer-events-none select-none">
+          <div className="mt-10 sm:mt-4 flex justify-end pointer-events-none select-none">
             <svg
               viewBox="0 0 640 270"
-              className="w-full max-w-[580px] h-auto -mr-6 sm:-mr-14 -mb-8 sm:-mb-12"
+              className="w-full max-w-[580px] h-auto -mr-5 sm:-mr-14 -mb-8 sm:-mb-12"
               aria-hidden="true"
             >
               {/* Faint background UI blocks */}

@@ -122,6 +122,8 @@ export default function App() {
   const [maintenanceState, setMaintenanceState] = useState({
     checked: false,
     active: false,
+    autoMaintenance: false,
+    title: '',
     message: '',
     maintenanceUntil: null,
   });
@@ -135,6 +137,8 @@ export default function App() {
         setMaintenanceState({
           checked: true,
           active: Boolean(status?.maintenance),
+          autoMaintenance: Boolean(status?.autoMaintenance),
+          title: typeof status?.title === 'string' ? status.title : '',
           message: typeof status?.message === 'string' ? status.message : '',
           maintenanceUntil: status?.maintenanceUntil || null,
         });
@@ -174,7 +178,7 @@ export default function App() {
     setAppAlert({ message, type });
     setTimeout(() => {
       setAppAlert((prev) => (prev?.message === message ? null : prev));
-    }, 5500);
+    }, 1000);
   };
 
   const navigateToPath = (path) => {
@@ -750,8 +754,10 @@ export default function App() {
   if (maintenanceState.active) {
     return (
       <MaintenancePage
+        title={maintenanceState.title}
         message={maintenanceState.message}
         maintenanceUntil={maintenanceState.maintenanceUntil}
+        isAutoMaintenance={maintenanceState.autoMaintenance}
       />
     );
   }
