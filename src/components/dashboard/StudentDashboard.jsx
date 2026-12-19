@@ -74,6 +74,7 @@ import { fetchAllEvents } from '../../api/events';
 import { fetchEventExpensesApi } from '../../api/expenses';
 import { fetchMyRegistrations, verifyQrCheckInApi, fetchEventTeamsApi, resendTeamHallPassApi } from '../../api/teams';
 import { fetchEventCoordinatorsApi } from '../../api/events';
+import { isTeamEligibleForHallPass } from '../../utils/eventRegistration';
 import ProfilePasswordCard from './ProfilePasswordCard';
 import ExportEventModal from './ExportEventModal';
 
@@ -129,6 +130,8 @@ export function mapTeamToPass(team, currentUserId = '') {
     gate: team.checkedIn ? 'Checked In' : 'Gate 1 • Main Hall',
     ticketId: team.registrationNumber || `EVH-${String(team._id || team.id).slice(-8).toUpperCase()}`,
     qrCodeVal: team.qrCode || '',
+    isPassGenerationEnabled: eventObj.isPassGenerationEnabled !== false,
+    isMealDistributionEnabled: eventObj.isMealDistributionEnabled !== false,
     status: derivedPassStatus,
     registrationStatus: team.registrationStatus || 'pending',
     paymentStatus: team.paymentStatus || 'not_required',
@@ -179,6 +182,7 @@ export function mapBackendEvent(ev) {
     collectWinnerBankDetails: Boolean(ev.collectWinnerBankDetails),
     customQuestions: ev.customQuestions || ev.formConfiguration?.customQuestions || [],
     isAiChatEnabled: ev.isAiChatEnabled !== false,
+    isPassGenerationEnabled: ev.isPassGenerationEnabled !== false,
     isMealDistributionEnabled: ev.isMealDistributionEnabled !== false,
     foodSlots: ev.foodSlots || [],
     mentors: ev.mentors || [],
@@ -946,21 +950,29 @@ export default function StudentDashboard({
   }, [deletedNotices, noticeStorageKey]);
 
   const notices = upcomingEvents
-    .map((pass, i) => ({
-      id: `notice-${pass.id || i}`,
-      title: pass.registrationStatus === 'confirmed'
-        ? `Registration Confirmed: ${pass.title}`
-        : `Registration Submitted: ${pass.title}`,
-      description: pass.registrationStatus === 'confirmed'
-        ? `Registration ID ${pass.ticketId} is confirmed for ${pass.venue}. Your QR Hall Pass has been sent to your email.`
-        : `Registration ID ${pass.ticketId} received for ${pass.venue}. QR Hall Pass will be emailed after confirmation.`,
-      category: 'Registration',
-      time: pass.registrationStatus === 'confirmed' ? 'Confirmed' : 'Pending',
-      unread: !readNotices[`notice-${pass.id || i}`],
-      iconType: 'pass',
-      actionTab: 'overview',
-      actionLabel: 'View Registration',
-    }))
+    .map((pass, i) => {
+      const hasPass = isTeamEligibleForHallPass(pass);
+      const isPptWait = pass.submissionSettings?.isRequired && pass.submissionStatus !== 'shortlisted';
+      return {
+        id: `notice-${pass.id || i}`,
+        title: pass.registrationStatus === 'confirmed'
+          ? `Registration Confirmed: ${pass.title}`
+          : `Registration Submitted: ${pass.title}`,
+        description: pass.registrationStatus === 'confirmed'
+          ? hasPass
+            ? `Registration ID ${pass.ticketId} is confirmed for ${pass.venue}. Your QR Hall Pass has been sent to your email.`
+            : `Registration ID ${pass.ticketId} is confirmed for ${pass.venue}. Keep your Registration ID ready at the venue.`
+          : isPptWait
+            ? `Registration ID ${pass.ticketId} received for ${pass.venue}. ${pass.isPassGenerationEnabled !== false ? 'QR Hall Pass will be emailed after shortlisting & confirmation.' : 'Confirmation updates will follow after shortlisting.'}`
+            : `Registration ID ${pass.ticketId} received for ${pass.venue}. ${pass.isPassGenerationEnabled !== false ? 'QR Hall Pass will be emailed after confirmation.' : 'Details will update once confirmed.'}`,
+        category: 'Registration',
+        time: pass.registrationStatus === 'confirmed' ? 'Confirmed' : 'Pending',
+        unread: !readNotices[`notice-${pass.id || i}`],
+        iconType: 'pass',
+        actionTab: 'overview',
+        actionLabel: 'View Registration',
+      };
+    })
     .filter((n) => !deletedNotices[n.id]);
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -1046,10 +1058,14 @@ export default function StudentDashboard({
 
     // Switch to overview to show registration & registration ID
     setActiveTab('overview');
+    const regEvObj = typeof newTeam?.eventId === 'object' ? newTeam.eventId : newEventPass;
+    const passWillIssue = regEvObj?.isPassGenerationEnabled !== false && newTeam?.isPassGenerationEnabled !== false;
     setUpdateFeedback(
       newTeam?.registrationStatus === 'confirmed'
-        ? `Registered! Reg ID ${newTeam.registrationNumber || ''} — your QR Hall Pass has been emailed to you.`
-        : `Registration submitted! Reg ID ${newTeam.registrationNumber || ''} — your QR Hall Pass will be emailed once confirmed.`
+        ? passWillIssue
+          ? `Registered! Reg ID ${newTeam.registrationNumber || ''} — your QR Hall Pass has been emailed to you.`
+          : `Registered! Reg ID ${newTeam.registrationNumber || ''} confirmed.`
+        : `Registration submitted! Reg ID ${newTeam.registrationNumber || ''} — check status updates here.`
     );
     setTimeout(() => setUpdateFeedback(''), 5500);
   };
@@ -1559,7 +1575,7 @@ export default function StudentDashboard({
                           My Event Registrations
                         </h2>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          Your registered events, team details, and Registration IDs — QR Hall Passes are emailed upon confirmation
+                          Your registered events, team details, and Registration IDs
                         </p>
                       </div>
                       <button
@@ -1670,7 +1686,7 @@ export default function StudentDashboard({
                                         <Copy className="w-3 h-3 text-slate-400" />
                                       )}
                                     </button>
-                                    {event.registrationStatus === 'confirmed' && (
+                                    {isTeamEligibleForHallPass(event, linkedEvent) && (
                                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                                         Pass Sent to Email
                                       </span>
@@ -2454,10 +2470,14 @@ export default function StudentDashboard({
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
                           <div>
                             <h2 className="text-sm font-bold text-slate-900">
-                              Registered Teams, Payments &amp; Hall Pass Emails ({currentCoordEvent.title})
+                              {currentCoordEvent?.isPassGenerationEnabled === false
+                                ? `Registered Teams & Payments (${currentCoordEvent.title})`
+                                : `Registered Teams, Payments & Hall Pass Emails (${currentCoordEvent.title})`}
                             </h2>
                             <p className="text-[11px] text-slate-500">
-                              Verify UPI payments, inspect team details, or resend a team&apos;s QR Hall Pass directly to their email.
+                              {currentCoordEvent?.isPassGenerationEnabled === false
+                                ? 'Verify UPI payments and inspect registered team details.'
+                                : "Verify UPI payments, inspect team details, or resend a team's QR Hall Pass directly to their email."}
                             </p>
                           </div>
                           <button
@@ -2555,7 +2575,7 @@ export default function StudentDashboard({
                                         <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
                                           Reg: {cTeam.registrationStatus || 'pending'}
                                         </span>
-                                        {cTeam.registrationStatus === 'confirmed' && (
+                                        {isTeamEligibleForHallPass(cTeam, currentCoordEvent) && (
                                           <button
                                             type="button"
                                             disabled={resendingPassTeamId === cKey}

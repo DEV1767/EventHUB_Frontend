@@ -612,7 +612,12 @@ export default function PptShortlistReviewPanel({
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                 <span>
-                  Selected <strong>{selectedTeamObjects.length}</strong> shortlisted team(s). Review recipients below before sending.
+                  Selected <strong>{selectedTeamObjects.length}</strong> shortlisted team(s).{' '}
+                  {activeEvent?.isPassGenerationEnabled === false
+                    ? 'QR Hall Passes are disabled for this event — only shortlist confirmation & Registration ID will be emailed.'
+                    : (Number(activeEvent?.submissionSettings?.finalParticipationFee) || 0) > 0
+                      ? 'Teams will receive final payment instructions; QR Hall Passes send after Round 2 verification.'
+                      : 'Confirmed shortlisted teams will receive their QR Hall Pass in this email.'}
                 </span>
               </div>
 

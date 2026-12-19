@@ -14,8 +14,10 @@ import {
   PartyPopper,
   Code2,
   Gamepad2,
-  GraduationCap
+  GraduationCap,
+  AlertCircle
 } from 'lucide-react';
+import { bookCallApi } from './api/public';
 
 export default function HangingLanyardCard({ scrollProgress = 0, isMobile = false, onCardInteract }) {
   const [isFlipped, setIsFlipped] = useState(false);
@@ -39,13 +41,16 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
   // Call Schedule Modal States
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [callDate, setCallDate] = useState('');
-  const [callTime, setCallTime] = useState('11:00 AM');
+  const [callTime, setCallTime] = useState('11:30 AM');
   const [eventType, setEventType] = useState('Cultural Fests');
   const [callerName, setCallerName] = useState('');
+  const [callerPhone, setCallerPhone] = useState('');
   const [callerEmail, setCallerEmail] = useState('');
   const [callerCollege, setCallerCollege] = useState('');
   const [bookingConfirmed, setBookingConfirmed] = useState(false);
   const [bookingLoading, setBookingLoading] = useState(false);
+  const [bookingError, setBookingError] = useState('');
+  const [bookingId, setBookingId] = useState('');
 
   const hostableEvents = [
     { id: 'fest', label: 'Cultural Fests', icon: PartyPopper },
@@ -70,18 +75,36 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleScheduleSubmit = (e) => {
+  const handleScheduleSubmit = async (e) => {
     e.preventDefault();
     setBookingLoading(true);
-    setTimeout(() => {
-      setBookingLoading(false);
+    setBookingError('');
+    try {
+      const res = await bookCallApi({
+        requestType: 'book_call',
+        name: callerName.trim(),
+        phone: callerPhone.trim(),
+        email: callerEmail.trim(),
+        collegeName: callerCollege.trim(),
+        preferredDate: callDate,
+        timeSlot: callTime,
+        topic: `Host an Event: ${eventType}`,
+        sourcePage: 'lanyard_card',
+      });
+      setBookingId(res?.data?.bookingId || '');
       setBookingConfirmed(true);
-    }, 700);
+    } catch (err) {
+      setBookingError(err?.message || 'Unable to book call right now. Please try again.');
+    } finally {
+      setBookingLoading(false);
+    }
   };
 
   const closeScheduleModal = () => {
     setIsScheduleOpen(false);
     setBookingConfirmed(false);
+    setBookingError('');
+    setBookingId('');
   };
 
   return (
@@ -428,7 +451,14 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
             </div>
 
             {/* Body */}
-            <div className="p-5 text-xs text-gray-800 space-y-3">
+            <div className="p-5 text-xs text-gray-800 space-y-3 max-h-[82vh] overflow-y-auto">
+              {bookingError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-700 font-medium flex items-start gap-2">
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                  <span>{bookingError}</span>
+                </div>
+              )}
+
               {!bookingConfirmed ? (
                 <form onSubmit={handleScheduleSubmit} className="space-y-3">
                   {/* Event Type Picker */}
@@ -511,20 +541,33 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
                   </div>
 
                   {/* Attendee Info */}
-                  <div>
-                    <label className="font-semibold text-gray-700 text-[11px] block mb-1">Organizer / Your Name</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Rahul Sharma"
-                      value={callerName}
-                      onChange={(e) => setCallerName(e.target.value)}
-                      className="w-full h-9 px-3 rounded-xl border border-gray-300 text-xs focus:outline-none focus:border-[#FF6B00]"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="font-semibold text-gray-700 text-[11px] block mb-1">Organizer / Your Name *</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Rahul Sharma"
+                        value={callerName}
+                        onChange={(e) => setCallerName(e.target.value)}
+                        className="w-full h-9 px-3 rounded-xl border border-gray-300 text-xs focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-semibold text-gray-700 text-[11px] block mb-1">Phone / WhatsApp *</label>
+                      <input
+                        type="tel"
+                        required
+                        placeholder="+91 98765 43210"
+                        value={callerPhone}
+                        onChange={(e) => setCallerPhone(e.target.value)}
+                        className="w-full h-9 px-3 rounded-xl border border-gray-300 text-xs focus:outline-none focus:border-[#FF6B00]"
+                      />
+                    </div>
                   </div>
 
                   <div>
-                    <label className="font-semibold text-gray-700 text-[11px] block mb-1">College Email</label>
+                    <label className="font-semibold text-gray-700 text-[11px] block mb-1">College Email *</label>
                     <input
                       type="email"
                       required
@@ -536,11 +579,11 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
                   </div>
 
                   <div>
-                    <label className="font-semibold text-gray-700 text-[11px] block mb-1">College Name</label>
+                    <label className="font-semibold text-gray-700 text-[11px] block mb-1">College Name *</label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. RVCE Bangalore"
+                      placeholder="e.g. JNNCE Shivamogga"
                       value={callerCollege}
                       onChange={(e) => setCallerCollege(e.target.value)}
                       className="w-full h-9 px-3 rounded-xl border border-gray-300 text-xs focus:outline-none focus:border-[#FF6B00]"
@@ -575,16 +618,21 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
                   <div>
                     <h5 className="font-bold text-base text-gray-900">Event Host Request Booked!</h5>
                     <p className="text-[11px] text-gray-500 mt-0.5">
-                      Calendar invite and onboarding link sent to <span className="font-semibold">{callerEmail}</span>.
+                      Your request has been logged. Our EventHub team will contact you on{' '}
+                      <span className="font-semibold text-gray-700">{callerPhone}</span> or{' '}
+                      <span className="font-semibold text-gray-700">{callerEmail}</span>.
                     </p>
                   </div>
                   <div className="p-3 bg-gray-50 rounded-xl border border-gray-200 text-left font-mono text-[10px] space-y-1">
+                    {bookingId && (
+                      <div><span className="text-gray-400">Booking ID:</span> <span className="font-bold text-gray-800">{bookingId}</span></div>
+                    )}
                     <div><span className="text-gray-400">Event Type:</span> <span className="font-bold text-[#FF6B00]">{eventType}</span></div>
                     <div><span className="text-gray-400">Date:</span> <span className="font-bold">{callDate}</span></div>
                     <div><span className="text-gray-400">Time:</span> <span className="font-bold">{callTime}</span></div>
-                    <div><span className="text-gray-400">Developers:</span> <span className="font-bold text-gray-800">Shivam & Vikram</span></div>
+                    <div><span className="text-gray-400">College:</span> <span className="font-bold text-gray-800">{callerCollege}</span></div>
                     <div className="pt-1.5 text-[9px] text-gray-500 font-sans border-t border-gray-200 mt-1">
-                      Dispatched to: <span className="font-mono text-gray-700">shivamchy076@gmail.com</span> & <span className="font-mono text-gray-700">vikramsingh0007770@gmail.com</span>
+                      Direct contacts: <span className="font-mono text-gray-700">shivamchy076@gmail.com</span> &amp; <span className="font-mono text-gray-700">vikramsingh0007770@gmail.com</span>
                     </div>
                   </div>
                   <button

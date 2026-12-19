@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react';
+import {
+  getActiveBackendOrigin,
+  getBackendOriginPool,
+  switchToNextBackendOrigin,
+} from '../api/config';
 
 let activeTotal = 0;
 let activeMutations = 0;
@@ -34,10 +39,48 @@ function isBackendApiRequest(input) {
     return false;
   }
   const configuredApiUrl = import.meta.env.VITE_API_URL || '';
+  const pool = getBackendOriginPool();
   return (
     url.includes('/api/') ||
-    (configuredApiUrl && url.startsWith(configuredApiUrl))
+    (configuredApiUrl && url.startsWith(configuredApiUrl)) ||
+    pool.some((origin) => url.startsWith(origin))
   );
+}
+
+function resolveCurrentPooledUrl(urlStr) {
+  if (!urlStr || typeof urlStr !== 'string') return urlStr;
+  const pool = getBackendOriginPool();
+  if (pool.length <= 1) return urlStr;
+  const matchedOrigin = pool.find((origin) => urlStr.startsWith(origin));
+  if (!matchedOrigin) return urlStr;
+  const activeOrigin = getActiveBackendOrigin();
+  if (!activeOrigin || activeOrigin === matchedOrigin) return urlStr;
+  return `${activeOrigin}${urlStr.slice(matchedOrigin.length)}`;
+}
+
+function canFailoverRetry(urlStr, method) {
+  const upperMethod = String(method || 'GET').toUpperCase();
+  if (upperMethod === 'GET' || upperMethod === 'HEAD') return true;
+  return (
+    urlStr.includes('/api/v1/public/') ||
+    urlStr.includes('/api/v1/users/login') ||
+    urlStr.includes('/api/v1/users/register') ||
+    urlStr.includes('/api/v1/users/send-otp') ||
+    urlStr.includes('/api/v1/users/verify-otp') ||
+    urlStr.includes('/api/v1/users/forgot-password') ||
+    urlStr.includes('/api/v1/users/reset-password')
+  );
+}
+
+function getRetryFailoverUrl(urlStr, method) {
+  if (!urlStr || typeof urlStr !== 'string') return null;
+  const pool = getBackendOriginPool();
+  if (pool.length <= 1 || !canFailoverRetry(urlStr, method)) return null;
+  const matchedOrigin = pool.find((origin) => urlStr.startsWith(origin));
+  if (!matchedOrigin) return null;
+  const nextOrigin = switchToNextBackendOrigin(matchedOrigin);
+  if (!nextOrigin || nextOrigin === matchedOrigin) return null;
+  return `${nextOrigin}${urlStr.slice(matchedOrigin.length)}`;
 }
 
 /**
@@ -56,6 +99,8 @@ export function initBackendActivityTracker() {
       return originalFetch(input, init);
     }
 
+    const rawUrl = typeof input === 'string' ? input : (input?.url || '');
+    const routedUrl = typeof input === 'string' ? resolveCurrentPooledUrl(rawUrl) : input;
     const method = (
       init?.method ||
       (input && typeof input === 'object' && input.method) ||
@@ -71,7 +116,22 @@ export function initBackendActivityTracker() {
     notifyListeners();
 
     try {
-      return await originalFetch(input, init);
+      const response = await originalFetch(routedUrl, init);
+      if ([502, 503, 504].includes(response.status) && typeof routedUrl === 'string') {
+        const fallbackUrl = getRetryFailoverUrl(routedUrl, method);
+        if (fallbackUrl) {
+          return await originalFetch(fallbackUrl, init);
+        }
+      }
+      return response;
+    } catch (err) {
+      if (typeof routedUrl === 'string') {
+        const fallbackUrl = getRetryFailoverUrl(routedUrl, method);
+        if (fallbackUrl) {
+          return await originalFetch(fallbackUrl, init);
+        }
+      }
+      throw err;
     } finally {
       activeTotal = Math.max(0, activeTotal - 1);
       if (activeTotal === 0) {

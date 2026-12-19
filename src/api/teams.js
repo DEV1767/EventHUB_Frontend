@@ -14,10 +14,18 @@ async function handleResponse(response) {
   const data = isJson ? await response.json() : await response.text();
 
   if (!response.ok) {
+    let textFallback = typeof data === 'string' ? data.trim() : '';
+    if (textFallback && /<\s*html|<!doctype/i.test(textFallback)) {
+      const preMatch = textFallback.match(/<pre>([\s\S]*?)<\/pre>/i);
+      const inner = preMatch ? preMatch[1].replace(/<[^>]+>/g, '').trim() : '';
+      textFallback = inner
+        ? `${inner} (Backend may still be deploying — wait ~1 min and try again.)`
+        : `Request failed with status ${response.status}`;
+    }
     const errorMessage =
       (isJson && data?.message) ||
       (isJson && data?.error) ||
-      (typeof data === 'string' && data) ||
+      textFallback ||
       `Request failed with status ${response.status}`;
     const error = new Error(errorMessage);
     error.statusCode = response.status;

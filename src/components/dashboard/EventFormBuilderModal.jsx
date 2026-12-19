@@ -665,6 +665,11 @@ export default function EventFormBuilderModal({
     initialEvent?.submissionSettings?.demoDocument || null
   );
 
+  // Gate / Hall Pass QR Generation
+  const [isPassGenerationEnabled, setIsPassGenerationEnabled] = useState(() =>
+    parseBoolFlag(initialEvent?.isPassGenerationEnabled, true)
+  );
+
   // Meal Pass Distribution & Food Slots
   const [isMealDistributionEnabled, setIsMealDistributionEnabled] = useState(() =>
     parseBoolFlag(initialEvent?.isMealDistributionEnabled, true)
@@ -778,6 +783,9 @@ export default function EventFormBuilderModal({
           setCustomTracks(Array.isArray(fresh.formConfiguration.tracks) ? fresh.formConfiguration.tracks.filter(Boolean) : []);
           setCollectProjectConcept(parseBoolFlag(fresh.formConfiguration.collectProjectConcept, false));
           setRequireProjectConcept(parseBoolFlag(fresh.formConfiguration.requireProjectConcept, false));
+        }
+        if (typeof fresh.isPassGenerationEnabled === 'boolean') {
+          setIsPassGenerationEnabled(fresh.isPassGenerationEnabled);
         }
         if (typeof fresh.isMealDistributionEnabled === 'boolean') {
           setIsMealDistributionEnabled(fresh.isMealDistributionEnabled);
@@ -1081,6 +1089,7 @@ export default function EventFormBuilderModal({
           requireProjectConcept: Boolean(collectProjectConcept && requireProjectConcept),
         },
         isAiChatEnabled: Boolean(isAiChatEnabled),
+        isPassGenerationEnabled: Boolean(isPassGenerationEnabled),
         isMealDistributionEnabled: Boolean(isMealDistributionEnabled),
         foodSlots,
         customQuestions: normalizedCustomQuestions,
@@ -1188,6 +1197,10 @@ export default function EventFormBuilderModal({
           createdEvent.isAiChatEnabled !== undefined
             ? Boolean(createdEvent.isAiChatEnabled)
             : Boolean(isAiChatEnabled),
+        isPassGenerationEnabled:
+          createdEvent.isPassGenerationEnabled !== undefined
+            ? Boolean(createdEvent.isPassGenerationEnabled)
+            : Boolean(isPassGenerationEnabled),
         isMealDistributionEnabled:
           createdEvent.isMealDistributionEnabled !== undefined
             ? Boolean(createdEvent.isMealDistributionEnabled)
@@ -2564,13 +2577,46 @@ export default function EventFormBuilderModal({
                 )}
               </div>
 
+              {/* Gate / Hall Pass Generation Toggle */}
+              <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-2">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <QrCode className="w-4 h-4 text-[#FF6B00]" />
+                    <h3 className="text-sm font-bold text-slate-900">
+                      QR Hall Pass &amp; Gate Entry Pass
+                    </h3>
+                  </div>
+                  <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={isPassGenerationEnabled}
+                      onChange={(e) => setIsPassGenerationEnabled(e.target.checked)}
+                      className="w-4 h-4 text-[#FF6B00] rounded focus:ring-0 cursor-pointer"
+                    />
+                    <span>Generate QR Passes</span>
+                  </label>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  {isPassGenerationEnabled
+                    ? requireSubmissionDoc
+                      ? 'PPT shortlisting is active — QR Hall Passes will generate and email only after teams are shortlisted and confirmed.'
+                      : 'Confirmed participants will receive a scannable QR Hall Pass (inline + PNG attachment) via email.'
+                    : 'QR Hall Passes disabled — pass send actions are hidden and participants will only receive their Registration ID confirmation email.'}
+                </p>
+                {isEditMode && initialEvent?.isPassGenerationEnabled === false && isPassGenerationEnabled && (
+                  <p className="text-[11px] font-semibold text-[#FF6B00] bg-orange-50 border border-orange-200 rounded-lg px-2.5 py-1.5">
+                    Eligible confirmed teams will automatically receive their QR Hall Passes via email when you save changes.
+                  </p>
+                )}
+              </div>
+
               {/* Food Pass & Meal Distribution Configuration */}
               <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100 gap-2 flex-wrap">
                   <div className="flex items-center gap-2">
                     <UtensilsCrossed className="w-4 h-4 text-[#FF6B00]" />
                     <h3 className="text-sm font-bold text-slate-900">
-                      Food Passes & Meal Distribution
+                      Food Passes &amp; Meal Distribution
                     </h3>
                   </div>
                   <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-semibold text-slate-700">
@@ -2580,7 +2626,7 @@ export default function EventFormBuilderModal({
                       onChange={(e) => setIsMealDistributionEnabled(e.target.checked)}
                       className="w-4 h-4 text-[#FF6B00] rounded focus:ring-0 cursor-pointer"
                     />
-                    <span>Enable Food Passes</span>
+                    <span>Providing Meals / Food Passes</span>
                   </label>
                 </div>
 

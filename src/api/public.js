@@ -2,8 +2,8 @@ import { getApiBaseUrl } from './config';
 
 const PUBLIC_BASE_URL = getApiBaseUrl('public');
 
-export async function submitPublicInquiryApi(payload) {
-  const response = await fetch(`${PUBLIC_BASE_URL}/inquiries`, {
+async function postPublicJson(path, payload) {
+  const response = await fetch(`${PUBLIC_BASE_URL}${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -27,4 +27,15 @@ export async function submitPublicInquiryApi(payload) {
   }
 
   return data;
+}
+
+export function submitPublicInquiryApi(payload) {
+  return postPublicJson('/inquiries', payload);
+}
+
+export function bookCallApi(payload) {
+  return postPublicJson('/book-call', {
+    requestType: 'book_call',
+    ...(payload || {}),
+  });
 }

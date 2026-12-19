@@ -82,7 +82,7 @@ import {
   settleExpenseApi,
 } from '../../api/expenses';
 import { fetchAllEvents, deleteEventApi, preloadEventDataApi } from '../../api/events';
-import { getEffectiveEventStatus, isEventRegistrationClosed } from '../../utils/eventRegistration';
+import { getEffectiveEventStatus, isEventRegistrationClosed, isTeamEligibleForHallPass } from '../../utils/eventRegistration';
 import { fetchEventTeamsApi, fetchTeamWinnerBankApi, resendTeamHallPassApi } from '../../api/teams';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
@@ -2197,6 +2197,11 @@ export default function FacultyDashboard({
                       const isExpanded = Boolean(expandedRosterTeamIds[teamKey]);
                       const hasPendingPayment =
                         team.paymentStatus === 'pending' || team.finalPayment?.status === 'pending';
+                      const teamEventId = String(team.eventId?._id || team.eventId?.id || team.eventId || '');
+                      const linkedEvent =
+                        events.find((ev) => String(ev._id || ev.id) === teamEventId) ||
+                        (typeof team.eventId === 'object' ? team.eventId : null);
+                      const canSendHallPass = isTeamEligibleForHallPass(team, linkedEvent);
                       return (
                         <div
                           key={teamKey}
@@ -2251,7 +2256,7 @@ export default function FacultyDashboard({
                               <span className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
                                 {team.registrationNumber || 'REG-CONFIRMED'}
                               </span>
-                              {team.registrationStatus === 'confirmed' && (
+                              {canSendHallPass && (
                                 <button
                                   type="button"
                                   disabled={resendingPassTeamId === teamKey}
@@ -3283,14 +3288,21 @@ export default function FacultyDashboard({
       </div>
 
       {/* Floating Toast Notification */}
-      {toastNotice && (
-        <div className="fixed bottom-5 inset-x-4 sm:inset-x-auto sm:right-6 z-50 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto max-w-full sm:max-w-md p-3.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-2xl flex items-center gap-2.5 animate-view-fade border border-slate-700">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-            <span className="leading-snug break-words">{toastNotice}</span>
+      {toastNotice && (() => {
+        const isErrToast = /fail|error|invalid|required|unable|denied|cannot|missing/i.test(toastNotice);
+        return (
+          <div className="fixed bottom-5 inset-x-4 sm:inset-x-auto sm:right-6 z-50 flex justify-center pointer-events-none">
+            <div className={`pointer-events-auto max-w-full sm:max-w-md p-3.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-2xl flex items-center gap-2.5 animate-view-fade border ${isErrToast ? 'border-red-500/70' : 'border-slate-700'}`}>
+              {isErrToast ? (
+                <AlertCircle className="w-4 h-4 text-red-400 flex-shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+              )}
+              <span className="leading-snug break-words">{toastNotice}</span>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================
           4. TEAM INSPECTION DRAWER / MODAL

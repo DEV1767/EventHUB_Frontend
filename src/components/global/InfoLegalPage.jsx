@@ -25,47 +25,38 @@ import { submitPublicInquiryApi } from '../../api/public';
 
 const FOUNDERS_AND_TEAM = [
   {
-    initials: 'SH',
     name: 'Shivam',
     role: 'Lead Developer · Backend & AI',
     college: 'JNNCE · Dept. of AI & ML',
     focus: 'Backend Systems, APIs & AI Architecture',
-    photoUrl: '/team/shivam.png',
     bio: 'Initiated EventHub as a college mini project and engineered the backend architecture, scalable APIs, QR pass security, UPI payment workflows, and the AI event assistant.',
     linkedinUrl: 'https://www.linkedin.com/in/shivam076/',
     portfolioUrl: 'https://my-portfoliyo-nine.vercel.app/',
   },
   {
-    initials: 'VS',
     name: 'Vikram Singh',
     role: 'Frontend & ML Developer',
     college: 'JNNCE · Dept. of AI & ML',
     focus: 'Frontend UI, User Experience & ML',
-    photoUrl: '/team/vikram.jpg',
     bio: 'Designed and built responsive frontend pages, polished student & organizer interfaces, and contributed to ML features and smooth event-day registration flows.',
     linkedinUrl: 'https://www.linkedin.com/in/vikram-singh-02b336399',
     portfolioUrl: '',
   },
   {
-    initials: 'MY',
     name: 'Mahesh Yadav',
     role: 'Testing & Documentation',
     college: 'JNNCE · Dept. of AI & ML',
     focus: 'QA Testing, Validation & Documentation',
-    photoUrl: '/team/mahesh.png',
     bio: 'Led end-to-end testing, validated registration, payment & check-in workflows across student and faculty portals, and prepared complete mini project documentation.',
     linkedinUrl:
       'https://www.linkedin.com/in/mahesh-yadav-25b5443a3?utm_source=share_via&utm_content=profile&utm_medium=member_android',
     portfolioUrl: '',
   },
   {
-    initials: 'SA',
     name: 'Saurav Anand',
     role: 'Testing & Documentation',
     college: 'JNNCE · Dept. of AI & ML',
     focus: 'QA Testing, Validation & Documentation',
-    photoUrl: '/team/saurav.jpg',
-    photoPosition: 'object-center',
     bio: 'Collaborated on functional testing, verified student & coordinator workflows across event lifecycles, and helped organize technical & mini project documentation.',
     linkedinUrl:
       'https://www.linkedin.com/in/saurav-anand-7a3339333?utm_source=share_via&utm_content=profile&utm_medium=member_android',
@@ -111,42 +102,25 @@ function TeamActionLinks({ member, compact = false }) {
 }
 
 function TeamMemberCard({ member }) {
-  const [imgFailed, setImgFailed] = useState(false);
-
   return (
-    <div className="py-4 px-1.5 sm:p-5 rounded-2xl flex flex-row sm:flex-col items-center text-left sm:text-center justify-start sm:justify-between gap-4 hover:bg-[#FFF9F3]/80 transition-colors">
-      <div className="flex flex-row sm:flex-col items-center gap-3.5 sm:gap-0 sm:space-y-3 flex-1 min-w-0">
-        <div className="w-20 h-20 sm:w-24 sm:h-24 lg:w-28 lg:h-28 rounded-full p-1 bg-white border-2 border-orange-200 shadow-snow flex-shrink-0 overflow-hidden">
-          {member.photoUrl && !imgFailed ? (
-            <img
-              src={member.photoUrl}
-              alt={member.name}
-              onError={() => setImgFailed(true)}
-              className={`w-full h-full rounded-full object-cover ${member.photoPosition || 'object-top'}`}
-            />
-          ) : (
-            <div className="w-full h-full rounded-full bg-[#FFF7ED] text-[#FF6B00] font-extrabold text-xl flex items-center justify-center">
-              {member.initials}
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-0.5 sm:space-y-1 flex-1 min-w-0">
+    <div className="py-5 px-2 sm:p-5 rounded-2xl flex flex-col justify-between gap-4 hover:bg-[#FFF9F3]/80 transition-colors text-left">
+      <div className="space-y-2">
+        <div className="space-y-1">
           <h3 className="text-base sm:text-lg font-extrabold text-[#111827] leading-tight">{member.name}</h3>
           <p className="text-xs font-bold text-[#FF6B00] leading-snug">{member.role}</p>
-          <p className="text-[11px] sm:text-xs font-semibold text-[#4B5563] inline-flex items-center sm:justify-center gap-1 pt-0.5">
+          <p className="text-xs font-semibold text-[#4B5563] inline-flex items-center gap-1.5 pt-0.5">
             <Building2 size={12} className="text-[#FF6B00] flex-shrink-0" />
             <span>{member.college}</span>
           </p>
-          <p className="text-[11px] text-[#6B7280] leading-snug">{member.focus}</p>
-
-          <div className="flex sm:hidden flex-wrap items-center gap-2 pt-2">
-            <TeamActionLinks member={member} compact />
-          </div>
         </div>
+
+        <p className="text-xs font-bold text-[#374151]">{member.focus}</p>
+        {member.bio && (
+          <p className="text-xs text-[#6B7280] leading-relaxed">{member.bio}</p>
+        )}
       </div>
 
-      <div className="hidden sm:flex flex-wrap items-center justify-center gap-2 pt-1">
+      <div className="flex flex-wrap items-center gap-2 pt-1">
         <TeamActionLinks member={member} />
       </div>
     </div>
@@ -271,14 +245,17 @@ export default function InfoLegalPage({
   onOpenDashboard,
   onLogout,
 }) {
+  const isBookCallRoute = pageKey === 'book_call';
   const activeKey =
-    pageKey === 'contact' || pageKey === 'terms' || pageKey === 'privacy' || pageKey === 'refund'
-      ? pageKey
+    pageKey === 'contact' || isBookCallRoute || pageKey === 'terms' || pageKey === 'privacy' || pageKey === 'refund'
+      ? isBookCallRoute
+        ? 'contact'
+        : pageKey
       : 'about';
   const legalDoc = activeKey !== 'about' && activeKey !== 'contact' ? LEGAL_PAGES[activeKey] : null;
   const LegalIcon = legalDoc?.icon || Info;
 
-  const [bookModalOpen, setBookModalOpen] = useState(false);
+  const [bookModalOpen, setBookModalOpen] = useState(isBookCallRoute);
   const [contactForm, setContactForm] = useState({
     name: user?.name || '',
     email: user?.email || '',
@@ -289,6 +266,10 @@ export default function InfoLegalPage({
   const [contactSending, setContactSending] = useState(false);
   const [contactError, setContactError] = useState('');
   const [contactSuccess, setContactSuccess] = useState(false);
+
+  useEffect(() => {
+    setBookModalOpen(isBookCallRoute);
+  }, [isBookCallRoute]);
 
   useEffect(() => {
     setContactForm((prev) => ({
@@ -399,7 +380,7 @@ export default function InfoLegalPage({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y divide-orange-200/50 sm:divide-y-0 gap-0 sm:gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 divide-y divide-orange-200/50 sm:divide-y-0 gap-0 sm:gap-6">
                   {FOUNDERS_AND_TEAM.map((member) => (
                     <TeamMemberCard key={member.name} member={member} />
                   ))}

@@ -72,3 +72,30 @@ export function isUserCoordinatorForEvent(ev, user) {
     return (userId && cIds.includes(userId)) || (userEmail && cEmail === userEmail);
   });
 }
+
+/**
+ * Determines whether a team is eligible for a QR Hall Pass (and pass email actions).
+ * When PPT/shortlisting is enabled, teams only become eligible AFTER being shortlisted & confirmed.
+ */
+export function isTeamEligibleForHallPass(team, event) {
+  if (!team) return false;
+  const linkedEvent =
+    event?.raw ||
+    event ||
+    (typeof team.eventId === 'object' && team.eventId ? team.eventId : null);
+  const passFlag =
+    linkedEvent?.isPassGenerationEnabled !== undefined
+      ? linkedEvent.isPassGenerationEnabled
+      : team.isPassGenerationEnabled;
+  if (passFlag === false) return false;
+  if (team.registrationStatus !== 'confirmed') return false;
+
+  const subSettings = linkedEvent?.submissionSettings || {};
+  if (subSettings.isRequired) {
+    if (team.submissionStatus !== 'shortlisted') return false;
+    const finalFee = Number(subSettings.finalParticipationFee || 0);
+    if (finalFee > 0 && team.finalPayment?.status !== 'verified') return false;
+  }
+
+  return true;
+}

@@ -18,6 +18,7 @@ import { isUserCoordinatorForEvent } from './utils/eventRegistration';
 const INFO_PAGE_PATHS = {
   about: '/about',
   contact: '/contact',
+  book_call: '/book-call',
   terms: '/terms',
   privacy: '/privacy-policy',
   refund: '/refund-policy',
@@ -38,6 +39,9 @@ function getRouteContext() {
 
   if (/^\/about\b/i.test(lowerPath)) {
     return { view: 'info', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: 'about' };
+  }
+  if (/^\/book(-a)?-call\b/i.test(lowerPath)) {
+    return { view: 'info', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: 'book_call' };
   }
   if (/^\/contact(-us)?\b/i.test(lowerPath)) {
     return { view: 'info', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: 'contact' };

@@ -4,6 +4,22 @@ const sanitizeFilename = (name) =>
     .replace(/[^a-zA-Z0-9_-]+/g, '_')
     .replace(/^_+|_+$/g, '') || 'Event';
 
+async function loadImageAsDataUrl(url) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(typeof reader.result === 'string' ? reader.result : null);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
 const formatDateShort = (val) => {
   if (!val) return '-';
   try {
@@ -297,9 +313,10 @@ export async function exportEventToExcel(payload, fallbackTitle = 'Event', rawOp
 }
 
 export async function exportEventToPdf(payload, fallbackTitle = 'Event', rawOptions = {}) {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+  const [{ jsPDF }, { default: autoTable }, logoDataUrl] = await Promise.all([
     import('jspdf'),
     import('jspdf-autotable'),
+    loadImageAsDataUrl('/eventhub-logo.png'),
   ]);
 
   const opts = mergeExportOptions(rawOptions);
@@ -321,12 +338,32 @@ export async function exportEventToPdf(payload, fallbackTitle = 'Event', rawOpti
 
   // Header Banner
   doc.setFillColor(255, 107, 0);
-  doc.rect(0, 0, pageWidth, 23, 'F');
+  doc.rect(0, 0, pageWidth, 24, 'F');
 
+  // Top-right corner EventHub logo + name
+  const logoBoxSize = 10;
+  const logoBoxX = pageWidth - 12 - logoBoxSize;
+  const logoBoxY = 4.5;
+  if (logoDataUrl) {
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(logoBoxX, logoBoxY, logoBoxSize, logoBoxSize, 2, 2, 'F');
+    doc.addImage(logoDataUrl, 'PNG', logoBoxX + 1, logoBoxY + 1, logoBoxSize - 2, logoBoxSize - 2);
+  }
+  const brandTextX = logoDataUrl ? logoBoxX - 2.5 : pageWidth - 12;
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('EventHub', brandTextX, 9.8, { align: 'right' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6);
+  doc.setTextColor(255, 237, 213);
+  doc.text('OFFICIAL ROSTER', brandTextX, 13.5, { align: 'right' });
+
+  // Left Event Title & Metadata
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
-  doc.text(String(info.title || fallbackTitle).slice(0, isCompact ? 50 : 75), 12, 10.5);
+  doc.text(String(info.title || fallbackTitle).slice(0, isCompact ? 38 : 60), 12, 10.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -335,7 +372,7 @@ export async function exportEventToPdf(payload, fallbackTitle = 'Event', rawOpti
     `Venue: ${info.venue || '-'}`,
     `Date: ${formatDateShort(info.startDate)}`,
   ].join('   |   ');
-  doc.text(metaLine, 12, 17.5);
+  doc.text(metaLine, 12, 18);
 
   // Summary Strip
   doc.setTextColor(31, 41, 55);

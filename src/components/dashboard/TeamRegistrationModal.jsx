@@ -1270,13 +1270,21 @@ export default function TeamRegistrationModal({
           )}
 
           {/* Food Pass & Gate QR Pass Notice */}
-          {event?.isMealDistributionEnabled !== false && (
+          {(event?.isMealDistributionEnabled !== false || event?.isPassGenerationEnabled !== false) && (
             <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 flex items-start gap-2.5 text-xs text-amber-900">
               <UtensilsCrossed className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold">Meal Passes & Campus QR Entry:</span>
+                <span className="font-bold">
+                  {event?.isMealDistributionEnabled !== false && event?.isPassGenerationEnabled !== false
+                    ? 'Meal Passes & QR Hall Pass'
+                    : event?.isMealDistributionEnabled !== false
+                      ? 'Meals & Food Passes Included'
+                      : 'QR Gate Hall Pass'}
+                </span>
                 <p className="text-[11px] text-amber-800 mt-0.5 leading-snug">
-                  Food tokens (Breakfast 8:00 AM, Lunch 12:00 PM, Dinner 8:00 PM) and Gate Check-in QR pass will be unlocked in your student dashboard once registration and payment (if applicable) are confirmed by organizers.
+                  {event?.isPassGenerationEnabled !== false
+                    ? `Once your registration${initialRegistrationFee > 0 ? ' and payment' : ''} is confirmed, your Registration ID and QR Hall Pass${event?.isMealDistributionEnabled !== false ? ' (with meal pass eligibility)' : ''} will be emailed to the registered leader email.`
+                    : 'Meals/food tokens will be available during the event once your registration is confirmed by organizers.'}
                 </p>
               </div>
             </div>
