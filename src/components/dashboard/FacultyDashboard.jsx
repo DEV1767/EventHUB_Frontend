@@ -241,6 +241,7 @@ export default function FacultyDashboard({
   const [events, setEvents] = useState(() => scopeEventsToCollege(propEvents));
   const [teams, setTeams] = useState(() => (Array.isArray(propTeams) ? propTeams : []));
   const [walletData, setWalletData] = useState({ walletBalance: 0, lockedEvents: [], transactions: [], razorpayConfigured: false });
+  const [walletError, setWalletError] = useState('');
   const [walletModalOpen, setWalletModalOpen] = useState(false);
 
   const refreshWalletData = async () => {
@@ -248,8 +249,12 @@ export default function FacultyDashboard({
       const res = await fetchMyWalletApi();
       if (res?.data) {
         setWalletData(res.data);
+        setWalletError('');
       }
-    } catch {}
+    } catch (err) {
+      console.warn('Failed to fetch wallet:', err?.statusCode, err?.message || err);
+      setWalletError(err?.message || 'Unable to load wallet balance');
+    }
   };
 
   useEffect(() => {
@@ -1129,10 +1134,14 @@ export default function FacultyDashboard({
                 setWalletModalOpen(true);
               }}
               className="px-3 py-1.5 rounded-full bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-bold text-slate-900 flex items-center gap-1.5 cursor-pointer transition-colors"
-              title="Open EventHub Wallet & Recharge"
+              title={walletError ? `Wallet error: ${walletError}` : 'Open EventHub Wallet & Recharge'}
             >
               <Wallet className="w-3.5 h-3.5 text-[#FF6B00]" />
-              <span>Wallet: ₹{Number(walletData?.walletBalance || 0).toLocaleString('en-IN')}</span>
+              <span>
+                {walletError
+                  ? 'Wallet: Error'
+                  : `Wallet: ₹${Number(walletData?.walletBalance || 0).toLocaleString('en-IN')}`}
+              </span>
               {(walletData?.lockedEvents?.length || 0) > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-[#FF6B00] text-white text-[10px]">
                   {walletData.lockedEvents.reduce((s, e) => s + (e.lockedCount || 0), 0)} locked
@@ -2857,6 +2866,7 @@ export default function FacultyDashboard({
                             <th className="py-3 px-4">Claimed By</th>
                             <th className="py-3 px-4">Receiving UPI</th>
                             <th className="py-3 px-4 text-right">Amount (₹)</th>
+                            <th className="py-3 px-4 text-center">Bill Score</th>
                             <th className="py-3 px-4 text-center">Status</th>
                             <th className="py-3 px-4 text-right">Actions</th>
                           </tr>
@@ -2899,6 +2909,46 @@ export default function FacultyDashboard({
                                 </td>
                                 <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 text-sm">
                                   ₹{(claim.approvedAmount || claim.requestedAmount || claim.amount || 0).toLocaleString()}
+                                </td>
+                                <td className="py-3.5 px-4 text-center">
+                                  {(() => {
+                                    const ba = claim.billAnalysis;
+                                    if (ba && typeof ba.correctnessScore === 'number') {
+                                      const lvl = ba.confidenceLevel || 'SCORED';
+                                      const cls =
+                                        lvl === 'HIGH'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : lvl === 'MEDIUM'
+                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                            : lvl === 'LOW'
+                                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                              : 'bg-slate-100 text-slate-600 border-slate-200';
+                                      return (
+                                        <div className="inline-flex flex-col items-center gap-0.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => setInspectingExpense(claim)}
+                                            className={`inline-flex items-center gap-1 text-[10.5px] font-mono px-2 py-0.5 rounded-full font-bold border cursor-pointer ${cls}`}
+                                            title={ba.summary || 'View full bill correctness breakdown'}
+                                          >
+                                            <span>{Math.round(ba.correctnessScore)}%</span>
+                                            <span>{lvl}</span>
+                                          </button>
+                                          {ba.duplicateCheck?.potentialDuplicate && (
+                                            <span className="text-[9.5px] font-mono font-semibold text-amber-700">
+                                              Dup {Math.round(ba.duplicateCheck.matchPercentage || 0)}%
+                                            </span>
+                                          )}
+                                        </div>
+                                      );
+                                    }
+                                    const st = claim.aiProcessingStatus || 'pending';
+                                    return (
+                                      <span className="inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 uppercase">
+                                        {st === 'failed' ? 'OCR Failed' : st === 'processing' ? 'Scanning...' : 'OCR Pending'}
+                                      </span>
+                                    );
+                                  })()}
                                 </td>
                                 <td className="py-3.5 px-4 text-center">
                                   <span
@@ -3006,6 +3056,23 @@ export default function FacultyDashboard({
                                   >
                                     {isReimbursed ? 'Reimbursed' : (claim.approvalStatus || claim.status || 'Pending')}
                                   </span>
+                                  {claim.billAnalysis && typeof claim.billAnalysis.correctnessScore === 'number' ? (
+                                    <span
+                                      className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-bold border ${
+                                        claim.billAnalysis.confidenceLevel === 'HIGH'
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : claim.billAnalysis.confidenceLevel === 'MEDIUM'
+                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                      }`}
+                                    >
+                                      {Math.round(claim.billAnalysis.correctnessScore)}% {claim.billAnalysis.confidenceLevel}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
+                                      {claim.aiProcessingStatus === 'failed' ? 'OCR Failed' : 'OCR Pending'}
+                                    </span>
+                                  )}
                                 </div>
                                 <h4 className="text-sm font-bold text-slate-900 leading-snug">
                                   {claim.title}
