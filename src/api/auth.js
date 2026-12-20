@@ -255,6 +255,7 @@ export async function updateUserProfile(profileData) {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
+      ...getAuthHeaders(),
     },
     credentials: 'include',
     body: JSON.stringify(profileData),
@@ -275,6 +276,9 @@ export async function updateProfilePicture(fileOrFormData) {
 
   return safeFetch(`${BASE_URL}/avatar`, {
     method: 'PATCH',
+    headers: {
+      ...getAuthHeaders(),
+    },
     credentials: 'include',
     body: formData,
   });
@@ -294,6 +298,9 @@ export async function uploadIdCard(fileOrFormData) {
 
   return safeFetch(`${BASE_URL}/id-card`, {
     method: 'PATCH',
+    headers: {
+      ...getAuthHeaders(),
+    },
     credentials: 'include',
     body: formData,
   });
@@ -308,6 +315,7 @@ export async function logoutUser() {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        ...getAuthHeaders(),
       },
       credentials: 'include',
     });
@@ -373,6 +381,7 @@ export async function changePasswordApi({ oldPassword, newPassword }) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
+      ...getAuthHeaders(),
     },
     credentials: 'include',
     body: JSON.stringify({ oldPassword, newPassword }),

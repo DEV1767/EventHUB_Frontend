@@ -208,7 +208,7 @@ function buildSelectedColumns(cols, questionLabels = []) {
 }
 
 export async function exportEventToExcel(payload, fallbackTitle = 'Event', rawOptions = {}) {
-  const XLSX = await import('xlsx');
+  const { default: writeXlsxFile } = await import('write-excel-file/browser');
   const opts = mergeExportOptions(rawOptions);
   const info = payload?.event || {};
   const summary = payload?.summary || {};
@@ -220,6 +220,25 @@ export async function exportEventToExcel(payload, fallbackTitle = 'Event', rawOp
   const studentRows = flattenStudentRows(exportTeams);
   const colDefs = buildSelectedColumns(opts.columns, questionLabels);
 
+  const sanitizeSpreadsheetString = (val) => {
+    const str = val == null ? '' : String(val);
+    return /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  };
+
+  const toCell = (val) => {
+    if (typeof val === 'number' && Number.isFinite(val)) return { value: val, type: Number };
+    if (typeof val === 'boolean') return { value: val ? 'Yes' : 'No', type: String };
+    return { value: sanitizeSpreadsheetString(val), type: String };
+  };
+
+  const buildRowsFromObjects = (rows) => {
+    const dataRows = rows.length > 0 ? rows : [{ Info: 'No matching records found.' }];
+    const headers = Object.keys(dataRows[0]);
+    const headerRow = headers.map((h) => ({ value: h, fontWeight: 'bold' }));
+    const bodyRows = dataRows.map((r) => headers.map((h) => toCell(r[h])));
+    return [headerRow, ...bodyRows];
+  };
+
   const studentSheetData = studentRows.map((r) => {
     const rowObj = {};
     for (const col of colDefs) {
@@ -228,15 +247,19 @@ export async function exportEventToExcel(payload, fallbackTitle = 'Event', rawOp
     return rowObj;
   });
 
-  const wsStudents = XLSX.utils.json_to_sheet(
-    studentSheetData.length > 0
-      ? studentSheetData
-      : [{ Info: 'No matching students registered for this selection.' }]
-  );
-  wsStudents['!cols'] = colDefs.map((c) => ({ wch: c.width }));
+  const sheetsData = [];
+  const sheetNames = [];
+  const sheetColumns = [];
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, wsStudents, 'Student Details');
+  sheetsData.push(
+    buildRowsFromObjects(
+      studentSheetData.length > 0
+        ? studentSheetData
+        : [{ Info: 'No matching students registered for this selection.' }]
+    )
+  );
+  sheetNames.push('Student Details');
+  sheetColumns.push(colDefs.map((c) => ({ width: c.width })));
 
   if (opts.includeTeamsSheet) {
     const teamSheetData = exportTeams.map((t, idx) => ({
@@ -260,15 +283,15 @@ export async function exportEventToExcel(payload, fallbackTitle = 'Event', rawOp
         .join(' | '),
     }));
 
-    const wsTeams = XLSX.utils.json_to_sheet(
-      teamSheetData.length > 0 ? teamSheetData : [{ Info: 'No matching teams found.' }]
+    sheetsData.push(
+      buildRowsFromObjects(
+        teamSheetData.length > 0 ? teamSheetData : [{ Info: 'No matching teams found.' }]
+      )
     );
-    wsTeams['!cols'] = [
-      { wch: 7 }, { wch: 18 }, { wch: 24 }, { wch: 22 }, { wch: 15 }, { wch: 15 },
-      { wch: 26 }, { wch: 13 }, { wch: 14 }, { wch: 18 }, { wch: 13 }, { wch: 14 },
-      { wch: 18 }, { wch: 16 }, { wch: 11 }, { wch: 48 },
-    ];
-    XLSX.utils.book_append_sheet(wb, wsTeams, 'Teams Summary');
+    sheetNames.push('Teams Summary');
+    sheetColumns.push(
+      [7, 18, 24, 22, 15, 15, 26, 13, 14, 18, 13, 14, 18, 16, 11, 48].map((width) => ({ width }))
+    );
   }
 
   if (opts.includeExpensesSheet) {
@@ -298,18 +321,22 @@ export async function exportEventToExcel(payload, fallbackTitle = 'Event', rawOp
         ex.notes,
       ]),
     ];
-    const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
-    wsSummary['!cols'] = [
-      { wch: 28 }, { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 24 }, { wch: 30 },
-    ];
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'Event & Expenses');
+    sheetsData.push(summaryRows.map((row) => row.map((cell) => toCell(cell))));
+    sheetNames.push('Event & Expenses');
+    sheetColumns.push([28, 24, 16, 16, 14, 24, 30].map((width) => ({ width })));
   }
 
   const safeTitle = sanitizeFilename(info.title || fallbackTitle);
   const dateTag = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, `EventHub_${safeTitle}_Students_${dateTag}.xlsx`);
+  const fileName = `EventHub_${safeTitle}_Students_${dateTag}.xlsx`;
+  const workbookSheets = sheetsData.map((data, idx) => ({
+    data,
+    sheet: sheetNames[idx],
+    columns: sheetColumns[idx],
+  }));
+  await writeXlsxFile(workbookSheets).toFile(fileName);
 
-  return { studentCount: studentRows.length, teamCount: exportTeams.length };
+  return { studentCount: studentRows.length, teamCount: exportTeams.length, fileName };
 }
 
 export async function exportEventToPdf(payload, fallbackTitle = 'Event', rawOptions = {}) {
@@ -445,7 +472,13 @@ export function exportEventToCsv(payload, fallbackTitle = 'Event', rawOptions = 
   const studentRows = flattenStudentRows(exportTeams);
   const colDefs = buildSelectedColumns(opts.columns, questionLabels);
 
-  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const esc = (v) => {
+    const raw = String(v ?? '');
+    const safe = typeof v === 'number' && Number.isFinite(v)
+      ? raw
+      : (/^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw);
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
   const headers = colDefs.map((c) => c.header);
   const rows = [
     headers,
