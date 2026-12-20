@@ -21,20 +21,16 @@ export default function InspectReceiptModal({
   onApprove = () => {},
   onReject = () => {},
   onOpenSettle = () => {},
-  onRunOcr = null,
 }) {
   const expense = propExpense || claim;
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectErr, setRejectErr] = useState('');
-  const [runningOcr, setRunningOcr] = useState(false);
-  const [ocrError, setOcrError] = useState('');
 
   useEffect(() => {
     setShowRejectBox(false);
     setRejectReason('');
     setRejectErr('');
-    setOcrError('');
   }, [isOpen, expense?._id, expense?.id]);
 
   if (!isOpen || !expense) return null;
@@ -148,26 +144,6 @@ export default function InspectReceiptModal({
                     <span className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold uppercase ${st.badge}`}>
                       {billAnalysis.confidenceLevel || 'SCORED'}
                     </span>
-                    {!readOnly && onRunOcr && (
-                      <button
-                        type="button"
-                        disabled={runningOcr}
-                        onClick={async () => {
-                          setRunningOcr(true);
-                          setOcrError('');
-                          try {
-                            await onRunOcr(expense._id || expense.id);
-                          } catch (err) {
-                            setOcrError(err?.message || 'OCR failed');
-                          } finally {
-                            setRunningOcr(false);
-                          }
-                        }}
-                        className="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[10px] font-bold text-slate-700 cursor-pointer disabled:opacity-50"
-                      >
-                        {runningOcr ? 'Scanning...' : 'Re-run OCR'}
-                      </button>
-                    )}
                   </div>
                 </div>
 
@@ -290,8 +266,7 @@ export default function InspectReceiptModal({
               </div>
             </div>
           ) : (
-            <div className="space-y-1.5">
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-600">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs text-slate-600">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-slate-400" />
                 <span>
@@ -302,35 +277,9 @@ export default function InspectReceiptModal({
                       : 'OCR bill correctness score is pending (QStash queue or pre-update bill).'}
                 </span>
               </span>
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-500">
-                  {runningOcr ? 'SCANNING' : ocrStatus}
-                </span>
-                {!readOnly && onRunOcr && (
-                  <button
-                    type="button"
-                    disabled={runningOcr}
-                    onClick={async () => {
-                      setRunningOcr(true);
-                      setOcrError('');
-                      try {
-                        await onRunOcr(expense._id || expense.id);
-                      } catch (err) {
-                        setOcrError(err?.message || 'OCR failed');
-                      } finally {
-                        setRunningOcr(false);
-                      }
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-[11px] font-bold cursor-pointer disabled:opacity-50 transition-colors"
-                  >
-                    {runningOcr ? 'Scanning...' : 'Run OCR'}
-                  </button>
-                )}
-              </div>
-            </div>
-            {ocrError && (
-              <p className="text-[11px] font-semibold text-rose-600 px-1">{ocrError}</p>
-            )}
+              <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-500">
+                {ocrStatus}
+              </span>
             </div>
           )}
 

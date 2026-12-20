@@ -138,19 +138,3 @@ export async function fetchExpenseSettlementBankApi(expenseId) {
   });
   return handleResponse(response);
 }
-
-/**
- * Trigger on-demand Bill Correctness OCR for an expense claim (Organiser / Admin)
- * POST /api/v1/expenses/:expenseId/run-ocr
- */
-export async function runExpenseOcrApi(expenseId) {
-  const response = await fetch(`${BASE_URL}/${expenseId}/run-ocr`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeaders(),
-    },
-    credentials: 'include',
-  });
-  return handleResponse(response);
-}

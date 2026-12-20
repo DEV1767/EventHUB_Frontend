@@ -80,7 +80,6 @@ import {
   fetchEventExpensesApi,
   decideExpenseApi,
   settleExpenseApi,
-  runExpenseOcrApi,
 } from '../../api/expenses';
 import { fetchAllEvents, deleteEventApi, preloadEventDataApi } from '../../api/events';
 import { getEffectiveEventStatus, isEventRegistrationClosed, isTeamEligibleForHallPass } from '../../utils/eventRegistration';
@@ -519,26 +518,6 @@ export default function FacultyDashboard({
   }, [categoryAllocations, approvedClaims]);
 
   // Approve claim handler
-  const handleRunExpenseOcr = async (expenseId) => {
-    const res = await runExpenseOcrApi(expenseId);
-    const updated = res?.data;
-    if (updated) {
-      setExpenseClaims((prev) =>
-        prev.map((c) => ((c._id === expenseId || c.id === expenseId) ? { ...c, ...updated } : c))
-      );
-      setInspectingExpense((prev) =>
-        prev && (prev._id === expenseId || prev.id === expenseId) ? { ...prev, ...updated } : prev
-      );
-      const score = updated?.billAnalysis?.correctnessScore;
-      setToastNotice(
-        typeof score === 'number'
-          ? `Bill Correctness OCR completed: ${Math.round(score)}% (${updated?.billAnalysis?.confidenceLevel || 'SCORED'}).`
-          : 'Bill Correctness OCR completed.'
-      );
-      setTimeout(() => setToastNotice(''), 4000);
-    }
-  };
-
   const handleApproveExpense = async (expenseId, approvedAmount) => {
     try {
       await decideExpenseApi(expenseId, { action: 'approve', approvedAmount });
@@ -3752,7 +3731,6 @@ export default function FacultyDashboard({
           onApprove={handleApproveExpense}
           onReject={handleRejectExpense}
           onOpenSettle={(exp) => setSettlingExpense(exp)}
-          onRunOcr={handleRunExpenseOcr}
         />
       )}
 
