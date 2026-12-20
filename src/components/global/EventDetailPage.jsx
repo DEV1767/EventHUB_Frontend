@@ -25,6 +25,7 @@ import TeamRegistrationModal from '../dashboard/TeamRegistrationModal';
 import NormalLoader from './EventHubLoader';
 import { fetchEventById } from '../../api/events';
 import { isEventRegistrationClosed, isUserCoordinatorForEvent } from '../../utils/eventRegistration';
+import { getRulebookDownloadUrl } from '../../utils/safeUrl';
 
 export default function EventDetailPage({
   event,
@@ -441,6 +442,18 @@ export default function EventDetailPage({
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>Download Demo Template</span>
+                    </a>
+                  )}
+                  {ev.rulebookDocument?.url && (
+                    <a
+                      href={getRulebookDownloadUrl(ev.rulebookDocument.url)}
+                      target="_blank"
+                      rel="noreferrer"
+                      download
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline pt-1 ml-4"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download Rulebook PDF</span>
                     </a>
                   )}
                 </div>

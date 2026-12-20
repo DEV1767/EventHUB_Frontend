@@ -14,6 +14,7 @@ import PaginationControls from './PaginationControls';
 import { teamMatchesSearch } from '../../utils/teamFilters';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
 import { getEffectiveEventStatus, isEventRegistrationClosed, isUserCoordinatorForEvent } from '../../utils/eventRegistration';
+import { getRulebookDownloadUrl } from '../../utils/safeUrl';
 import {
   Home,
   User,
@@ -215,6 +216,7 @@ export function mapBackendEvent(ev) {
     organizerEmail: ev.createdBy?.email || ev.contactEmail || '',
     banner: ev.banner?.url || ev.banner || '',
     rules: ev.rules || [],
+    rulebookDocument: ev.rulebookDocument || null,
     submissionSettings: ev.submissionSettings || {},
     coordinators: ev.coordinators || [],
     raw: ev,
@@ -1770,9 +1772,21 @@ export default function StudentDashboard({
                   {directoryEvents.map((ev, idx) => (
                     <div
                       key={ev.id || idx}
-                      className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between"
+                      className="p-5 rounded-2xl border border-slate-200 bg-white shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between gap-4"
                     >
                       <div>
+                        {ev.banner && (
+                          <div
+                            onClick={() => handleOpenEventDetails(ev)}
+                            className="mb-3.5 -mx-1 -mt-1 rounded-xl overflow-hidden border border-slate-100 bg-slate-100 h-32 sm:h-36 cursor-pointer"
+                          >
+                            <img
+                              src={ev.banner}
+                              alt={ev.title}
+                              className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-300"
+                            />
+                          </div>
+                        )}
                         <div className="flex items-center justify-between gap-2 mb-2.5">
                           <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-orange-100 text-[#FF6B00] border border-orange-200">
                             {ev.category}
@@ -1814,27 +1828,44 @@ export default function StudentDashboard({
                         </div>
                       </div>
 
-                      <div className="mt-5 pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
-                        <span className={`text-xs font-mono font-medium truncate ${
-                          isUserRegisteredForEvent(ev)
-                            ? 'text-emerald-600 font-bold'
-                            : isEventRegistrationClosed(ev)
-                              ? 'text-slate-400'
-                              : 'text-slate-600'
-                        }`}>
-                          {isUserRegisteredForEvent(ev)
-                            ? '✓ Registered'
-                            : isEventRegistrationClosed(ev)
-                              ? getEffectiveEventStatus(ev) === 'Completed'
-                                ? 'Completed'
-                                : 'Registration Closed'
-                              : ev.status}
-                        </span>
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                      <div className="pt-3 border-t border-slate-200 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className={`text-xs font-mono font-semibold whitespace-nowrap ${
+                            isUserRegisteredForEvent(ev)
+                              ? 'text-emerald-600 font-bold'
+                              : isEventRegistrationClosed(ev)
+                                ? 'text-slate-400'
+                                : 'text-slate-600'
+                          }`}>
+                            {isUserRegisteredForEvent(ev)
+                              ? '✓ Registered'
+                              : isEventRegistrationClosed(ev)
+                                ? getEffectiveEventStatus(ev) === 'Completed'
+                                  ? 'Completed'
+                                  : 'Registration Closed'
+                                : ev.status}
+                          </span>
+
+                          {(ev.rulebookDocument?.url || ev.raw?.rulebookDocument?.url) && (
+                            <a
+                              href={getRulebookDownloadUrl(ev.rulebookDocument?.url || ev.raw?.rulebookDocument?.url)}
+                              target="_blank"
+                              rel="noreferrer"
+                              download
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 text-[11px] font-semibold whitespace-nowrap transition-colors"
+                              title="Download Event Rulebook PDF"
+                            >
+                              <Download className="w-3 h-3" />
+                              <span>Rulebook</span>
+                            </a>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 flex-wrap">
                           <button
                             type="button"
                             onClick={() => handleOpenEventDetails(ev)}
-                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-slate-700 hover:text-[#FF6B00] border border-slate-300 hover:border-orange-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                            className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-slate-700 hover:text-[#FF6B00] border border-slate-300 hover:border-orange-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
                             title="View full event details"
                           >
                             <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
@@ -1845,10 +1876,10 @@ export default function StudentDashboard({
                             <button
                               type="button"
                               onClick={() => setActiveTab('overview')}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                              className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs whitespace-nowrap"
                               title="Registered! Check Overview for your Registration ID & email for your QR pass."
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
                               <span>
                                 {getPassForEvent(ev)?.ticketId
                                   ? `Reg: ${getPassForEvent(ev).ticketId}`

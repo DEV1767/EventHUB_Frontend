@@ -91,9 +91,9 @@ export default function GlobalNavBar({
               <button
                 type="button"
                 onClick={onOpenDashboard}
-                className="hidden sm:inline-flex items-center gap-1.5 lg:gap-2 px-3.5 lg:px-5 py-2 lg:py-2.5 rounded-full text-xs lg:text-[15px] font-bold transition-all bg-[#111827] hover:bg-black text-white shadow-snow-md cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 lg:gap-2 px-3 sm:px-3.5 lg:px-5 py-1.5 sm:py-2 lg:py-2.5 rounded-full text-[11.5px] sm:text-xs lg:text-[15px] font-bold transition-all bg-[#111827] hover:bg-black text-white shadow-snow-md cursor-pointer whitespace-nowrap"
               >
-                <LayoutDashboard size={15} className="text-[#FF6B00]" />
+                <LayoutDashboard size={14} className="text-[#FF6B00] sm:w-[15px] sm:h-[15px]" />
                 <span>Dashboard</span>
               </button>
 

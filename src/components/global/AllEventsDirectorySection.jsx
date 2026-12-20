@@ -13,11 +13,13 @@ import {
   Building2,
   SlidersHorizontal,
   ChevronDown,
+  Download,
   X
 } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { EventCardSkeleton } from './EventHubLoader';
 import { getEffectiveEventStatus, isEventRegistrationClosed, isUserCoordinatorForEvent } from '../../utils/eventRegistration';
+import { getRulebookDownloadUrl } from '../../utils/safeUrl';
 
 export default function AllEventsDirectorySection({
   events = [],
@@ -317,6 +319,8 @@ export default function AllEventsDirectorySection({
                 ? `${evt.teamSize?.min || 2}-${evt.teamSize?.max || 4} Members`
                 : `Individual (${evt.maxParticipants || 100} Seats)`;
 
+              const bannerSrc = evt.banner?.url || (typeof evt.banner === 'string' ? evt.banner : '');
+              const rulebookUrl = getRulebookDownloadUrl(evt.rulebookDocument?.url);
               return (
                 <div
                   key={eventId}
@@ -324,6 +328,15 @@ export default function AllEventsDirectorySection({
                   className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-snow hover:shadow-snow-md hover:border-[#FF6B00]/40 transition-all flex flex-col justify-between group cursor-pointer"
                 >
                   <div>
+                    {bannerSrc && (
+                      <div className="mb-3.5 -mx-1 -mt-1 rounded-xl overflow-hidden border border-slate-100 bg-slate-100 h-32 sm:h-36">
+                        <img
+                          src={bannerSrc}
+                          alt={evt.title}
+                          className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                        />
+                      </div>
+                    )}
                     {/* Top Row: Department Badge + Status + Share */}
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <span className="text-xs font-bold px-2.5 py-1 rounded-md bg-[#FFF7ED] text-[#FF6B00] border border-[#FFEDD5] truncate min-w-0 flex-1 max-w-[62%]">
@@ -438,7 +451,21 @@ export default function AllEventsDirectorySection({
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="pt-4 mt-4 border-t border-[#F3F4F6] flex items-center gap-2">
+                  <div className="pt-4 mt-4 border-t border-[#F3F4F6] flex flex-wrap items-center gap-2">
+                    {rulebookUrl && (
+                      <a
+                        href={rulebookUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        download
+                        onClick={(e) => e.stopPropagation()}
+                        title="Download Event Rulebook PDF"
+                        className="h-10 px-3 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 text-xs font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      >
+                        <Download size={14} className="flex-shrink-0" />
+                        <span>Rulebook</span>
+                      </a>
+                    )}
                     {isFacultyUser ? (
                       <button
                         type="button"

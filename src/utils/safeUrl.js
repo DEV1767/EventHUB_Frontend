@@ -10,3 +10,12 @@ export function getSafeHttpUrl(raw) {
     return null;
   }
 }
+
+export function getRulebookDownloadUrl(raw) {
+  const safe = getSafeHttpUrl(raw);
+  if (!safe) return null;
+  if (safe.includes('res.cloudinary.com') && safe.includes('/upload/') && !safe.includes('/fl_attachment')) {
+    return safe.replace('/upload/', '/upload/fl_attachment/');
+  }
+  return safe;
+}

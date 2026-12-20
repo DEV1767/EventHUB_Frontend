@@ -665,6 +665,13 @@ export default function EventFormBuilderModal({
     initialEvent?.submissionSettings?.demoDocument || null
   );
 
+  // Official Rulebook PDF (Max 5 MB, downloadable by students)
+  const [rulebookFile, setRulebookFile] = useState(null);
+  const [existingRulebookDoc, setExistingRulebookDoc] = useState(
+    initialEvent?.rulebookDocument || null
+  );
+  const [removeRulebookDoc, setRemoveRulebookDoc] = useState(false);
+
   // Gate / Hall Pass QR Generation
   const [isPassGenerationEnabled, setIsPassGenerationEnabled] = useState(() =>
     parseBoolFlag(initialEvent?.isPassGenerationEnabled, true)
@@ -1113,6 +1120,12 @@ export default function EventFormBuilderModal({
 
       if (demoPptFile) {
         formData.append('demoDocument', demoPptFile);
+      }
+
+      if (rulebookFile) {
+        formData.append('rulebookDocument', rulebookFile);
+      } else if (removeRulebookDoc) {
+        formData.append('removeRulebookDocument', 'true');
       }
 
       if (paymentQrFile) {
@@ -2575,6 +2588,89 @@ export default function EventFormBuilderModal({
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Official Event Rulebook PDF (Max 5 MB) */}
+              <div className="p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-[#FF6B00]" />
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Event Rulebook PDF
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Optional PDF (max 5 MB). Students can download it directly from event cards &amp; details.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-semibold">
+                    PDF • Max 5 MB
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                  <input
+                    type="file"
+                    id="faculty-rulebook-pdf-upload"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+                        setErrorMsg('Rulebook must be a PDF file.');
+                        return;
+                      }
+                      if (file.size > 5 * 1024 * 1024) {
+                        setErrorMsg('Rulebook PDF size must not exceed 5 MB.');
+                        return;
+                      }
+                      setErrorMsg('');
+                      setRulebookFile(file);
+                      setRemoveRulebookDoc(false);
+                    }}
+                  />
+                  <label
+                    htmlFor="faculty-rulebook-pdf-upload"
+                    className="px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200 hover:border-[#FF6B00] text-xs font-semibold text-slate-800 cursor-pointer shadow-2xs flex items-center gap-1.5 transition-colors"
+                  >
+                    <Upload className="w-3.5 h-3.5 text-[#FF6B00]" />
+                    <span>{rulebookFile ? rulebookFile.name : 'Upload Rulebook PDF'}</span>
+                  </label>
+
+                  {rulebookFile && (
+                    <button
+                      type="button"
+                      onClick={() => setRulebookFile(null)}
+                      className="text-[11px] text-rose-600 hover:text-rose-800 font-semibold cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+
+                  {!rulebookFile && !removeRulebookDoc && existingRulebookDoc?.url && (
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={existingRulebookDoc.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold flex items-center gap-1"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>{existingRulebookDoc.originalName || 'Rulebook Attached'}</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => setRemoveRulebookDoc(true)}
+                        className="text-[11px] text-rose-600 hover:text-rose-800 font-semibold cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Gate / Hall Pass Generation Toggle */}

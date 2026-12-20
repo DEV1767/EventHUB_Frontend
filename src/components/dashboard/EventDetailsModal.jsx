@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { fetchEventById } from '../../api/events';
 import { isEventRegistrationClosed } from '../../utils/eventRegistration';
+import { getRulebookDownloadUrl } from '../../utils/safeUrl';
 
 const CATEGORY_DEFAULT_BANNERS = {
   Hackathon: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=1200&auto=format&fit=crop&q=80',
@@ -514,6 +515,30 @@ export default function EventDetailsModal({
           {/* TAB 2: RULES & GUIDELINES */}
           {activeTab === 'rules' && (
             <div className="space-y-5 animate-view-fade">
+              {(ev.rulebookDocument?.url || ev.raw?.rulebookDocument?.url) && (
+                <div className="p-3.5 rounded-2xl bg-orange-50/80 border border-orange-200 flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FileText className="w-4 h-4 text-[#FF6B00] flex-shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900">Official Event Rulebook</div>
+                      <div className="text-[11px] text-slate-600 truncate">
+                        {(ev.rulebookDocument || ev.raw?.rulebookDocument)?.originalName || 'Rulebook PDF'}
+                      </div>
+                    </div>
+                  </div>
+                  <a
+                    href={getRulebookDownloadUrl(ev.rulebookDocument?.url || ev.raw?.rulebookDocument?.url)}
+                    target="_blank"
+                    rel="noreferrer"
+                    download
+                    className="px-3.5 py-1.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold flex items-center gap-1.5 flex-shrink-0 transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download PDF</span>
+                  </a>
+                </div>
+              )}
+
               <div className="space-y-3">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                   Event Guidelines & Rules
