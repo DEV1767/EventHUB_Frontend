@@ -277,21 +277,33 @@ export const SLOW_REQUEST_THRESHOLD_MS = 2500;
 /**
  * Global non-blocking 650ms loading bar and 2.5s slow-request notification
  */
-export function BackendActivityIndicator() {
+export function BackendActivityIndicator({ initialLoading = false }) {
   const { isLoading, startedAt } = useBackendActivity();
+  const [initialStartedAt, setInitialStartedAt] = useState(() => (initialLoading ? Date.now() : null));
   const [showBar, setShowBar] = useState(false);
   const [isSlowRequest, setIsSlowRequest] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
-    if (!isLoading || !startedAt) {
+    if (initialLoading) {
+      setInitialStartedAt((prev) => prev || Date.now());
+    } else {
+      setInitialStartedAt(null);
+    }
+  }, [initialLoading]);
+
+  const effectiveLoading = isLoading || initialLoading;
+  const effectiveStartedAt = startedAt || initialStartedAt;
+
+  useEffect(() => {
+    if (!effectiveLoading || !effectiveStartedAt) {
       setShowBar(false);
       setIsSlowRequest(false);
       setDismissed(false);
       return;
     }
 
-    const elapsed = Date.now() - startedAt;
+    const elapsed = Date.now() - effectiveStartedAt;
     const barDelay = Math.max(0, 650 - elapsed);
     const slowDelay = Math.max(0, SLOW_REQUEST_THRESHOLD_MS - elapsed);
 
@@ -301,14 +313,14 @@ export function BackendActivityIndicator() {
       clearTimeout(barTimer);
       clearTimeout(slowTimer);
     };
-  }, [isLoading, startedAt]);
+  }, [effectiveLoading, effectiveStartedAt]);
 
-  const isVisible = isLoading && isSlowRequest && !dismissed;
+  const isVisible = effectiveLoading && isSlowRequest && !dismissed;
 
   return (
-    <div aria-live="polite" aria-busy={isLoading ? 'true' : 'false'}>
+    <div aria-live="polite" aria-busy={effectiveLoading ? 'true' : 'false'}>
       {/* Subtle top edge shimmer bar for requests > 650ms */}
-      {isLoading && showBar && (
+      {effectiveLoading && showBar && (
         <div className="fixed top-0 inset-x-0 z-[95] h-1 bg-orange-100/90 overflow-hidden pointer-events-none">
           <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-[#FF6B00] via-amber-400 to-[#FF6B00] animate-backend-bar motion-reduce:animate-none motion-reduce:w-full" />
         </div>

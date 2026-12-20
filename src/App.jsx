@@ -767,7 +767,7 @@ export default function App() {
 
   return (
     <>
-      <BackendActivityIndicator />
+      <BackendActivityIndicator initialLoading={!maintenanceState.checked || (isLoadingBackend && events.length === 0)} />
       {renderContent()}
       <ReportIssueModal />
       <ToastAlert alert={appAlert} onClose={() => setAppAlert(null)} />
