@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   X,
   Users,
@@ -96,6 +96,20 @@ export default function TeamRegistrationModal({
   const [agreedTerms, setAgreedTerms] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [errorPulse, setErrorPulse] = useState(0);
+  const formBodyRef = useRef(null);
+
+  const scrollFormToTop = () => {
+    if (formBodyRef.current) {
+      formBodyRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  useEffect(() => {
+    if (errorMsg) {
+      scrollFormToTop();
+    }
+  }, [errorMsg, errorPulse]);
   const [qrShared, setQrShared] = useState(false);
 
   const handleShareQr = async () => {
@@ -201,6 +215,7 @@ export default function TeamRegistrationModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setErrorPulse((n) => n + 1);
 
     const effectiveTeamName = isIndividualEvent
       ? (teamName.trim() || student?.name || 'Solo Participant')
@@ -608,7 +623,7 @@ export default function TeamRegistrationModal({
         </div>
 
         {/* ================= FORM BODY (SCROLLABLE) ================= */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-4 no-scrollbar">
+        <form ref={formBodyRef} onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-4 no-scrollbar">
           {/* Compact Clean Event Strip */}
           <div className="px-3.5 py-2.5 rounded-xl bg-orange-50/70 border border-orange-100 flex items-center justify-between gap-3 text-xs">
             <div className="min-w-0 flex items-center gap-2">
@@ -642,9 +657,19 @@ export default function TeamRegistrationModal({
 
           {/* Error Banner */}
           {errorMsg && (
-            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <span>{errorMsg}</span>
+            <div role="alert" aria-live="polite" className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between gap-2 animate-view-fade">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
+                <span className="font-medium">{errorMsg}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMsg('')}
+                className="p-0.5 rounded hover:bg-red-100 text-red-500 cursor-pointer flex-shrink-0"
+                aria-label="Dismiss error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
 
@@ -1398,6 +1423,23 @@ export default function TeamRegistrationModal({
             </label>
           </div>
         </form>
+
+        {/* ================= STICKY BOTTOM ERROR BAR ================= */}
+        {errorMsg && (
+          <div role="alert" aria-live="polite" className="px-5 py-2.5 bg-red-50 border-t border-red-200 text-red-700 text-xs flex items-center justify-between gap-2 flex-shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
+              <span className="font-semibold truncate" title={errorMsg}>{errorMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={scrollFormToTop}
+              className="text-[11px] font-bold text-red-700 hover:text-red-900 underline whitespace-nowrap cursor-pointer flex-shrink-0"
+            >
+              View top ↑
+            </button>
+          </div>
+        )}
 
         {/* ================= LIGHTWEIGHT FOOTER ================= */}
         <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3 flex-shrink-0">

@@ -820,6 +820,20 @@ export default function EventFormBuilderModal({
   // State & Validation Error
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [errorPulse, setErrorPulse] = useState(0);
+  const modalBodyRef = useRef(null);
+
+  const scrollModalToTop = () => {
+    if (modalBodyRef.current) {
+      modalBodyRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  useEffect(() => {
+    if (errorMsg) {
+      scrollModalToTop();
+    }
+  }, [errorMsg, errorPulse]);
 
   // Validate Step 1
   const validateStep1 = () => {
@@ -941,6 +955,7 @@ export default function EventFormBuilderModal({
   };
 
   const handleNext = () => {
+    setErrorPulse((n) => n + 1);
     if (activeStep === 'essentials') {
       if (validateStep1()) setActiveStep('participation');
     } else if (activeStep === 'participation') {
@@ -953,6 +968,7 @@ export default function EventFormBuilderModal({
   // ==========================================
   const handlePublish = async (e) => {
     e.preventDefault();
+    setErrorPulse((n) => n + 1);
     if (!validateStep1()) {
       setActiveStep('essentials');
       return;
@@ -1381,11 +1397,21 @@ export default function EventFormBuilderModal({
         {/* ========================================================
             MODAL BODY: Structured, Readable, Non-Messy
            ======================================================== */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-6 no-scrollbar bg-slate-50/30">
+        <div ref={modalBodyRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-6 no-scrollbar bg-slate-50/30">
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2.5 shadow-xs animate-view-fade">
-              <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
-              <span className="font-medium">{errorMsg}</span>
+            <div role="alert" aria-live="polite" className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between gap-2.5 shadow-xs animate-view-fade">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
+                <span className="font-medium">{errorMsg}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setErrorMsg('')}
+                className="p-1 rounded-lg hover:bg-red-100 text-red-500 cursor-pointer flex-shrink-0"
+                aria-label="Dismiss error"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           )}
 
@@ -3036,6 +3062,25 @@ export default function EventFormBuilderModal({
             </div>
           )}
         </div>
+
+        {/* ========================================================
+            STICKY BOTTOM ERROR BAR (Always visible near action buttons)
+           ======================================================== */}
+        {errorMsg && (
+          <div role="alert" aria-live="polite" className="px-6 py-2.5 bg-red-50 border-t border-red-200 text-red-700 text-xs flex items-center justify-between gap-3 flex-shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
+              <span className="font-semibold truncate" title={errorMsg}>{errorMsg}</span>
+            </div>
+            <button
+              type="button"
+              onClick={scrollModalToTop}
+              className="text-[11px] font-bold text-red-700 hover:text-red-900 underline whitespace-nowrap cursor-pointer flex-shrink-0"
+            >
+              View top ↑
+            </button>
+          </div>
+        )}
 
         {/* ========================================================
             MODAL FOOTER: Clear Progress Actions & Real API Trigger
