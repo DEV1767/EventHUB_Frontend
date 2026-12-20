@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   FileText,
@@ -23,6 +23,16 @@ export default function InspectReceiptModal({
   onOpenSettle = () => {},
 }) {
   const expense = propExpense || claim;
+  const [showRejectBox, setShowRejectBox] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectErr, setRejectErr] = useState('');
+
+  useEffect(() => {
+    setShowRejectBox(false);
+    setRejectReason('');
+    setRejectErr('');
+  }, [isOpen, expense?._id, expense?.id]);
+
   if (!isOpen || !expense) return null;
 
   const isImage = expense.bill?.fileType !== 'pdf' && !expense.bill?.url?.toLowerCase().endsWith('.pdf');
@@ -337,6 +347,49 @@ export default function InspectReceiptModal({
           )}
         </div>
 
+        {/* Inline Rejection Reason Drawer (replaces native browser prompt) */}
+        {showRejectBox && (
+          <div className="px-5 py-3.5 border-t border-red-200 bg-red-50/80 space-y-2">
+            <label className="block text-xs font-bold text-red-900">
+              Reason for rejecting this expense claim
+            </label>
+            <textarea
+              rows={2}
+              value={rejectReason}
+              onChange={(e) => { setRejectReason(e.target.value); if (rejectErr) setRejectErr(''); }}
+              placeholder="e.g., Blurry bill, missing vendor/date, or amount mismatch..."
+              className="w-full px-3 py-2 rounded-xl border border-red-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-400"
+              autoFocus
+            />
+            {rejectErr && <p className="text-[11px] font-semibold text-red-700">{rejectErr}</p>}
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setShowRejectBox(false); setRejectReason(''); setRejectErr(''); }}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white border border-slate-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = rejectReason.trim();
+                  if (!trimmed) {
+                    setRejectErr('Please enter a short reason before rejecting.');
+                    return;
+                  }
+                  onReject(expense._id || expense.id, trimmed);
+                  setShowRejectBox(false);
+                  setRejectReason('');
+                }}
+                className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+              >
+                Confirm Rejection
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Footer Actions */}
         <div className="p-3.5 sm:p-5 border-t border-slate-200 bg-slate-50 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <button
@@ -354,8 +407,8 @@ export default function InspectReceiptModal({
                   <button
                     type="button"
                     onClick={() => {
-                      const reason = window.prompt('Enter rejection reason for coordinator:');
-                      if (reason) onReject(expense._id || expense.id, reason);
+                      setShowRejectBox(true);
+                      setRejectErr('');
                     }}
                     className="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors cursor-pointer text-center"
                   >

@@ -625,14 +625,14 @@ export default function Auth({
       onNotify?.('Login successful! Redirecting...', 'success');
       const backendUser = response?.data?.user;
       const isFacultyLogin =
-        backendUser?.role === 'faculty' ||
+        ['organiser', 'faculty'].includes(backendUser?.role) ||
         loginEmail.toLowerCase().includes('faculty') ||
         loginEmail.toLowerCase().includes('prof');
 
       const loggedUser = backendUser || {
         name: loginEmail.split('@')[0],
         email: loginEmail,
-        role: isFacultyLogin ? 'faculty' : 'student',
+        role: isFacultyLogin ? 'organiser' : 'student',
         collegename: 'Campus Portal',
         department: '',
       };

@@ -97,7 +97,7 @@ export default function FacultyDashboard({
   const isDark = false;
 
   // STRICT ROLE GATE: Only faculty can access this dashboard
-  if (user?.role && user.role !== 'faculty') {
+  if (user?.role && !['organiser', 'faculty'].includes(user.role)) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center p-4 bg-[#F8FAFC]">
         <div className="max-w-md w-full bg-white p-6 rounded-2xl border border-red-200 shadow-xl text-center space-y-4">
@@ -344,6 +344,9 @@ export default function FacultyDashboard({
   const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('All');
   const [inspectingExpense, setInspectingExpense] = useState(null);
   const [settlingExpense, setSettlingExpense] = useState(null);
+  const [rejectingExpense, setRejectingExpense] = useState(null);
+  const [rejectReasonInput, setRejectReasonInput] = useState('');
+  const [rejectReasonError, setRejectReasonError] = useState('');
   const [configureBudgetModalOpen, setConfigureBudgetModalOpen] = useState(false);
   const [coordinatorsModalEvent, setCoordinatorsModalEvent] = useState(null);
   const [mentorsModalEvent, setMentorsModalEvent] = useState(null);
@@ -2993,8 +2996,9 @@ export default function FacultyDashboard({
                                         <button
                                           type="button"
                                           onClick={() => {
-                                            const reason = window.prompt('Enter rejection reason:');
-                                            if (reason) handleRejectExpense(claim._id || claim.id, reason);
+                                            setRejectingExpense(claim);
+                                            setRejectReasonInput('');
+                                            setRejectReasonError('');
                                           }}
                                           className="px-2 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer"
                                           title="Reject Claim"
@@ -3138,8 +3142,9 @@ export default function FacultyDashboard({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      const reason = window.prompt('Enter rejection reason:');
-                                      if (reason) handleRejectExpense(claim._id || claim.id, reason);
+                                      setRejectingExpense(claim);
+                                      setRejectReasonInput('');
+                                      setRejectReasonError('');
                                     }}
                                     className="py-2 px-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs border border-red-200 transition-colors cursor-pointer"
                                   >
@@ -3739,6 +3744,84 @@ export default function FacultyDashboard({
           expense={settlingExpense}
           onSettleSuccess={handleSettleExpenseSuccess}
         />
+      )}
+
+      {rejectingExpense && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-view-fade"
+          onClick={() => setRejectingExpense(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Reject Expense Claim</h3>
+                <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[300px]">
+                  {rejectingExpense.title} • ₹{Number(rejectingExpense.requestedAmount || rejectingExpense.amount || 0).toLocaleString('en-IN')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectingExpense(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const trimmed = rejectReasonInput.trim();
+                if (!trimmed) {
+                  setRejectReasonError('Please enter a reason for rejecting this claim.');
+                  return;
+                }
+                const targetId = rejectingExpense._id || rejectingExpense.id;
+                setRejectingExpense(null);
+                setRejectReasonInput('');
+                setRejectReasonError('');
+                handleRejectExpense(targetId, trimmed);
+              }}
+              className="p-5 space-y-3"
+            >
+              <label className="block text-xs font-semibold text-slate-700">
+                Rejection reason (visible to coordinator)
+              </label>
+              <textarea
+                rows={3}
+                value={rejectReasonInput}
+                onChange={(e) => {
+                  setRejectReasonInput(e.target.value);
+                  if (rejectReasonError) setRejectReasonError('');
+                }}
+                placeholder="e.g., Receipt is unreadable, missing invoice ID, or exceeds approved budget..."
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-red-400"
+                autoFocus
+              />
+              {rejectReasonError && (
+                <p className="text-xs font-medium text-red-600">{rejectReasonError}</p>
+              )}
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectingExpense(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+                >
+                  Confirm Rejection
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* ========================================================

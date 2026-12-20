@@ -98,7 +98,7 @@ export default function App() {
   // Active Authenticated Session: Strict Role Isolation
   if (user) {
     // 1. DEDICATED FACULTY ORGANIZER DASHBOARD (Only faculty can access)
-    if (user.role === 'faculty') {
+    if (['organiser', 'faculty'].includes(user.role)) {
       return (
         <FacultyDashboard
           user={user}

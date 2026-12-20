@@ -96,7 +96,7 @@ export default function App() {
     }
   });
 
-  const isFacultyRole = (u) => Boolean(u && ['faculty', 'admin'].includes(u.role));
+  const isFacultyRole = (u) => Boolean(u && ['organiser', 'faculty', 'admin'].includes(u.role));
 
   const initialRoute = getRouteContext();
   const [viewMode, setViewMode] = useState(() => {
@@ -535,7 +535,7 @@ export default function App() {
     if (isUserCoordinatorForEvent(evt, user)) {
       setPendingRegisterEvent(null);
       showAlert(`You are assigned as a coordinator for "${evt?.title || 'this event'}" and cannot participate in it.`, 'info');
-    } else if (user.role !== 'faculty' && !isEventAlreadyRegistered(evt)) {
+    } else if (!['organiser', 'faculty'].includes(user.role) && !isEventAlreadyRegistered(evt)) {
       setPendingRegisterEvent(evt);
     } else {
       setPendingRegisterEvent(null);
