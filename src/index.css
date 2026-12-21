@@ -33,6 +33,25 @@
     font-family: inherit;
     letter-spacing: -0.01em;
   }
+
+  /* Match native checkboxes, radios & range sliders to EventHub brand orange */
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"] {
+    accent-color: #FF6B00;
+  }
+
+  input[type="checkbox"]:focus-visible,
+  input[type="radio"]:focus-visible {
+    outline: 2px solid rgba(255, 107, 0, 0.35);
+    outline-offset: 2px;
+  }
+
+  input[type="checkbox"]:disabled,
+  input[type="radio"]:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
 }
 
 /* Hide scrollbar utility across all browsers and engines */

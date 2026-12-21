@@ -641,7 +641,7 @@ export default function EventDetailsModal({
                 {ev.submissionSettings?.isRequired && (
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2 sm:col-span-2 min-w-0 overflow-hidden">
                     <div className="flex items-center gap-2 text-slate-900 font-bold text-xs">
-                      <div className="w-7 h-7 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center flex-shrink-0">
+                      <div className="w-7 h-7 rounded-lg bg-orange-100 text-[#FF6B00] flex items-center justify-center flex-shrink-0">
                         <UploadCloud className="w-4 h-4" />
                       </div>
                       <span>Project Submission Required (Google Drive Link Only)</span>
