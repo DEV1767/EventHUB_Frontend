@@ -17,7 +17,7 @@ export default function GlobalNavBar({
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const isStudentLoggedIn = Boolean(user && !['faculty', 'admin'].includes(user.role));
+  const isStudentLoggedIn = Boolean(user && !['organiser', 'faculty', 'admin'].includes(user.role));
 
   const navLinks = [
     { id: 'events-section', label: 'Events' },

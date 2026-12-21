@@ -49,7 +49,7 @@ export default function EventDetailPage({
   const [regModalOpen, setRegModalOpen] = useState(false);
 
   const isFacultyUser = Boolean(
-    user && ['faculty', 'admin'].includes(user.role)
+    user && ['organiser', 'faculty', 'admin'].includes(user.role)
   );
 
   useEffect(() => {
@@ -169,7 +169,7 @@ export default function EventDetailPage({
     (typeof ev.createdBy === 'object' ? ev.createdBy?.name : null) ||
     ev.organizer ||
     ev.organizingDepartment ||
-    'Campus Faculty Organizer';
+    'Campus Event Organiser';
 
   const handleShareClick = async () => {
     if (onShareEvent) {
@@ -431,7 +431,7 @@ export default function EventDetailPage({
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-line">
-                    {ev.submissionSettings?.facultyNote || 'Share project concept / PPT presentation via Google Drive link.'}
+                    {ev.submissionSettings?.organiserNote || ev.submissionSettings?.facultyNote || 'Share project concept / PPT presentation via Google Drive link.'}
                   </p>
                   {ev.submissionSettings?.demoDocument?.url && (
                     <a
@@ -613,7 +613,7 @@ export default function EventDetailPage({
                     onClick={onOpenDashboard}
                     className="w-full py-3.5 px-5 rounded-2xl bg-slate-900 hover:bg-black text-white text-sm font-extrabold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
                   >
-                    <span>Manage in Faculty Dashboard</span>
+                    <span>Manage in Organiser Dashboard</span>
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
                 ) : isRegistered ? (

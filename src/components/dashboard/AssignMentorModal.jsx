@@ -290,7 +290,7 @@ export default function AssignMentorModal({
                 <User className="w-7 h-7 text-slate-300 mx-auto" />
                 <p className="text-xs font-bold text-slate-700">No mentors assigned yet</p>
                 <p className="text-[11px] text-slate-500">
-                  Faculty or coordinators can assign mentors above to monitor teams &amp; event progress.
+                  Organisers or coordinators can assign mentors above to monitor teams &amp; event progress.
                 </p>
               </div>
             ) : (

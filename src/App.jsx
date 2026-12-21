@@ -555,7 +555,7 @@ export default function App() {
           <Auth
             initialMode={authMode}
             allowFacultySignup={authHostMode}
-            defaultRole={authHostMode ? 'faculty' : 'student'}
+            defaultRole={authHostMode ? 'organiser' : 'student'}
             backLabel={authHostMode ? 'Back to Host Guide' : 'Back to Events'}
             initialResetToken={resetPasswordTokenFromUrl}
             onClearResetToken={() => {

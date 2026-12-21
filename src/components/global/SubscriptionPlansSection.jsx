@@ -138,7 +138,7 @@ export default function SubscriptionPlansSection({ user = null, onSelectPlan, on
                   </div>
 
                   <p className="text-xs text-[#6B7280] mt-2 font-medium leading-relaxed">
-                    Launch for free! Once your event crosses your free bonus teams, registrations keep running and extra paid teams use your Faculty Wallet:
+                    Launch for free! Once your event crosses your free bonus teams, registrations keep running and extra paid teams use your Organiser Wallet:
                   </p>
                 </div>
 
@@ -186,7 +186,7 @@ export default function SubscriptionPlansSection({ user = null, onSelectPlan, on
                   {[
                     'Test your luck to unlock bonus free team registrations',
                     'Direct organizer UPI QR + Share QR + screenshot proof verification',
-                    'Top up Faculty Wallet anytime with 1-click roster unlocks',
+                    'Top up Organiser Wallet anytime with 1-click roster unlocks',
                     '24/7 AI Event Assistant synced with live room & schedule updates',
                   ].map((feat) => (
                     <div key={feat} className="flex items-start gap-2.5 text-[#111827] font-medium">
@@ -241,7 +241,7 @@ export default function SubscriptionPlansSection({ user = null, onSelectPlan, on
 
                 <div className="space-y-3 pt-4 border-t border-[#E5E7EB] text-xs">
                   {[
-                    'Custom free team allowance per faculty or flagship event',
+                    'Custom free team allowance per organiser or flagship event',
                     'Unlimited zero-fee unlock option for partnered colleges',
                     'PPT Review & Team-Leader-only Shortlist Email alerts',
                     'Coordinator bill claims with settled payout tracking & exports',

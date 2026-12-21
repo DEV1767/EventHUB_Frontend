@@ -146,13 +146,13 @@ export default function App() {
         }}
         onDemoFacultyLogin={() => {
           const facultyUser = {
-            name: 'Faculty Convener',
-            email: 'faculty@campus.edu',
+            name: 'Event Organiser',
+            email: 'organiser@campus.edu',
             collegename: 'Campus Portal',
             department: 'Academic Council',
             employeeId: 'FAC-2026',
-            designation: 'Faculty Convener',
-            role: 'faculty',
+            designation: 'Event Organiser',
+            role: 'organiser',
           };
           localStorage.setItem('eventhub_user', JSON.stringify(facultyUser));
           setUser(facultyUser);

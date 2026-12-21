@@ -335,7 +335,7 @@ export default function AssignCoordinatorModal({
                     Grant PPT Review &amp; Shortlist Email Access
                   </span>
                   <span className="block text-[10.5px] text-slate-500">
-                    Only faculty can grant or revoke permission to shortlist PPTs and send confirmation emails.
+                    Only organisers can grant or revoke permission to shortlist PPTs and send confirmation emails.
                   </span>
                 </div>
               </label>
@@ -425,7 +425,7 @@ export default function AssignCoordinatorModal({
                             ? 'bg-orange-50 text-[#EA580C] border-orange-200 hover:bg-orange-100'
                             : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
                         }`}
-                        title="Toggle coordinator PPT review & shortlist email permission (Faculty only)"
+                        title="Toggle coordinator PPT review & shortlist email permission (Organiser only)"
                       >
                         {updatingPermId === (coord._id || coord.id)
                           ? 'Saving...'

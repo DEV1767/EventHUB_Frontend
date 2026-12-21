@@ -166,7 +166,7 @@ export default function FileExpenseClaimModal({
         formData.append('otherCategoryDetails', otherDetails.trim());
       }
       formData.append('requestedAmount', String(numAmount));
-      formData.append('assignedApproverRole', 'faculty');
+      formData.append('assignedApproverRole', 'organiser');
       if (cleanUpi) {
         formData.append('coordinatorUpiId', cleanUpi);
       }
@@ -343,7 +343,7 @@ export default function FileExpenseClaimModal({
               </label>
               <div className="py-2 px-3 rounded-xl border border-[#FF6B00] bg-orange-50 text-[#FF6B00] text-xs font-semibold flex items-center justify-center gap-1.5">
                 <User className="w-3.5 h-3.5" />
-                <span>Event Faculty In-Charge</span>
+                <span>Event Organiser In-Charge</span>
               </div>
             </div>
           </div>

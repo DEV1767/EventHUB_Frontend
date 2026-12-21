@@ -39,7 +39,7 @@ export default function EcosystemFlowchartSection() {
           </h2>
 
           <p className="text-base sm:text-lg text-[#6B7280] font-medium max-w-2xl mx-auto">
-            A single real-time event operating system synchronizing student registrations, rulebook embeddings, faculty governance, and gate turnstiles.
+            A single real-time event operating system synchronizing student registrations, rulebook embeddings, organiser governance, and gate turnstiles.
           </p>
         </div>
 
@@ -64,7 +64,7 @@ export default function EcosystemFlowchartSection() {
           <ArrowRight size={12} className="text-gray-300 flex-shrink-0" />
           <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 whitespace-nowrap">
             <span className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-[10px] font-black">3</span>
-            <span>Faculty</span>
+            <span>Organiser</span>
           </div>
           <ArrowRight size={12} className="text-gray-300 flex-shrink-0" />
           <div className="flex items-center gap-1 text-[11px] font-bold text-amber-600 whitespace-nowrap">
@@ -216,7 +216,7 @@ export default function EcosystemFlowchartSection() {
                   </span>
                 </div>
                 <h4 className="text-base sm:text-lg font-bold text-[#111827] group-hover:text-emerald-600 transition-colors">
-                  Faculty Command
+                  Organiser Command
                 </h4>
                 <p className="text-sm text-[#6B7280] mt-1.5 leading-relaxed">
                   PDF Rulebook Vectorization & AI Operations Console for real-time registrations, budgets, and approvals.

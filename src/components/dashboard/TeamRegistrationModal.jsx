@@ -1035,9 +1035,9 @@ export default function TeamRegistrationModal({
                 </span>
               </div>
 
-              {submissionSettings?.facultyNote && (
+              {(submissionSettings?.organiserNote || submissionSettings?.facultyNote) && (
                 <p className="text-[11px] text-slate-600 italic break-words [overflow-wrap:anywhere] whitespace-pre-line">
-                  &quot;{submissionSettings.facultyNote}&quot;
+                  &quot;{submissionSettings.organiserNote || submissionSettings.facultyNote}&quot;
                 </p>
               )}
 
@@ -1168,7 +1168,7 @@ export default function TeamRegistrationModal({
                 </span>
               </div>
               <p className="text-[10.5px] text-slate-600 leading-snug">
-                Requested by the event faculty solely to disburse winning cash prizes securely.
+                Requested by the event organiser solely to disburse winning cash prizes securely.
               </p>
 
               {hasSavedBank && (

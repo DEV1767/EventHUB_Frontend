@@ -181,7 +181,7 @@ export default function FlippableCard() {
               </h2>
 
               <p className="text-xs sm:text-sm text-gray-400 mt-3 max-w-[300px] leading-relaxed">
-                Autonomous hall booking, faculty approvals, and real-time student ticketing handled in seconds.
+                Autonomous hall booking, organiser approvals, and real-time student ticketing handled in seconds.
               </p>
             </div>
 

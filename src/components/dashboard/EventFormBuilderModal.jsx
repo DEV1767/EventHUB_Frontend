@@ -638,8 +638,8 @@ export default function EventFormBuilderModal({
   );
   const [submissionNote, setSubmissionNote] = useState(() =>
     isEditMode
-      ? (initialEvent?.submissionSettings?.facultyNote ?? '')
-      : (initialEvent?.submissionSettings?.facultyNote ||
+      ? (initialEvent?.submissionSettings?.organiserNote ?? initialEvent?.submissionSettings?.facultyNote ?? '')
+      : (initialEvent?.submissionSettings?.organiserNote || initialEvent?.submissionSettings?.facultyNote ||
           'Share 5-slide project concept presentation via Google Drive link')
   );
   const [maxDocSizeMB, setMaxDocSizeMB] = useState(
@@ -1093,7 +1093,7 @@ export default function EventFormBuilderModal({
             requireSubmissionDoc &&
               (requirePostShortlistConfirmation || (chargeFinalPptFee && Number(finalParticipationFee) > 0))
           ),
-          facultyNote: submissionNote.trim(),
+          organiserNote: submissionNote.trim(),
           maxSizeMB: Number(maxDocSizeMB),
           initialRegistrationFee: numFee,
           finalParticipationFee:
@@ -1242,9 +1242,9 @@ export default function EventFormBuilderModal({
         },
         bannerUrl: createdEvent.banner?.url || bannerPreview || bannerUrl,
         formConfiguration: createdEvent.formConfiguration || payload.formConfiguration,
-        organizer: createdEvent.organizer || `${facultyUser?.name || 'Faculty Convener'} (${department})`,
-        organizerRole: 'Faculty In-Charge',
-        organizerEmail: facultyUser?.email || 'faculty@campus.edu',
+        organizer: createdEvent.organizer || `${facultyUser?.name || 'Event Organiser'} (${department})`,
+        organizerRole: 'Organiser In-Charge',
+        organizerEmail: facultyUser?.email || 'organiser@campus.edu',
         coordinators: createdEvent.coordinators || [],
         isPublished: true,
       };

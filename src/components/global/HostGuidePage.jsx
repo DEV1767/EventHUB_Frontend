@@ -65,13 +65,13 @@ const PAIN_VS_SOLVED = {
     'Official UPI QR + Share QR with screenshot & transaction verification',
     '24/7 AI assistant answering questions from your rulebook & live notices',
     'Digital QR passes scanned cleanly at entry gates & meal counters',
-    'Built-in Expense Desk for coordinator bills & faculty settlement tracking',
+    'Built-in Expense Desk for coordinator bills & organiser settlement tracking',
   ],
 };
 
 const ROLE_SHOWCASE = {
   faculty: {
-    badge: 'Faculty / Organizer Console',
+    badge: 'Organiser Console',
     title: 'Full command over events, funds, PPT shortlisting & team lists.',
     subtitle: 'Build your registration form once—choose teammate details, domain tracks, custom questions, and two-phase entry fees.',
     bullets: [
@@ -89,7 +89,7 @@ const ROLE_SHOWCASE = {
       'Scan Gate Entry & Meal QR passes with instant duplicate-entry protection',
       'Verify pending student UPI payment screenshots & transaction IDs',
       'Assign mentors, review PPT decks & post live updates into AI Q&A',
-      'Upload vendor bills & submit reimbursement claims to faculty',
+      'Upload vendor bills & submit reimbursement claims to organiser',
     ],
   },
   student: {
@@ -168,7 +168,7 @@ export default function HostGuidePage({
     {
       icon: Receipt,
       title: 'Budget & Expense Ledger',
-      desc: 'Coordinators upload bills and claim reimbursements; faculty verify, approve, and track settlements in one place.',
+      desc: 'Coordinators upload bills and claim reimbursements; organisers verify, approve, and track settlements in one place.',
     },
     {
       icon: Wallet,
@@ -251,7 +251,7 @@ export default function HostGuidePage({
                 onClick={() => handleStartHosting('signup')}
                 className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-3.5 rounded-full bg-[#FF6B00] hover:bg-[#E65100] text-white text-sm sm:text-base font-extrabold shadow-orange-glow transition-all flex items-center justify-center gap-2 group cursor-pointer"
               >
-                <span>{user ? 'Open Host Console' : 'Create Faculty Account'}</span>
+                <span>{user ? 'Open Host Console' : 'Create Organiser Account'}</span>
                 <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
               </button>
 
@@ -261,7 +261,7 @@ export default function HostGuidePage({
                   onClick={() => handleStartHosting('signin')}
                   className="w-full sm:w-auto px-6 sm:px-7 py-3 sm:py-3.5 rounded-full bg-white hover:bg-orange-50 border border-orange-200 text-[#111827] text-sm sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer"
                 >
-                  Faculty Login
+                  Organiser Login
                 </button>
               )}
 
@@ -429,7 +429,7 @@ export default function HostGuidePage({
 
               <div className="flex flex-wrap sm:inline-flex gap-1.5 bg-white/5 p-1.5 rounded-2xl border border-white/10 w-full sm:w-auto">
                 {[
-                  { id: 'faculty', label: 'Faculty Organizer' },
+                  { id: 'faculty', label: 'Event Organiser' },
                   { id: 'coordinator', label: 'Student Coordinator' },
                   { id: 'student', label: 'Student & Team Lead' },
                 ].map((tab) => (
@@ -551,7 +551,7 @@ export default function HostGuidePage({
                 onClick={() => handleStartHosting('signup')}
                 className="px-6 py-3.5 rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#F97316] hover:from-[#E65100] hover:to-[#FF6B00] text-white text-sm sm:text-base font-bold shadow-orange-glow transition-all flex items-center justify-center gap-2 group cursor-pointer"
               >
-                <span>{user ? 'Go to Dashboard' : 'Create Faculty Account'}</span>
+                <span>{user ? 'Go to Dashboard' : 'Create Organiser Account'}</span>
                 <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </button>
               <button

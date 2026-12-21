@@ -212,7 +212,7 @@ export function mapBackendEvent(ev) {
     paymentQrCode: ev.paymentQrCode || null,
     paymentCollectionMode: ev.paymentCollectionMode || 'manual_upi',
     formConfiguration: ev.formConfiguration || {},
-    organizer: ev.createdBy?.name || ev.organizingDepartment || ev.organizer || 'Faculty Organizer',
+    organizer: ev.createdBy?.name || ev.organizingDepartment || ev.organizer || 'Event Organiser',
     organizerEmail: ev.createdBy?.email || ev.contactEmail || '',
     banner: ev.banner?.url || ev.banner || '',
     rules: ev.rules || [],
@@ -417,7 +417,7 @@ export default function StudentDashboard({
           isMealDistributionEnabled: ev.isMealDistributionEnabled !== false,
           foodSlots: Array.isArray(ev.foodSlots) ? ev.foodSlots : [],
           delegatedRole: 'Student Coordinator',
-          appointedBy: ev.createdBy?.name || 'Faculty Convener',
+          appointedBy: ev.createdBy?.name || 'Event Organiser',
           appointedAt: ev.startDate || new Date().toISOString().split('T')[0],
         }));
       }
@@ -807,7 +807,7 @@ export default function StudentDashboard({
             isMealDistributionEnabled: ev.isMealDistributionEnabled !== false,
             foodSlots: Array.isArray(ev.foodSlots) ? ev.foodSlots : [],
             delegatedRole: 'Student Coordinator',
-            appointedBy: ev.createdBy?.name || 'Faculty Convener',
+            appointedBy: ev.createdBy?.name || 'Event Organiser',
             appointedAt: ev.startDate || new Date().toISOString().split('T')[0],
           };
           if (idx >= 0) {
@@ -1764,7 +1764,7 @@ export default function StudentDashboard({
                   </div>
                   <h3 className="text-base font-bold text-slate-800">No Events Published Yet</h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                    Faculty organizers have not published any campus events yet. When events are created in the backend, they will appear here live!
+                    Event organisers have not published any campus events yet. When events are created in the backend, they will appear here live!
                   </p>
                 </div>
               ) : (
@@ -2446,10 +2446,10 @@ export default function StudentDashboard({
                           ) : (
                             <span
                               className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5 whitespace-nowrap"
-                              title="Only faculty in-charge can grant PPT review access"
+                              title="Only the organiser in-charge can grant PPT review access"
                             >
                               <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                              <span>PPT Review: Faculty Only</span>
+                              <span>PPT Review: Organiser Only</span>
                             </span>
                           )
                         )}

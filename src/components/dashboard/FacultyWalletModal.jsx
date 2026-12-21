@@ -61,7 +61,7 @@ export default function FacultyWalletModal({
         orderId: order.orderId,
         amountPaise: order.amountPaise,
         currency: order.currency || 'INR',
-        name: 'EventHub Faculty Wallet',
+        name: 'EventHub Organiser Wallet',
         description: `Wallet Recharge of ₹${num}`,
         prefill: order.prefill || {},
         notes: { type: 'wallet_recharge' },
@@ -104,7 +104,7 @@ export default function FacultyWalletModal({
               <Wallet className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Faculty EventHub Wallet</h2>
+              <h2 className="text-base font-bold text-slate-900">Organiser EventHub Wallet</h2>
               <p className="text-xs text-slate-500">
                 Manage your EventHub Wallet &amp; recharge balance
               </p>

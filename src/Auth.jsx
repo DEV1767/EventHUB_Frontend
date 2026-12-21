@@ -343,10 +343,10 @@ export default function Auth({
   const [customDepartment, setCustomDepartment] = useState('');
   const [registerPassword, setRegisterPassword] = useState('');
   const [showRegisterPassword, setShowRegisterPassword] = useState(false);
-  const [role, setRole] = useState(() => (allowFacultySignup ? 'faculty' : 'student')); // 'student' | 'faculty'
+  const [role, setRole] = useState(() => (allowFacultySignup ? 'organiser' : 'student')); // 'student' | 'organiser'
 
   useEffect(() => {
-    setRole(allowFacultySignup ? 'faculty' : 'student');
+    setRole(allowFacultySignup ? 'organiser' : 'student');
   }, [allowFacultySignup]);
   const [idNumber, setIdNumber] = useState('');
   const [idProofFile, setIdProofFile] = useState(null);
@@ -626,7 +626,7 @@ export default function Auth({
       const backendUser = response?.data?.user;
       const isFacultyLogin =
         ['organiser', 'faculty'].includes(backendUser?.role) ||
-        loginEmail.toLowerCase().includes('faculty') ||
+        loginEmail.toLowerCase().includes('organiser') || loginEmail.toLowerCase().includes('faculty') ||
         loginEmail.toLowerCase().includes('prof');
 
       const loggedUser = backendUser || {
@@ -695,16 +695,16 @@ export default function Auth({
     }
 
     if (!role) {
-      errors.role = 'Please select your role (Student or Faculty)';
+      errors.role = 'Please select your role (Student or Organiser)';
     }
 
     // Role-specific validation: Faculty requires employee ID & proof; Student does NOT
-    if (role === 'faculty') {
+    if (['organiser', 'faculty'].includes(role)) {
       if (!idNumber.trim()) {
-        errors.idNumber = 'Faculty Employee ID is required';
+        errors.idNumber = 'Organiser Employee ID is required';
       }
       if (!idProofFile) {
-        errors.idProof = 'Valid Faculty ID proof is required';
+        errors.idProof = 'Valid Organiser ID proof is required';
       }
     }
 
@@ -1039,7 +1039,7 @@ export default function Auth({
                     onClick={() => setIsLoginView(false)}
                     className="font-bold text-[#FF6B00] hover:text-[#EA5E00] hover:underline focus:outline-none transition-colors cursor-pointer"
                   >
-                    {allowFacultySignup ? 'Create Faculty Account' : 'Create Student Account'}
+                    {allowFacultySignup ? 'Create Organiser Account' : 'Create Student Account'}
                   </button>
                 </p>
               </div>
@@ -1078,11 +1078,11 @@ export default function Auth({
               {/* Title */}
               <div className="mb-5">
                 <h1 className="text-[28px] sm:text-[32px] font-bold text-[#111827] tracking-tight leading-tight">
-                  {allowFacultySignup ? 'Create Faculty Account' : 'Create Student Account'}
+                  {allowFacultySignup ? 'Create Organiser Account' : 'Create Student Account'}
                 </h1>
                 <p className="text-[13px] text-[#6B7280] mt-1 leading-snug">
                   {allowFacultySignup
-                    ? 'Register as Faculty / Event Organizer to publish and manage campus events.'
+                    ? 'Register as an Event Organiser to publish and manage campus events.'
                     : <>Sign up for <span className="font-bold text-[#111827]">EventHub</span> as a student to explore events and passes.</>}
                 </p>
               </div>
@@ -1124,7 +1124,7 @@ export default function Auth({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-[#4B5563]">
-                      {allowFacultySignup ? 'Faculty / Institutional Email' : 'College / Student Email'}
+                      {allowFacultySignup ? 'Organiser / Institutional Email' : 'College / Student Email'}
                     </label>
                     {isEmailVerified && (
                       <span className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
@@ -1157,7 +1157,7 @@ export default function Auth({
                           });
                         }
                       }}
-                      placeholder={allowFacultySignup ? 'e.g., faculty@college.edu' : 'e.g., student@college.edu'}
+                      placeholder={allowFacultySignup ? 'e.g., organiser@college.edu' : 'e.g., student@college.edu'}
                       className={`w-full h-11 pl-3.5 pr-24 rounded-xl text-sm ${isEmailVerified
                         ? 'bg-emerald-50/50 border-emerald-300 text-gray-800'
                         : 'bg-white border-[#E5E7EB]'
@@ -1463,24 +1463,24 @@ export default function Auth({
                       <Briefcase className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-gray-900">Faculty / Organizer Account</div>
+                      <div className="text-xs font-bold text-gray-900">Organiser Account</div>
                       <div className="text-[11px] text-gray-600">Dedicated event host &amp; convener registration</div>
                     </div>
                   </div>
                 )}
 
-                {/* Faculty Mode: Requires Faculty Employee ID & ID Card Upload Dropzone */}
-                {allowFacultySignup && role === 'faculty' && (
+                {/* Faculty Mode: Requires Organiser Employee ID & ID Card Upload Dropzone */}
+                {allowFacultySignup && ['organiser', 'faculty'].includes(role) && (
                   <div className="p-3.5 rounded-2xl bg-orange-50/40 border border-orange-200/80 space-y-3 shadow-xs animate-view-fade">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#FF6B00]">
                       <Briefcase className="w-3.5 h-3.5" />
-                      <span>Faculty Verification Credentials</span>
+                      <span>Organiser Verification Credentials</span>
                     </div>
 
-                    {/* Faculty Employee ID */}
+                    {/* Organiser Employee ID */}
                     <div>
                       <label className="block text-xs font-semibold text-gray-800 mb-1">
-                        Faculty Employee ID
+                        Organiser Employee ID
                       </label>
                       <input
                         type="text"
@@ -1513,7 +1513,7 @@ export default function Auth({
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="block text-xs font-semibold text-gray-800">
-                          Upload Valid Faculty ID Proof
+                          Upload Valid Organiser ID Proof
                         </label>
                         <span className="text-[10px] text-gray-400 font-medium">JPG, PNG, PDF</span>
                       </div>
@@ -1540,7 +1540,7 @@ export default function Auth({
                             <UploadCloud className="w-4 h-4 stroke-[2.2]" />
                           </div>
                           <span className="text-xs font-semibold text-gray-700 group-hover:text-[#FF6B00] text-center">
-                            Upload Faculty ID Card (JPG, PNG, PDF)
+                            Upload Organiser ID Card (JPG, PNG, PDF)
                           </span>
                           <span className="text-[10px] text-gray-400 mt-0.5">
                             Drag & drop or click to choose file

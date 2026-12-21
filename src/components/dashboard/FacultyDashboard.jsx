@@ -105,9 +105,9 @@ export default function FacultyDashboard({
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-slate-900 tracking-tight">Restricted Faculty Portal</h2>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">Restricted Organiser Portal</h2>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              This dashboard is for verified faculty members. You are currently logged in with a student account ({user?.email || 'Student Account'}).
+              This dashboard is for verified event organisers. You are currently logged in with a student account ({user?.email || 'Student Account'}).
             </p>
           </div>
           <button
@@ -209,11 +209,11 @@ export default function FacultyDashboard({
   // Faculty User Profile
   const rawEmpId = user?.idNumber || user?.employeeId || '';
   const isEmpPhone = /^[+]?[0-9]{10,15}$/.test(String(rawEmpId).trim());
-  const sanitizedEmpId = !isEmpPhone && rawEmpId ? rawEmpId : 'Faculty Organizer';
+  const sanitizedEmpId = !isEmpPhone && rawEmpId ? rawEmpId : 'Event Organiser';
 
   const faculty = {
     name: currentName,
-    email: user?.email || 'faculty@college.edu',
+    email: user?.email || 'organiser@college.edu',
     department: user?.department || 'Artificial Intelligence & Machine Learning',
     collegename: (user?.collegename || 'Campus Portal').toUpperCase(),
     employeeId: sanitizedEmpId,
@@ -996,7 +996,7 @@ export default function FacultyDashboard({
                   EventHub
                 </span>
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#FF6B00] font-bold">
-                  Faculty Portal
+                  Organiser Portal
                 </span>
               </div>
             </div>
@@ -3181,7 +3181,7 @@ export default function FacultyDashboard({
                 events={events}
                 selectedEventId={agentSelectedEventId || events[0]?._id || events[0]?.id || ''}
                 onSelectEventId={(id) => setAgentSelectedEventId(id)}
-                userRole="faculty"
+                userRole="organiser"
                 userName={faculty.name}
                 onOpenScanner={() => setFacultyScannerOpen(true)}
               />
@@ -3241,7 +3241,7 @@ export default function FacultyDashboard({
                             type="text"
                             value={nameInput}
                             onChange={(e) => setNameInput(e.target.value)}
-                            placeholder="Enter full faculty name"
+                            placeholder="Enter full organiser name"
                             className="px-3 py-1.5 rounded-lg border border-[#FF6B00] text-lg font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 shadow-xs"
                             autoFocus
                           />
@@ -3336,7 +3336,7 @@ export default function FacultyDashboard({
                     <p className="text-lg font-bold text-slate-900 mt-0.5 font-mono">{teams.length} Verified Rosters</p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Faculty Email</p>
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Organiser Email</p>
                     <p className="text-xs font-bold text-slate-800 font-mono mt-1.5 truncate">{faculty.email}</p>
                   </div>
                 </div>
@@ -3687,7 +3687,7 @@ export default function FacultyDashboard({
           isOpen={Boolean(previewEvent)}
           onClose={() => setPreviewEvent(null)}
           event={previewEvent}
-          student={{ name: faculty.name, usn: faculty.employeeId, department: faculty.department, role: 'faculty' }}
+          student={{ name: faculty.name, usn: faculty.employeeId, department: faculty.department, role: 'organiser' }}
           isFacultyView
           actionLabel="Edit Event"
           onRegister={() => {

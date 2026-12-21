@@ -47,7 +47,7 @@ const FOUNDERS_AND_TEAM = [
     role: 'Testing & Documentation',
     college: 'JNNCE · Dept. of AI & ML',
     focus: 'QA Testing, Validation & Documentation',
-    bio: 'Led end-to-end testing, validated registration, payment & check-in workflows across student and faculty portals, and prepared complete mini project documentation.',
+    bio: 'Led end-to-end testing, validated registration, payment & check-in workflows across student and organiser portals, and prepared complete mini project documentation.',
     linkedinUrl:
       'https://www.linkedin.com/in/mahesh-yadav-25b5443a3?utm_source=share_via&utm_content=profile&utm_medium=member_android',
     portfolioUrl: '',
@@ -132,20 +132,20 @@ const LEGAL_PAGES = {
     badge: 'Platform Terms',
     title: 'Terms & Conditions',
     updated: 'Last updated: December 2026',
-    subtitle: 'Clear guidelines for students, faculty organizers, and event coordinators using EventHub.',
+    subtitle: 'Clear guidelines for students, event organisers, and coordinators using EventHub.',
     icon: FileText,
     sections: [
       {
         heading: '1. Platform Usage & Eligibility',
         paragraphs: [
-          'EventHub is designed for verified college students, faculty organizers, and authorized student coordinators managing or participating in campus events, hackathons, workshops, and competitions.',
+          'EventHub is designed for verified college students, event organisers, and authorized student coordinators managing or participating in campus events, hackathons, workshops, and competitions.',
           'By creating an account or registering a team, you agree to provide accurate identity details including your real name, valid college email address, USN/ID number, and genuine college ID proof where required.',
         ],
       },
       {
         heading: '2. Event Listings & Organizer Responsibility',
         paragraphs: [
-          'All event schedules, rules, prize structures, eligibility criteria, and fee amounts are published directly by the organizing faculty member or campus department.',
+          'All event schedules, rules, prize structures, eligibility criteria, and fee amounts are published directly by the event organiser or campus department.',
           'Event organizers are responsible for verifying manual UPI payment proofs, reviewing submitted PPT decks, publishing accurate announcements, and honoring announced prize distributions and rules.',
         ],
       },
@@ -159,7 +159,7 @@ const LEGAL_PAGES = {
       {
         heading: '4. AI Assistant & Announcements',
         paragraphs: [
-          'EventHub provides an automated event Q&A assistant synced with rulebook documents and organizer updates. In case of any discrepancy, official announcements issued by the faculty organizer take precedence.',
+          'EventHub provides an automated event Q&A assistant synced with rulebook documents and organizer updates. In case of any discrepancy, official announcements issued by the event organiser take precedence.',
         ],
       },
     ],
@@ -168,7 +168,7 @@ const LEGAL_PAGES = {
     badge: 'Data & Privacy',
     title: 'Privacy Policy',
     updated: 'Last updated: December 2026',
-    subtitle: 'How EventHub collects, protects, and uses student, coordinator, and faculty organizer information.',
+    subtitle: 'How EventHub collects, protects, and uses student, coordinator, and organiser information.',
     icon: ShieldCheck,
     sections: [
       {
@@ -182,20 +182,20 @@ const LEGAL_PAGES = {
         heading: '2. How We Use Your Data',
         paragraphs: [
           'Your data is used strictly to verify student identity, confirm registration payments, generate digital gate and meal QR passes, send OTP verification and shortlist emails, and let event organizers manage rosters smoothly.',
-          'We never sell, rent, or trade student, coordinator, or faculty personal information to third-party advertisers.',
+          'We never sell, rent, or trade student, coordinator, or organiser personal information to third-party advertisers.',
         ],
       },
       {
         heading: '3. Access Control & Security',
         paragraphs: [
-          'Event rosters, payment proofs, and uploaded IDs are accessible only to the organizing faculty, explicitly assigned coordinators for that event, and authorized platform administrators.',
+          'Event rosters, payment proofs, and uploaded IDs are accessible only to the event organiser, explicitly assigned coordinators for that event, and authorized platform administrators.',
           'Sensitive payout bank details (when collected for prize winners) are encrypted before storage, and only masked summaries are displayed in regular views.',
         ],
       },
       {
         heading: '4. Account Updates & Removal',
         paragraphs: [
-          'Students and faculty can update their profile details and reset passwords directly inside their dashboard at any time. To request data removal after an event concludes, contact your campus faculty organizer or EventHub support.',
+          'Students and organisers can update their profile details and reset passwords directly inside their dashboard at any time. To request data removal after an event concludes, contact your campus event organiser or EventHub support.',
         ],
       },
     ],
@@ -210,7 +210,7 @@ const LEGAL_PAGES = {
       {
         heading: '1. Direct UPI QR Payments to Organizers',
         paragraphs: [
-          'Student registration fees and post-shortlist participation fees are paid directly to the host department or faculty organizer via their uploaded Payment QR Code and official UPI ID.',
+          'Student registration fees and post-shortlist participation fees are paid directly to the host department or event organiser via their uploaded Payment QR Code and official UPI ID.',
           'Because payments go straight to the organizer account, EventHub does not hold student registration fees in escrow.',
         ],
       },
@@ -229,7 +229,7 @@ const LEGAL_PAGES = {
       {
         heading: '4. Cancellations & Refunds',
         paragraphs: [
-          'Refund eligibility for accidental duplicate transfers, cancelled events, or rejected entries is managed directly by the host college or faculty organizer according to their event rules. Keep your transaction ID and screenshot handy when contacting the organizer.',
+          'Refund eligibility for accidental duplicate transfers, cancelled events, or rejected entries is managed directly by the host college or event organiser according to their event rules. Keep your transaction ID and screenshot handy when contacting the organizer.',
         ],
       },
     ],
@@ -327,7 +327,7 @@ export default function InfoLegalPage({
                 </h1>
 
                 <p className="text-sm sm:text-base text-[#4B5563] leading-relaxed">
-                  We started EventHub as our college mini project with friends after seeing the same chaos at every campus hackathon and workshop: messy registration forms, payment screenshots scattered across WhatsApp chats, and slow paper check-ins at venue gates and food counters. What began in our college lab grew into one unified platform where faculty, coordinators, and students manage every stage effortlessly.
+                  We started EventHub as our college mini project with friends after seeing the same chaos at every campus hackathon and workshop: messy registration forms, payment screenshots scattered across WhatsApp chats, and slow paper check-ins at venue gates and food counters. What began in our college lab grew into one unified platform where organisers, coordinators, and students manage every stage effortlessly.
                 </p>
               </div>
 
@@ -336,7 +336,7 @@ export default function InfoLegalPage({
                 {[
                   {
                     icon: Building2,
-                    title: 'For Faculty Organizers',
+                    title: 'For Event Organisers',
                     desc: 'Launch events with direct UPI QR collection, PPT shortlisting, budget tracking, and clean downloadable rosters.',
                   },
                   {

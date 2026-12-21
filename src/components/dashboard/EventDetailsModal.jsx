@@ -129,7 +129,7 @@ export default function EventDetailsModal({
     ev.createdBy?.name ||
     ev.organizingDepartment ||
     ev.organizer ||
-    'Faculty Organizing Committee';
+    'Organising Committee';
   const organizerEmail = ev.createdBy?.email || ev.contactEmail || '';
   const organizerPhone = ev.contactPhone || '';
 
@@ -647,7 +647,7 @@ export default function EventDetailsModal({
                       <span>Project Submission Required (Google Drive Link Only)</span>
                     </div>
                     <p className="text-xs text-slate-700 break-words [overflow-wrap:anywhere] whitespace-pre-line">
-                      {ev.submissionSettings.facultyNote ||
+                      {ev.submissionSettings.organiserNote || ev.submissionSettings.facultyNote ||
                         'Google Drive presentation link must be submitted by team lead.'}
                     </p>
                     <p className="text-[11px] font-mono text-slate-500">
@@ -830,7 +830,7 @@ export default function EventDetailsModal({
                 <span>View Registration</span>
               </button>
             ) : !hideRegister && onRegister ? (
-              !(isFacultyView || ['faculty', 'admin'].includes(student?.role)) &&
+              !(isFacultyView || ['organiser', 'faculty', 'admin'].includes(student?.role)) &&
               !actionLabel &&
               isEventRegistrationClosed(ev) ? (
                 <button
@@ -851,7 +851,7 @@ export default function EventDetailsModal({
                 >
                   <span>
                     {actionLabel ||
-                      (isFacultyView || ['faculty', 'admin'].includes(student?.role)
+                      (isFacultyView || ['organiser', 'faculty', 'admin'].includes(student?.role)
                         ? 'Edit Event'
                         : isTeam
                           ? 'Register Team'

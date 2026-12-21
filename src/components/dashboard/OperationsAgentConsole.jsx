@@ -345,7 +345,7 @@ function getSmartOperationalResponse(queryText, activeEvent) {
         `• **Registration Fee:** **${feeStr}**\n` +
         `• **Payment Mode:** Campus UPI / Online Gateway\n` +
         `• **Receipt Verification:** Instant confirmation upon successful transaction.\n\n` +
-        `Contact your faculty coordinator if you require payment support.`,
+        `Contact your event organiser if you require payment support.`,
       toolUsed: 'Payment Desk'
     };
   }
@@ -363,8 +363,8 @@ export default function OperationsAgentConsole({
   events = [],
   selectedEventId = '',
   onSelectEventId = null,
-  userRole = 'faculty',
-  userName = 'Faculty In-Charge',
+  userRole = 'organiser',
+  userName = 'Organiser In-Charge',
   isModal = false,
   onOpenScanner = null,
 }) {
@@ -395,8 +395,8 @@ export default function OperationsAgentConsole({
       id: 'welcome-msg',
       sender: 'agent',
       text: activeEvent
-        ? `Hello ${userName || 'Faculty In-Charge'}! How can I help with **${evTitle}** today?`
-        : `Hello ${userName || 'Faculty In-Charge'}! How can I assist you with event operations today?`,
+        ? `Hello ${userName || 'Organiser In-Charge'}! How can I help with **${evTitle}** today?`
+        : `Hello ${userName || 'Organiser In-Charge'}! How can I assist you with event operations today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     }
   ]);

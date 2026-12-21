@@ -21,7 +21,7 @@ const LEFT_NODES = [
   },
   {
     id: 'faculty',
-    title: 'Faculty Command',
+    title: 'Organiser Command',
     subtitle: 'Rulebook & Budget',
     icon: ShieldCheck,
     badgeBg: 'bg-[#F97316]',
@@ -66,7 +66,7 @@ const INITIAL_MESSAGES = [
     initials: 'DR',
     avatarBg: 'bg-amber-100 text-amber-700',
     user: 'dr.sharma',
-    tag: 'FACULTY',
+    tag: 'ORGANISER',
     tagStyle: 'bg-amber-50 text-amber-700',
     text: 'Uploaded official rulebook PDF to EventHub AI',
   },
