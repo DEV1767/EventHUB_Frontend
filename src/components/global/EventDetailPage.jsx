@@ -446,7 +446,7 @@ export default function EventDetailPage({
                   )}
                   {ev.rulebookDocument?.url && (
                     <a
-                      href={getRulebookDownloadUrl(ev.rulebookDocument.url)}
+                      href={getRulebookDownloadUrl(ev.rulebookDocument.url, ev._id || ev.id)}
                       target="_blank"
                       rel="noreferrer"
                       download

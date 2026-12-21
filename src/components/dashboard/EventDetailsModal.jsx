@@ -527,7 +527,10 @@ export default function EventDetailsModal({
                     </div>
                   </div>
                   <a
-                    href={getRulebookDownloadUrl(ev.rulebookDocument?.url || ev.raw?.rulebookDocument?.url)}
+                    href={getRulebookDownloadUrl(
+                      ev.rulebookDocument?.url || ev.raw?.rulebookDocument?.url,
+                      ev.id || ev._id || ev.raw?._id
+                    )}
                     target="_blank"
                     rel="noreferrer"
                     download

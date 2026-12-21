@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import { createEventApi, fetchEventById, updateEventApi } from '../../api/events';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
+import { getRulebookDownloadUrl } from '../../utils/safeUrl';
 
 const parseBoolFlag = (val, fallback) => {
   if (val === undefined || val === null) return fallback;
@@ -2679,7 +2680,10 @@ export default function EventFormBuilderModal({
                   {!rulebookFile && !removeRulebookDoc && existingRulebookDoc?.url && (
                     <div className="flex items-center gap-2">
                       <a
-                        href={existingRulebookDoc.url}
+                        href={getRulebookDownloadUrl(
+                          existingRulebookDoc.url,
+                          initialEvent?._id || initialEvent?.id
+                        )}
                         target="_blank"
                         rel="noreferrer"
                         className="px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold flex items-center gap-1"

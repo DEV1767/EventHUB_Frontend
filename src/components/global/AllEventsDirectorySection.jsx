@@ -320,7 +320,7 @@ export default function AllEventsDirectorySection({
                 : `Individual (${evt.maxParticipants || 100} Seats)`;
 
               const bannerSrc = evt.banner?.url || (typeof evt.banner === 'string' ? evt.banner : '');
-              const rulebookUrl = getRulebookDownloadUrl(evt.rulebookDocument?.url);
+              const rulebookUrl = getRulebookDownloadUrl(evt.rulebookDocument?.url, eventId);
               return (
                 <div
                   key={eventId}
