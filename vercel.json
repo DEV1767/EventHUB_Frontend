@@ -23,6 +23,28 @@
   ],
   "rewrites": [
     {
+      "source": "/host",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(whatsapp|facebookexternalhit|twitterbot|telegrambot|discordbot|linkedinbot|slackbot).*"
+        }
+      ],
+      "destination": "https://eventhub-lb.eventhub-campus.workers.dev/api/v1/public/host-preview"
+    },
+    {
+      "source": "/host/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(whatsapp|facebookexternalhit|twitterbot|telegrambot|discordbot|linkedinbot|slackbot).*"
+        }
+      ],
+      "destination": "https://eventhub-lb.eventhub-campus.workers.dev/api/v1/public/host-preview"
+    },
+    {
       "source": "/events/:eventId",
       "has": [
         {
