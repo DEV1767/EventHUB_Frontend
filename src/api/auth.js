@@ -169,6 +169,29 @@ export async function registerUser(userData) {
 }
 
 /**
+ * Register a new organiser (/api/v1/users/register-organiser) with Employee ID & ID proof
+ */
+export async function registerOrganiser(userData) {
+  const formData = new FormData();
+  formData.append('name', userData.name?.trim() || '');
+  formData.append('email', userData.email?.trim().toLowerCase() || '');
+  formData.append('phonenumber', userData.phonenumber?.trim() || '');
+  formData.append('collegename', userData.collegename?.trim() || '');
+  formData.append('department', userData.department?.trim() || '');
+  formData.append('password', userData.password || '');
+  formData.append('employeeId', userData.employeeId?.trim() || '');
+  formData.append('otp', String(userData.otp || '').trim());
+  if (userData.idProof) {
+    formData.append('idProof', userData.idProof);
+  }
+
+  return safeFetch(`${BASE_URL}/register-organiser`, {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+/**
  * Log in an existing user (/api/v1/users/login)
  */
 export async function loginUser(credentials) {

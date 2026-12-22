@@ -6,6 +6,7 @@ import {
   sendOtp,
   verifyOtp,
   registerUser,
+  registerOrganiser,
   loginUser,
   sendPasswordResetOtpApi,
   resetPasswordWithOtpApi,
@@ -729,7 +730,15 @@ export default function Auth({
         otp: otpCode,
       };
 
-      await registerUser(payload);
+      if (allowFacultySignup) {
+        await registerOrganiser({
+          ...payload,
+          employeeId: idNumber.trim(),
+          idProof: idProofFile,
+        });
+      } else {
+        await registerUser(payload);
+      }
 
       const successMsg = `Account created successfully for ${fullName.trim()}! Switching to login...`;
       setRegisterSuccess(successMsg);
