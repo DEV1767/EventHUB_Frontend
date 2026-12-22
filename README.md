@@ -69,8 +69,8 @@ npm run build
    - Value: `https://eventhub-47wh.onrender.com` (also used as the default production fallback)
 
 2. **Backend Environment Settings (on Express host):**
-   - Set `CORS_ORIGIN=https://eventhub-eight-delta.vercel.app`
-   - Set `FRONTEND_URL=https://eventhub-eight-delta.vercel.app`
+   - Set `CORS_ORIGIN=https://eventhub--web.vercel.app`
+   - Set `FRONTEND_URL=https://eventhub--web.vercel.app`
    - Set `NODE_ENV=production` (enables `SameSite=None; Secure` cross-origin auth cookies)
 
 3. **Deploy via Vercel CLI or Git import:**
