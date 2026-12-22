@@ -726,7 +726,6 @@ export default function Auth({
         collegename: collegeName.trim(),
         department: deptValue,
         password: registerPassword,
-        role: role,
         otp: otpCode,
       };
 

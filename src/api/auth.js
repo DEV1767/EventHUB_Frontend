@@ -156,7 +156,6 @@ export async function registerUser(userData) {
     collegename: userData.collegename?.trim(),
     department: userData.department?.trim() || '',
     password: userData.password,
-    role: userData.role || 'student',
     otp: String(userData.otp || '').trim(),
   };
 
