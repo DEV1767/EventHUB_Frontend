@@ -620,8 +620,14 @@ export default function EventFormBuilderModal({
     ];
   });
 
+  const [budgetHydrated, setBudgetHydrated] = useState(() =>
+    !isEditMode || (initialEvent?.budget !== undefined && initialEvent?.budget !== null)
+  );
+  const [budgetDirty, setBudgetDirty] = useState(false);
+
   const handleBudgetCategoryChange = (index, value) => {
     const num = Math.max(0, Number(value) || 0);
+    setBudgetDirty(true);
     setBudgetCategories((prev) => {
       const copy = [...prev];
       copy[index] = { ...copy[index], allocated: num };
@@ -776,12 +782,24 @@ export default function EventFormBuilderModal({
 
   useEffect(() => {
     const editId = initialEvent?._id || initialEvent?.id;
-    if (!isEditMode || !editId || initialEvent?.formConfiguration !== undefined) return;
+    if (!isEditMode || !editId || (initialEvent?.formConfiguration !== undefined && budgetHydrated)) return;
     let active = true;
     fetchEventById(editId)
       .then((res) => {
         const fresh = res?.data;
         if (!active || !fresh) return;
+        if (fresh.budget && typeof fresh.budget === 'object') {
+          setTotalEventBudget((prev) => (budgetDirty ? prev : Number(fresh.budget.totalAllocated ?? 0)));
+          if (!budgetDirty && Array.isArray(fresh.budget.categories) && fresh.budget.categories.length > 0) {
+            setBudgetCategories(
+              fresh.budget.categories.map((c) => ({
+                name: c.name,
+                allocated: Number(c.allocatedAmount ?? c.allocated ?? 0),
+              }))
+            );
+          }
+          setBudgetHydrated(true);
+        }
         if (fresh.formConfiguration) {
           setRequireUsn(parseBoolFlag(fresh.formConfiguration.requireUsn, true));
           setRequirePhone(parseBoolFlag(fresh.formConfiguration.requirePhone, true));
@@ -1071,22 +1089,27 @@ export default function EventFormBuilderModal({
         collectWinnerBankDetails: totalPrizePool > 0 ? Boolean(collectWinnerBankDetails) : false,
         rules,
         termsAndConditions: termsAndConditions.trim(),
-        budget: {
-          totalAllocated: numBudget,
-          totalSpent: isEditMode ? Number(initialEvent?.budget?.totalSpent || 0) : 0,
-          categories: budgetCategories
-            .filter((c) => (c.allocated || 0) > 0)
-            .map((c) => {
-              const existingCat = isEditMode
-                ? (initialEvent?.budget?.categories || []).find((ec) => ec.name === c.name)
-                : null;
-              return {
-                name: c.name,
-                allocatedAmount: Number(c.allocated) || 0,
-                spentAmount: Number(existingCat?.spentAmount ?? existingCat?.spent ?? 0) || 0,
-              };
-            }),
-        },
+        ...(!isEditMode || budgetDirty
+          ? {
+              budget: {
+                totalAllocated: numBudget,
+                totalSpent: isEditMode ? Number(initialEvent?.budget?.totalSpent || 0) : 0,
+                categories: budgetCategories
+                  .filter((c) => (c.allocated || 0) > 0)
+                  .map((c) => {
+                    const existingCat = isEditMode
+                      ? (initialEvent?.budget?.categories || []).find((ec) => ec.name === c.name)
+                      : null;
+                    return {
+                      name: c.name,
+                      allocatedAmount: Number(c.allocated) || 0,
+                      spentAmount: Number(existingCat?.spentAmount ?? existingCat?.spent ?? 0) || 0,
+                    };
+                  }),
+              },
+              ...(isEditMode && budgetDirty ? { budgetDirty: 'true' } : {}),
+            }
+          : {}),
         submissionSettings: {
           isRequired: Boolean(requireSubmissionDoc),
           submissionMode: 'drive_only',
@@ -2929,7 +2952,10 @@ export default function EventFormBuilderModal({
                         min="0"
                         step="500"
                         value={totalEventBudget || ''}
-                        onChange={(e) => setTotalEventBudget(Math.max(0, Number(e.target.value) || 0))}
+                        onChange={(e) => {
+                          setBudgetDirty(true);
+                          setTotalEventBudget(Math.max(0, Number(e.target.value) || 0));
+                        }}
                         placeholder="e.g. 50000 (Enter 0 if zero-budget event)"
                         className="w-full pl-8 pr-3.5 py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00] shadow-2xs"
                       />
