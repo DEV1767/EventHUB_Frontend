@@ -20,7 +20,7 @@ import {
   ChevronDown,
   Radio
 } from 'lucide-react';
-import { queryStudentRagApi } from '../../api/ai';
+import { queryStudentRagApi, queryStudentRagStreamApi } from '../../api/ai';
 import {
   AiThinkingBubble,
   AI_STATUS_MESSAGES,
@@ -475,6 +475,55 @@ export default function StudentRagChat({
         }
       }
 
+      // 0. Instant local small-talk streaming (0ms network wait, 0 LLM tokens, saves rate-limit quota)
+      const qNorm = queryText.toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const scopeLabel = targetEvent?.title ? ` for ${targetEvent.title}` : '';
+      let instantSmallTalk = '';
+      if (/^(h+i+|h+e+y+|h+e+l+o+|h+l+o+|hola|namaste|sup|yo|good\s*(morning|afternoon|evening|night)|gm|ge|gn)(\s+(there|assistant|bot|ai|bro|sir|mam|maam|team))?$/.test(qNorm)) {
+        instantSmallTalk = `Hi! I'm your EventHub Assistant${scopeLabel}. Ask me anything about the schedule, venue, gate entry, rules, registration fee, prizes, or deadlines!`;
+      } else if (/^(?:(?:ok|okay|okk+|yes|yeah|yep|sure|alright|got\s+it|cool|nice|great|awesome)\s+)?(?:thanks?|thank\s+(?:you|u)|thx|tysm|ty)|^(?:ok|okay|okk+|got\s+it|cool|nice|great|awesome|alright)$/.test(qNorm)) {
+        instantSmallTalk = `You're welcome! Let me know if you need any more details${scopeLabel}.`;
+      } else if (/^(?:(?:ok|okay|okk+|alright|sure|cool|nice|great|thanks?|thank\s+(?:you|u)|thx)\s+)*(?:bye+|good\s*bye|see\s+(?:you|u)(?:\s+soon|\s+later)?|cya|take\s+care)$/.test(qNorm)) {
+        instantSmallTalk = `Goodbye! Feel free to open this chat anytime if you have more questions${scopeLabel}.`;
+      }
+
+      if (instantSmallTalk) {
+        const msgId = `bot-${Date.now()}`;
+        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const words = instantSmallTalk.match(/\S+\s*/g) || [instantSmallTalk];
+        let acc = '';
+        setAiStatusText('');
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: msgId,
+            sender: 'bot',
+            text: '',
+            source: 'EventHub Assistant',
+            relatedEvent: targetEvent || null,
+            followUpSuggestions: [],
+            timestamp: nowTime,
+          },
+        ]);
+        for (let i = 0; i < words.length; i += 3) {
+          acc += words.slice(i, i + 3).join('');
+          const snapshot = acc;
+          setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, text: snapshot } : m)));
+          if (i + 3 < words.length) {
+            await new Promise((r) => setTimeout(r, 22));
+          }
+        }
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? { ...m, followUpSuggestions: buildLocalFollowUpSuggestions(queryText, targetEvent) }
+              : m
+          )
+        );
+        setIsTyping(false);
+        return;
+      }
+
       // 1. Always query live backend RAG (scoped to matched event or 'all' active campus events)
       const resolvedEventId = targetEvent?.id || targetEvent?._id;
       const ragTargetId =
@@ -484,33 +533,124 @@ export default function StudentRagChat({
 
       let rateLimitErr = null;
       let lastApiError = null;
+      let streamedMsgId = null;
+      let streamedAny = false;
+      const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
       try {
-        const res = await queryStudentRagApi(ragTargetId, queryText, threadId);
-        if (res?.data?.trafficNotice) {
+        const doneEvt = await queryStudentRagStreamApi(ragTargetId, queryText, threadId, {
+          onStatus: (nextStatus) => {
+            if (!streamedAny) {
+              setAiStatusText(nextStatus);
+            }
+          },
+          onDelta: (_chunk, fullText) => {
+            streamedAny = true;
+            setAiStatusText('');
+            if (!streamedMsgId) {
+              streamedMsgId = `bot-${Date.now()}`;
+              const createdId = streamedMsgId;
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: createdId,
+                  sender: 'bot',
+                  text: fullText,
+                  source: '',
+                  relatedEvent: targetEvent || (events.length === 1 ? events[0] : null),
+                  followUpSuggestions: [],
+                  timestamp: nowTime,
+                },
+              ]);
+            } else {
+              const targetId = streamedMsgId;
+              setMessages((prev) =>
+                prev.map((m) => (m.id === targetId ? { ...m, text: fullText } : m))
+              );
+            }
+          },
+        });
+
+        if (doneEvt?.trafficNotice) {
           setTrafficAlert({
             level: 'high',
-            message: res.data.trafficNotice.message || `High AI traffic (${res.data.trafficNotice.rpmUsed}/${res.data.trafficNotice.rpmLimit} req/min).`,
+            message: doneEvt.trafficNotice.message || `High AI traffic (${doneEvt.trafficNotice.rpmUsed}/${doneEvt.trafficNotice.rpmLimit} req/min).`,
           });
         } else {
           setTrafficAlert(null);
         }
-        const ans = res?.data?.answer || res?.answer;
-        if (ans) {
+
+        const finalText = doneEvt?.answer || '';
+        const finalFollowUps = Array.isArray(doneEvt?.followUpSuggestions)
+          ? doneEvt.followUpSuggestions
+          : buildLocalFollowUpSuggestions(queryText, targetEvent);
+
+        if (streamedMsgId) {
+          const targetId = streamedMsgId;
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === targetId
+                ? {
+                    ...m,
+                    text: finalText || m.text,
+                    source: doneEvt?.source || 'EventHub Live RAG',
+                    followUpSuggestions: finalFollowUps,
+                  }
+                : m
+            )
+          );
+          setIsTyping(false);
+          setAiStatusText('');
+          return;
+        }
+
+        if (finalText) {
           botResponse = {
-            text: ans,
-            source: res?.data?.source || 'EventHub Live RAG',
+            text: finalText,
+            source: doneEvt?.source || 'EventHub Live RAG',
             relatedEvent: targetEvent || (events.length === 1 ? events[0] : null),
-            followUpSuggestions: Array.isArray(res?.data?.followUpSuggestions)
-              ? res.data.followUpSuggestions
-              : buildLocalFollowUpSuggestions(queryText, targetEvent),
+            followUpSuggestions: finalFollowUps,
           };
         }
-      } catch (apiErr) {
-        lastApiError = apiErr;
-        if (apiErr?.statusCode === 429) {
-          rateLimitErr = apiErr;
+      } catch (streamErr) {
+        if (streamErr?.statusCode === 429) {
+          rateLimitErr = streamErr;
+        } else if (streamedMsgId) {
+          // Partial stream already displayed cleanly; stop without duplicating a fallback message
+          setIsTyping(false);
+          setAiStatusText('');
+          return;
         } else {
-          setAiStatusText(AI_STATUS_MESSAGES.fallback);
+          // Fallback to non-streaming JSON endpoint if SSE is unavailable
+          try {
+            const res = await queryStudentRagApi(ragTargetId, queryText, threadId);
+            if (res?.data?.trafficNotice) {
+              setTrafficAlert({
+                level: 'high',
+                message: res.data.trafficNotice.message || `High AI traffic (${res.data.trafficNotice.rpmUsed}/${res.data.trafficNotice.rpmLimit} req/min).`,
+              });
+            } else {
+              setTrafficAlert(null);
+            }
+            const ans = res?.data?.answer || res?.answer;
+            if (ans) {
+              botResponse = {
+                text: ans,
+                source: res?.data?.source || 'EventHub Live RAG',
+                relatedEvent: targetEvent || (events.length === 1 ? events[0] : null),
+                followUpSuggestions: Array.isArray(res?.data?.followUpSuggestions)
+                  ? res.data.followUpSuggestions
+                  : buildLocalFollowUpSuggestions(queryText, targetEvent),
+              };
+            }
+          } catch (apiErr) {
+            lastApiError = apiErr;
+            if (apiErr?.statusCode === 429) {
+              rateLimitErr = apiErr;
+            } else {
+              setAiStatusText(AI_STATUS_MESSAGES.fallback);
+            }
+          }
         }
       }
 
@@ -888,8 +1028,12 @@ export default function StudentRagChat({
                   );
                 })}
 
-                {/* Minimal Animated AI Thinking Indicator */}
-                {isTyping && <AiThinkingBubble statusText={aiStatusText} compact />}
+                {/* Gemini-style minimal changing text indicator (hidden as soon as first streamed token renders) */}
+                {isTyping && !messages[messages.length - 1]?.text?.length ? (
+                  <AiThinkingBubble variant="minimal" statusText={aiStatusText} />
+                ) : isTyping && messages[messages.length - 1]?.sender === 'user' ? (
+                  <AiThinkingBubble variant="minimal" statusText={aiStatusText} />
+                ) : null}
 
                 {!isTyping && ragError && (
                   <div className="flex items-start animate-view-fade">

@@ -7,6 +7,7 @@ import {
   LogOut,
   User
 } from 'lucide-react';
+import ThemeToggleButton from './ThemeToggleButton';
 
 export default function GlobalNavBar({
   user,
@@ -65,6 +66,7 @@ export default function GlobalNavBar({
 
         {/* Right: Auth / Dashboard Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 flex-shrink-0">
+          <ThemeToggleButton className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10" />
           {user ? (
             <>
               <div

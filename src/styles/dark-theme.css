@@ -1,0 +1,561 @@
+/* ============================================================================
+   EventHub — True OLED Black Dark Mode Theme
+   Palette:
+     Canvas BG:      #000000 (pure OLED black)
+     Hero BG:        #100804 -> #050505 -> #000000
+     Card Surface:   #0D0D0F
+     Elevated/Input: #16161A
+     Hover Surface:  #202026
+     Border Subtle:  #26262B
+     Border Strong:  #35353D
+     Border Accent:  rgba(255, 107, 0, 0.34)
+     Text Primary:   #FFFFFF
+     Text Secondary: #E4E4E7
+     Text Muted:     #C4C4CC
+     Text Soft:      #9CA3AF
+     Brand Orange:   #FF6B00 / #FF7A1A
+   Strictly scoped under html.dark so Light Mode is untouched.
+   ============================================================================ */
+
+html.dark {
+  color-scheme: dark;
+  background-color: #000000;
+}
+
+html.dark body {
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
+}
+
+/* Crisp OLED scrollbar */
+html.dark ::-webkit-scrollbar-thumb {
+  background: #33333A;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #4A4A54;
+}
+
+/* Native form controls */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not(.preserve-light-input):not(.preserve-light-surface *),
+html.dark select:not(.preserve-light-surface *),
+html.dark textarea:not(.preserve-light-surface *) {
+  color: #FFFFFF;
+  background-color: #16161A;
+  border-color: #2E2E35;
+}
+
+html.dark input.bg-transparent,
+html.dark textarea.bg-transparent {
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #7D7D87 !important;
+}
+
+html.dark input:focus:not(.preserve-light-surface *),
+html.dark select:focus:not(.preserve-light-surface *),
+html.dark textarea:focus:not(.preserve-light-surface *) {
+  border-color: #FF6B00;
+}
+
+html.dark select option {
+  background-color: #0D0D0F;
+  color: #FFFFFF;
+}
+
+/* Smooth theme transition on root surfaces */
+html.dark header>div,
+html.dark section,
+html.dark footer,
+html.dark main {
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* ---- Warm Cream / White Gradient Backgrounds -> True OLED Gradients ---- */
+html.dark [class*="from-[#FFF3E6]"]:not(.preserve-light-surface *),
+html.dark [class*="from-[#FFF4E8]"]:not(.preserve-light-surface *),
+html.dark [class*="from-[#FFF5EB]"]:not(.preserve-light-surface *),
+html.dark [class*="from-[#FFF6EC]"]:not(.preserve-light-surface *),
+html.dark [class*="from-[#FFF7ED]"]:not(.preserve-light-surface *),
+html.dark [class*="from-[#FFF8F0]"]:not(.preserve-light-surface *),
+html.dark [class*="from-[#FFF9F2]"]:not(.preserve-light-surface *),
+html.dark [class*="from-[#FFF9F3]"]:not(.preserve-light-surface *),
+html.dark [class*="from-[#FFFAF5]"]:not(.preserve-light-surface *),
+html.dark .from-white:not(.preserve-light-surface *),
+html.dark .from-orange-50:not(.preserve-light-surface *),
+html.dark [class*="from-orange-50/"]:not(.preserve-light-surface *),
+html.dark .from-amber-50:not(.preserve-light-surface *),
+html.dark [class*="from-amber-50/"]:not(.preserve-light-surface *) {
+  --tw-gradient-from: #0A0705 var(--tw-gradient-from-position) !important;
+  --tw-gradient-to: rgb(10 7 5 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+
+html.dark [class*="via-[#FFF3E6]"]:not(.preserve-light-surface *),
+html.dark [class*="via-[#FFF4E8]"]:not(.preserve-light-surface *),
+html.dark [class*="via-[#FFF5EB]"]:not(.preserve-light-surface *),
+html.dark [class*="via-[#FFF6EC]"]:not(.preserve-light-surface *),
+html.dark [class*="via-[#FFF7ED]"]:not(.preserve-light-surface *),
+html.dark [class*="via-[#FFF8F0]"]:not(.preserve-light-surface *),
+html.dark [class*="via-[#FFF9F2]"]:not(.preserve-light-surface *),
+html.dark [class*="via-[#FFF9F3]"]:not(.preserve-light-surface *),
+html.dark [class*="via-[#FFFAF5]"]:not(.preserve-light-surface *),
+html.dark .via-white:not(.preserve-light-surface *),
+html.dark .via-amber-50:not(.preserve-light-surface *),
+html.dark .via-slate-100:not(.preserve-light-surface *),
+html.dark .via-gray-200:not(.preserve-light-surface *) {
+  --tw-gradient-to: rgb(5 5 6 / 0) var(--tw-gradient-to-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), #050506 var(--tw-gradient-via-position), var(--tw-gradient-to) !important;
+}
+
+html.dark [class*="to-[#FFF3E6]"]:not(.preserve-light-surface *),
+html.dark [class*="to-[#FFF4E8]"]:not(.preserve-light-surface *),
+html.dark [class*="to-[#FFF5EB]"]:not(.preserve-light-surface *),
+html.dark [class*="to-[#FFF6EC]"]:not(.preserve-light-surface *),
+html.dark [class*="to-[#FFF7ED]"]:not(.preserve-light-surface *),
+html.dark [class*="to-[#FFFAF5]"]:not(.preserve-light-surface *),
+html.dark .to-white:not(.preserve-light-surface *),
+html.dark .to-orange-50:not(.preserve-light-surface *),
+html.dark [class*="to-orange-50/"]:not(.preserve-light-surface *),
+html.dark .to-amber-50:not(.preserve-light-surface *) {
+  --tw-gradient-to: #000000 var(--tw-gradient-to-position) !important;
+}
+
+html.dark [class*="from-[#FFF3E6]"][class*="via-[#FFF9F3]"] {
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(255, 107, 0, 0.14), transparent 36%),
+    linear-gradient(135deg, #100804 0%, #050506 55%, #000000 100%) !important;
+}
+
+/* ---- Neutral Light Surfaces -> True OLED Surfaces ---- */
+html.dark .bg-white:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class~="bg-[#FFFFFF]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-white/"]:not([class*="bg-white/1"]):not([class*="bg-white/2"]):not([class*="bg-white/3"]):not([class*="bg-white/4"]):not([class*="bg-white/5"]):not(.preserve-light-surface):not(.preserve-light-surface *) {
+  background-color: #0D0D0F !important;
+}
+
+/* Frosted OLED Navbar Pill */
+html.dark header>div[class~="bg-white/95"] {
+  background-color: rgba(10, 10, 12, 0.88) !important;
+  border-color: #26262B !important;
+  box-shadow: 0 20px 44px -16px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 107, 0, 0.22) !important;
+}
+
+html.dark [class~="bg-[#ECEEF2]"],
+html.dark [class~="bg-[#F5F5F7]"] {
+  background-color: #000000 !important;
+}
+
+/* Catch exact AND opacity-modified light hex / slate / gray backgrounds */
+html.dark [class*="bg-[#F8F9FA]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#F8FAFC]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#F9FAFB]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#FBFBFC]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#FAF7F2]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#F3F4F6]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark .bg-slate-50:not(.preserve-light-surface *),
+html.dark [class*="bg-slate-50/"]:not(.preserve-light-surface *),
+html.dark .bg-gray-50:not(.preserve-light-surface *),
+html.dark [class*="bg-gray-50/"]:not(.preserve-light-surface *) {
+  background-color: #08080A !important;
+}
+
+html.dark .bg-slate-100:not(.preserve-light-surface *),
+html.dark [class*="bg-slate-100/"]:not(.preserve-light-surface *),
+html.dark .bg-gray-100:not(.preserve-light-surface *),
+html.dark [class*="bg-gray-100/"]:not(.preserve-light-surface *) {
+  background-color: #16161A !important;
+}
+
+html.dark .bg-slate-200:not(.preserve-light-surface *),
+html.dark [class*="bg-slate-200/"]:not(.preserve-light-surface *),
+html.dark .bg-gray-200:not(.preserve-light-surface *),
+html.dark [class*="bg-gray-200/"]:not(.preserve-light-surface *) {
+  background-color: #202026 !important;
+}
+
+/* Hover surface transitions */
+html.dark .hover\:bg-white:hover:not(.preserve-light-surface *),
+html.dark .hover\:bg-slate-50:hover:not(.preserve-light-surface *),
+html.dark .hover\:bg-gray-50:hover:not(.preserve-light-surface *) {
+  background-color: #1A1A1F !important;
+}
+
+html.dark .hover\:bg-slate-100:hover:not(.preserve-light-surface *),
+html.dark .hover\:bg-slate-200:hover:not(.preserve-light-surface *),
+html.dark .hover\:bg-gray-100:hover:not(.preserve-light-surface *),
+html.dark [class*="hover:bg-gray-200/"]:hover:not(.preserve-light-surface *) {
+  background-color: #24242B !important;
+}
+
+html.dark .hover\:bg-\[\#FFF7ED\]:hover:not(.preserve-light-surface *),
+html.dark .hover\:bg-orange-50:hover:not(.preserve-light-surface *) {
+  background-color: rgba(255, 107, 0, 0.16) !important;
+}
+
+html.dark .hover\:bg-orange-100:hover:not(.preserve-light-surface *),
+html.dark .hover\:bg-\[\#FFEDD5\]:hover:not(.preserve-light-surface *) {
+  background-color: rgba(255, 107, 0, 0.25) !important;
+}
+
+html.dark .hover\:bg-red-50:hover:not(.preserve-light-surface *) {
+  background-color: rgba(239, 68, 68, 0.18) !important;
+}
+
+/* Guarantee solid orange hover/group-hover buttons beat tinted bg-orange-50/100 overrides */
+html.dark .hover\:bg-\[\#FF6B00\]:hover:not(.preserve-light-surface *),
+html.dark .group:hover .group-hover\:bg-\[\#FF6B00\]:not(.preserve-light-surface *) {
+  background-color: #FF6B00 !important;
+  border-color: #FF6B00 !important;
+  color: #FFFFFF !important;
+}
+
+html.dark .hover\:bg-\[\#E65100\]:hover:not(.preserve-light-surface *),
+html.dark .hover\:bg-\[\#EA5E00\]:hover:not(.preserve-light-surface *) {
+  background-color: #E65100 !important;
+  color: #FFFFFF !important;
+}
+
+/* Keep solid dark utility buttons distinct on OLED black */
+html.dark [class~="bg-[#111827]"]:not(.preserve-light-surface *),
+html.dark .bg-slate-900:not(.preserve-light-surface *),
+html.dark .bg-gray-900:not(.preserve-light-surface *) {
+  background-color: #18181D !important;
+  border-color: #35353D !important;
+}
+
+/* ---- Tinted Pastel Status / Accent Surfaces -> Crisp Translucent OLED ---- */
+html.dark .bg-orange-50:not(.preserve-light-surface *),
+html.dark [class*="bg-orange-50/"]:not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFF7ED]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFF3E6]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFF4E8]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFF8F2]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFF9F3]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFFDFB]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFFAF5]"]:not(.preserve-light-surface):not(.preserve-light-surface *) {
+  background-color: rgba(255, 107, 0, 0.12) !important;
+}
+
+html.dark .bg-orange-100:not(.preserve-light-surface *),
+html.dark [class*="bg-orange-100/"]:not(.preserve-light-surface *),
+html.dark [class*="bg-orange-200/"]:not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFEDD5]"]:not(.preserve-light-surface):not(.preserve-light-surface *) {
+  background-color: rgba(255, 107, 0, 0.20) !important;
+}
+
+html.dark .bg-amber-50:not(.preserve-light-surface *),
+html.dark [class*="bg-amber-50/"]:not(.preserve-light-surface *),
+html.dark [class*="bg-[#FFFBEB]"]:not(.preserve-light-surface):not(.preserve-light-surface *) {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+
+html.dark .bg-amber-100:not(.preserve-light-surface *),
+html.dark [class*="bg-amber-100/"]:not(.preserve-light-surface *),
+html.dark .bg-amber-200:not(.preserve-light-surface *),
+html.dark [class*="bg-amber-200/"]:not(.preserve-light-surface *) {
+  background-color: rgba(245, 158, 11, 0.20) !important;
+}
+
+html.dark .bg-emerald-50:not(.preserve-light-surface *),
+html.dark [class*="bg-emerald-50/"]:not(.preserve-light-surface *),
+html.dark .bg-green-50:not(.preserve-light-surface *),
+html.dark [class*="bg-[#ECFDF5]"]:not(.preserve-light-surface):not(.preserve-light-surface *) {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+}
+
+html.dark .bg-emerald-100:not(.preserve-light-surface *),
+html.dark [class*="bg-emerald-100/"]:not(.preserve-light-surface *),
+html.dark .bg-emerald-200:not(.preserve-light-surface *),
+html.dark .bg-green-100:not(.preserve-light-surface *) {
+  background-color: rgba(16, 185, 129, 0.20) !important;
+}
+
+html.dark .bg-red-50:not(.preserve-light-surface *),
+html.dark [class*="bg-red-50/"]:not(.preserve-light-surface *),
+html.dark .bg-rose-50:not(.preserve-light-surface *),
+html.dark [class*="bg-rose-50/"]:not(.preserve-light-surface *),
+html.dark [class*="bg-[#FEF2F2]"]:not(.preserve-light-surface):not(.preserve-light-surface *) {
+  background-color: rgba(239, 68, 68, 0.12) !important;
+}
+
+html.dark .bg-red-100:not(.preserve-light-surface *),
+html.dark [class*="bg-red-100/"]:not(.preserve-light-surface *),
+html.dark .bg-rose-100:not(.preserve-light-surface *),
+html.dark [class*="bg-rose-100/"]:not(.preserve-light-surface *) {
+  background-color: rgba(239, 68, 68, 0.20) !important;
+}
+
+html.dark .bg-blue-50:not(.preserve-light-surface *),
+html.dark [class*="bg-blue-50/"]:not(.preserve-light-surface *),
+html.dark .bg-sky-50:not(.preserve-light-surface *),
+html.dark .bg-indigo-50:not(.preserve-light-surface *) {
+  background-color: rgba(59, 130, 246, 0.12) !important;
+}
+
+html.dark .bg-blue-100:not(.preserve-light-surface *),
+html.dark .bg-indigo-100:not(.preserve-light-surface *) {
+  background-color: rgba(59, 130, 246, 0.20) !important;
+}
+
+html.dark .bg-purple-50:not(.preserve-light-surface *),
+html.dark .bg-violet-50:not(.preserve-light-surface *) {
+  background-color: rgba(168, 85, 247, 0.12) !important;
+}
+
+/* ---- Borders & Dividers -> Crisp OLED Borders ---- */
+html.dark .border-slate-100:not(.preserve-light-surface *),
+html.dark .border-gray-100:not(.preserve-light-surface *),
+html.dark [class~="border-[#F3F4F6]"]:not(.preserve-light-surface *) {
+  border-color: #1F1F24 !important;
+}
+
+html.dark .border-slate-200:not(.preserve-light-surface *),
+html.dark [class*="border-slate-200/"]:not(.preserve-light-surface *),
+html.dark .border-gray-200:not(.preserve-light-surface *),
+html.dark [class*="border-gray-200/"]:not(.preserve-light-surface *),
+html.dark [class~="border-[#E5E7EB]"]:not(.preserve-light-surface *),
+html.dark [class*="border-[#E5E7EB]/"]:not(.preserve-light-surface *),
+html.dark [class~="border-[#EFEAE6]"]:not(.preserve-light-surface *),
+html.dark .border-white:not(.preserve-light-surface *) {
+  border-color: #26262B !important;
+}
+
+html.dark .border-slate-300:not(.preserve-light-surface *),
+html.dark [class*="border-slate-300/"]:not(.preserve-light-surface *),
+html.dark .border-gray-300:not(.preserve-light-surface *) {
+  border-color: #383842 !important;
+}
+
+html.dark .border-orange-100:not(.preserve-light-surface *),
+html.dark .border-orange-200:not(.preserve-light-surface *),
+html.dark [class*="border-orange-200/"]:not(.preserve-light-surface *),
+html.dark [class~="border-[#FFEDD5]"]:not(.preserve-light-surface *),
+html.dark [class~="border-[#FED7AA]"]:not(.preserve-light-surface *) {
+  border-color: rgba(255, 107, 0, 0.30) !important;
+}
+
+html.dark .border-orange-300:not(.preserve-light-surface *),
+html.dark [class*="border-orange-300/"]:not(.preserve-light-surface *) {
+  border-color: rgba(255, 107, 0, 0.48) !important;
+}
+
+html.dark .border-amber-200:not(.preserve-light-surface *),
+html.dark [class*="border-amber-200/"]:not(.preserve-light-surface *),
+html.dark [class~="border-[#FDE68A]"]:not(.preserve-light-surface *) {
+  border-color: rgba(245, 158, 11, 0.34) !important;
+}
+
+html.dark .border-amber-300:not(.preserve-light-surface *) {
+  border-color: rgba(245, 158, 11, 0.50) !important;
+}
+
+html.dark .border-emerald-200:not(.preserve-light-surface *),
+html.dark [class*="border-emerald-200/"]:not(.preserve-light-surface *),
+html.dark .border-emerald-300:not(.preserve-light-surface *),
+html.dark [class~="border-[#A7F3D0]"]:not(.preserve-light-surface *) {
+  border-color: rgba(16, 185, 129, 0.36) !important;
+}
+
+html.dark .border-red-200:not(.preserve-light-surface *),
+html.dark [class*="border-red-200/"]:not(.preserve-light-surface *),
+html.dark .border-red-300:not(.preserve-light-surface *),
+html.dark .border-rose-200:not(.preserve-light-surface *),
+html.dark [class~="border-[#FECACA]"]:not(.preserve-light-surface *) {
+  border-color: rgba(239, 68, 68, 0.36) !important;
+}
+
+html.dark .border-blue-200:not(.preserve-light-surface *),
+html.dark [class*="border-blue-200/"]:not(.preserve-light-surface *) {
+  border-color: rgba(59, 130, 246, 0.36) !important;
+}
+
+html.dark .border-purple-200:not(.preserve-light-surface *),
+html.dark [class*="border-purple-200/"]:not(.preserve-light-surface *) {
+  border-color: rgba(168, 85, 247, 0.36) !important;
+}
+
+html.dark .divide-slate-100> :not([hidden])~ :not([hidden]),
+html.dark .divide-slate-200> :not([hidden])~ :not([hidden]),
+html.dark .divide-gray-100> :not([hidden])~ :not([hidden]),
+html.dark .divide-gray-200> :not([hidden])~ :not([hidden]) {
+  border-color: #222228 !important;
+}
+
+/* ---- Typography -> High-Contrast OLED White / Zinc Inks ---- */
+html.dark .text-slate-950:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark .text-slate-900:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark .text-gray-900:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class~="text-[#0F172A]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class~="text-[#111827]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark [class~="text-[#1A1D20]"]:not(.preserve-light-surface):not(.preserve-light-surface *),
+html.dark .text-black:not(.preserve-light-surface):not(.preserve-light-surface *) {
+  color: #FFFFFF !important;
+}
+
+html.dark .text-slate-800:not(.preserve-light-surface *),
+html.dark .text-slate-700:not(.preserve-light-surface *),
+html.dark .text-gray-800:not(.preserve-light-surface *),
+html.dark .text-gray-700:not(.preserve-light-surface *),
+html.dark [class~="text-[#374151]"]:not(.preserve-light-surface *) {
+  color: #E4E4E7 !important;
+}
+
+html.dark .text-slate-600:not(.preserve-light-surface *),
+html.dark .text-gray-600:not(.preserve-light-surface *),
+html.dark [class~="text-[#4B5563]"]:not(.preserve-light-surface *) {
+  color: #C4C4CC !important;
+}
+
+html.dark .text-slate-500:not(.preserve-light-surface *),
+html.dark .text-gray-500:not(.preserve-light-surface *),
+html.dark [class~="text-[#6B7280]"]:not(.preserve-light-surface *) {
+  color: #A1A1AA !important;
+}
+
+html.dark .text-slate-400:not(.preserve-light-surface *),
+html.dark .text-gray-400:not(.preserve-light-surface *),
+html.dark [class~="text-[#9CA3AF]"]:not(.preserve-light-surface *) {
+  color: #A1A1AA !important;
+}
+
+html.dark .text-slate-300:not(.preserve-light-surface *),
+html.dark .text-gray-300:not(.preserve-light-surface *) {
+  color: #D4D4D8 !important;
+}
+
+html.dark .hover\:text-slate-900:hover:not(.preserve-light-surface *),
+html.dark .hover\:text-slate-800:hover:not(.preserve-light-surface *),
+html.dark .hover\:text-\[\#111827\]:hover:not(.preserve-light-surface *) {
+  color: #FFFFFF !important;
+}
+
+/* Brighten ALL dark semantic text hues (including -600/-950!) on dark OLED badges/cards */
+html.dark [class~="text-[#065F46]"]:not(.preserve-light-surface *),
+html.dark .text-emerald-600:not(.preserve-light-surface *),
+html.dark .text-emerald-700:not(.preserve-light-surface *),
+html.dark .text-emerald-800:not(.preserve-light-surface *),
+html.dark .text-emerald-900:not(.preserve-light-surface *),
+html.dark .text-emerald-950:not(.preserve-light-surface *),
+html.dark .text-green-700:not(.preserve-light-surface *),
+html.dark .text-green-800:not(.preserve-light-surface *) {
+  color: #6EE7B7 !important;
+}
+
+html.dark [class~="text-[#92400E]"]:not(.preserve-light-surface *),
+html.dark .text-amber-600:not(.preserve-light-surface *),
+html.dark .text-amber-700:not(.preserve-light-surface *),
+html.dark .text-amber-800:not(.preserve-light-surface *),
+html.dark .text-amber-900:not(.preserve-light-surface *),
+html.dark .text-amber-950:not(.preserve-light-surface *) {
+  color: #FDE68A !important;
+}
+
+html.dark [class~="text-[#991B1B]"]:not(.preserve-light-surface *),
+html.dark .text-red-600:not(.preserve-light-surface *),
+html.dark .text-red-700:not(.preserve-light-surface *),
+html.dark .text-red-800:not(.preserve-light-surface *),
+html.dark .text-red-900:not(.preserve-light-surface *),
+html.dark .text-rose-600:not(.preserve-light-surface *),
+html.dark .text-rose-700:not(.preserve-light-surface *),
+html.dark .text-rose-800:not(.preserve-light-surface *),
+html.dark .text-rose-900:not(.preserve-light-surface *),
+html.dark .text-rose-950:not(.preserve-light-surface *) {
+  color: #FCA5A5 !important;
+}
+
+html.dark [class~="text-[#9A3412]"]:not(.preserve-light-surface *),
+html.dark [class~="text-[#C2410C]"]:not(.preserve-light-surface *),
+html.dark .text-orange-600:not(.preserve-light-surface *),
+html.dark .text-orange-700:not(.preserve-light-surface *),
+html.dark .text-orange-800:not(.preserve-light-surface *),
+html.dark .text-orange-900:not(.preserve-light-surface *),
+html.dark .text-orange-950:not(.preserve-light-surface *) {
+  color: #FDBA74 !important;
+}
+
+html.dark .text-blue-600:not(.preserve-light-surface *),
+html.dark .text-blue-700:not(.preserve-light-surface *),
+html.dark .text-blue-800:not(.preserve-light-surface *),
+html.dark .text-blue-900:not(.preserve-light-surface *),
+html.dark .text-indigo-700:not(.preserve-light-surface *),
+html.dark .text-indigo-800:not(.preserve-light-surface *) {
+  color: #93C5FD !important;
+}
+
+html.dark .text-purple-700:not(.preserve-light-surface *),
+html.dark .text-purple-800:not(.preserve-light-surface *),
+html.dark .text-violet-700:not(.preserve-light-surface *) {
+  color: #D8B4FE !important;
+}
+
+/* Keep QR codes & physical lanyard cards crisp light-mode for reliable scanning */
+html.dark .preserve-light-surface {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  color-scheme: light;
+}
+
+/* OLED Dark Shimmer / Skeleton Loader */
+html.dark .eh-ai-shimmer {
+  background: linear-gradient(110deg,
+      #0D0D0F 25%,
+      #1C1C22 45%,
+      #2A211A 50%,
+      #1C1C22 55%,
+      #0D0D0F 75%);
+  background-size: 220% 100%;
+}
+
+/* Crisp OLED elevation borders */
+html.dark .shadow-snow,
+html.dark .shadow-snow-md,
+html.dark .shadow-snow-lg,
+html.dark .shadow-snow-xl,
+html.dark .shadow-card {
+  box-shadow: 0 14px 32px -12px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.05) !important;
+}
+
+/* Subtle glow on hero dots & footer watermark */
+html.dark section>div[style*="radial-gradient(#FDBA74"] {
+  opacity: 0.16 !important;
+}
+
+html.dark footer[class*="border-orange-"].border-t:not(.preserve-light-surface *),
+html.dark footer [class*="border-orange-"].border-b:not(.preserve-light-surface *),
+html.dark footer [class*="border-orange-"].border-t:not(.preserve-light-surface *),
+html.dark section[class*="border-orange-"].border-t:not(.preserve-light-surface *),
+html.dark section[class*="border-orange-"].border-b:not(.preserve-light-surface *) {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark footer .watermark-mask {
+  opacity: 0.92 !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 122, 26, 0.30) 58%, rgba(255, 107, 0, 0.04) 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+}
+
+/* Keep Hero carousel prev/next buttons readable over dark photo banners */
+html.dark .group\/box button[aria-label="Previous event banner"],
+html.dark .group\/box button[aria-label="Next event banner"] {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  color: #111827 !important;
+}
+
+/* Dedicated theme toggle button styling */
+html.dark .eh-theme-toggle {
+  background-color: #16161A !important;
+  border-color: #2E2E35 !important;
+  color: #FF8A33 !important;
+}
+
+html.dark .eh-theme-toggle:hover {
+  background-color: rgba(255, 107, 0, 0.18) !important;
+  border-color: rgba(255, 107, 0, 0.45) !important;
+}

@@ -163,17 +163,17 @@ export default function ExportEventModal({
 
   return (
     <div
-      className="fixed inset-0 z-[130] bg-slate-900/55 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-[130] bg-slate-900/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={() => !isBusy && onClose?.()}
     >
       <div
-        className="w-full max-w-lg bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xl space-y-4 animate-view-fade max-h-[92vh] overflow-y-auto"
+        className="w-full max-w-lg bg-white rounded-t-3xl rounded-b-none sm:rounded-2xl border border-slate-200 p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6 shadow-2xl space-y-4 animate-view-fade max-h-[92dvh] sm:max-h-[92vh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <h3 className="text-base font-extrabold text-slate-900">Export Event Student Sheet</h3>
-            <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[340px]">
+            <p className="text-xs text-slate-500 mt-0.5 truncate max-w-full">
               {event.title}
             </p>
           </div>
@@ -210,7 +210,7 @@ export default function ExportEventModal({
             </label>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {EXPORT_PRESETS.map((preset) => {
               const selected = activePreset === preset.id;
               return (

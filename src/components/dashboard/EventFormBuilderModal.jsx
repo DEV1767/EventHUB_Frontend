@@ -1304,17 +1304,17 @@ export default function EventFormBuilderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-view-fade overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-slate-950/70 backdrop-blur-sm animate-view-fade"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl my-auto rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh] text-slate-900"
+        className="w-full max-w-3xl sm:my-auto rounded-t-3xl rounded-b-none sm:rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[94dvh] sm:max-h-[90vh] text-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ========================================================
             MODAL HEADER: Clean, Professional, Minimal
            ======================================================== */}
-        <div className="px-6 pt-7 pb-4 sm:pt-8 sm:pb-5 border-b border-slate-100 flex items-center justify-between bg-white flex-shrink-0">
+        <div className="px-4 sm:px-6 pt-5 pb-3.5 sm:pt-8 sm:pb-5 border-b border-slate-100 flex items-center justify-between bg-white flex-shrink-0">
           <h2 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
             {isEditMode ? 'Edit Event' : 'Create Event'}
           </h2>
@@ -1332,7 +1332,7 @@ export default function EventFormBuilderModal({
         {/* ========================================================
             STEPPER NAVIGATION: Clean, Minimal, Modern Breadcrumb
            ======================================================== */}
-        <div className="border-b border-slate-100 bg-slate-50/60 px-6 py-3 flex-shrink-0">
+        <div className="border-b border-slate-100 bg-slate-50/60 px-4 sm:px-6 py-2.5 sm:py-3 flex-shrink-0">
           {/* Desktop & Tablet Stepper */}
           <div className="hidden sm:flex items-center justify-between">
             {[
@@ -2051,7 +2051,7 @@ export default function EventFormBuilderModal({
                             <img
                               src={paymentQrPreview}
                               alt="Payment QR Preview"
-                              className="w-12 h-12 rounded-lg object-contain bg-white border border-slate-200 flex-shrink-0"
+                              className="preserve-light-surface w-12 h-12 rounded-lg object-contain bg-white border border-slate-200 p-0.5 flex-shrink-0"
                             />
                             <div className="flex-1 min-w-0">
                               <p className="text-[11px] font-bold text-slate-800 truncate">
@@ -3138,7 +3138,7 @@ export default function EventFormBuilderModal({
         {/* ========================================================
             MODAL FOOTER: Clear Progress Actions & Real API Trigger
            ======================================================== */}
-        <div className="px-6 py-4 border-t border-slate-200 bg-white flex items-center justify-between gap-3 flex-shrink-0">
+        <div className="px-4 sm:px-6 py-3.5 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-4 border-t border-slate-200 bg-white flex items-center justify-between gap-2 sm:gap-3 flex-shrink-0">
           <button
             type="button"
             onClick={onClose}

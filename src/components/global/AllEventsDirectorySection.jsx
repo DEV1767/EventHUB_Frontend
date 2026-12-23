@@ -451,7 +451,7 @@ export default function AllEventsDirectorySection({
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="pt-4 mt-4 border-t border-[#F3F4F6] flex flex-wrap items-center gap-2">
+                  <div className="pt-4 mt-4 border-t border-[#F3F4F6] flex items-center gap-2">
                     {rulebookUrl && (
                       <a
                         href={rulebookUrl}
@@ -517,7 +517,7 @@ export default function AllEventsDirectorySection({
                           e.stopPropagation();
                           onRegisterEvent?.(evt);
                         }}
-                        className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[#FF6B00] hover:bg-[#E65100] text-white text-xs sm:text-sm font-bold transition-all shadow-orange-glow flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        className="flex-1 min-w-0 h-10 px-4 rounded-xl bg-[#FF6B00] hover:bg-[#E65100] text-white text-xs sm:text-sm font-bold transition-all shadow-orange-glow flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                       >
                         <span className="truncate">{isTeam ? 'Register Team' : 'Register Now'}</span>
                         <ArrowRight size={15} className="flex-shrink-0" />
@@ -537,19 +537,6 @@ export default function AllEventsDirectorySection({
                         <Eye size={15} />
                       </button>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onOpenRagChat?.(evt);
-                      }}
-                      className="h-10 px-3 flex-shrink-0 rounded-xl border border-[#E5E7EB] hover:border-orange-200 hover:bg-[#FFF7ED] text-[#6B7280] hover:text-[#FF6B00] text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
-                      title="Ask AI Rulebook Assistant"
-                    >
-                      <Sparkles size={15} className="text-[#FF6B00] flex-shrink-0" />
-                      <span className="hidden sm:inline">Ask AI</span>
-                    </button>
                   </div>
                 </div>
               );

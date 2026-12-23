@@ -148,8 +148,8 @@ export default function ReportIssueModal() {
       )}
 
       {isOpen && (
-        <div className="fixed inset-0 z-[90] overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 z-[90] bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="relative w-full max-w-lg bg-white rounded-t-3xl rounded-b-none sm:rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[92vh]">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200 text-[#FF6B00] flex items-center justify-center">

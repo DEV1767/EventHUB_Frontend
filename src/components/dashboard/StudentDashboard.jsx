@@ -14,6 +14,7 @@ import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import PaginationControls from './PaginationControls';
 import { teamMatchesSearch } from '../../utils/teamFilters';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
+import ThemeToggleButton, { ThemeModeCard } from '../global/ThemeToggleButton';
 import { getEffectiveEventStatus, isEventRegistrationClosed, isUserCoordinatorForEvent } from '../../utils/eventRegistration';
 import { getRulebookDownloadUrl } from '../../utils/safeUrl';
 import {
@@ -1228,6 +1229,7 @@ export default function StudentDashboard({
 
           {/* Right Header Utility Bar */}
           <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggleButton className="w-8 h-8" />
             {/* Notifications Popover Trigger */}
             <div className="relative">
               <button
@@ -3370,6 +3372,8 @@ export default function StudentDashboard({
                 </div>
               </div>
 
+              <ThemeModeCard />
+
               <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4 min-w-0">
@@ -3467,14 +3471,14 @@ export default function StudentDashboard({
       {/* College ID Card Full Preview Modal */}
       {idCardPreviewModal && currentIdCard && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-view-fade"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-xs animate-view-fade"
           onClick={() => setIdCardPreviewModal(false)}
         >
           <div
-            className="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200"
+            className="bg-white rounded-t-3xl rounded-b-none sm:rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 max-h-[92dvh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between flex-shrink-0">
               <span className="text-xs font-bold flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                 Verified College ID Card
@@ -3482,19 +3486,19 @@ export default function StudentDashboard({
               <button
                 type="button"
                 onClick={() => setIdCardPreviewModal(false)}
-                className="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 bg-slate-100 flex items-center justify-center max-h-[70vh] overflow-auto">
+            <div className="p-4 bg-slate-100 flex items-center justify-center flex-1 min-h-0 max-h-[70dvh] overflow-auto">
               <img
                 src={currentIdCard}
                 alt="Student College ID Card"
-                className="max-h-[60vh] max-w-full object-contain rounded-lg shadow-md"
+                className="max-h-[60dvh] max-w-full object-contain rounded-lg shadow-md"
               />
             </div>
-            <div className="p-4 bg-white flex items-center justify-between border-t border-slate-200 text-xs">
+            <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-4 bg-white flex items-center justify-between gap-2 border-t border-slate-200 text-xs flex-shrink-0">
               <span className="text-slate-600 font-medium">
                 {student.name} • {student.collegename.toUpperCase()}
               </span>

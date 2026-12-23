@@ -365,8 +365,8 @@ export default function FlippableCard() {
           SCHEDULE A CALL MODAL (Date & Time Picker Form)
          ========================================================= */}
       {isScheduleModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-view-fade">
-          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-view-fade">
+          <div className="w-full max-w-md bg-white rounded-t-3xl rounded-b-none sm:rounded-3xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[92vh]">
             
             {/* Modal Header */}
             <div className="px-6 py-4 bg-gradient-to-r from-orange-500 via-[#FF6B00] to-amber-500 text-white flex items-center justify-between">

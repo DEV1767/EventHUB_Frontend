@@ -13,6 +13,7 @@ import OperationsAgentConsole from './OperationsAgentConsole';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import PaginationControls from './PaginationControls';
+import ThemeToggleButton, { ThemeModeCard } from '../global/ThemeToggleButton';
 import { teamMatchesSearch } from '../../utils/teamFilters';
 import {
   Calendar,
@@ -1181,6 +1182,7 @@ export default function FacultyDashboard({
 
           {/* Right Header Utility Bar */}
           <div className="flex items-center gap-2 sm:gap-3">
+            <ThemeToggleButton className="w-8 h-8" />
             <button
               type="button"
               onClick={() => {
@@ -3537,7 +3539,7 @@ export default function FacultyDashboard({
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                     <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Registered Teams</p>
                     <p className="text-lg font-bold text-slate-900 mt-0.5 font-mono">
-                      {teams.length} {teams.length === 1 ? 'Verified Roster' : 'Verified Rosters'}
+                      {teams.length}
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
@@ -3605,6 +3607,8 @@ export default function FacultyDashboard({
                   </div>
                 </div>
               </div>
+
+              <ThemeModeCard />
 
               <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -3719,14 +3723,14 @@ export default function FacultyDashboard({
          ======================================================== */}
       {inspectingTeam && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-view-fade overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/60 backdrop-blur-xs animate-view-fade"
           onClick={() => {
             setInspectingTeam(null);
             setRevealedWinnerBank(null);
           }}
         >
           <div
-            className="w-full max-w-2xl my-auto rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            className="w-full max-w-2xl sm:my-auto rounded-t-3xl rounded-b-none sm:rounded-3xl border border-slate-200 bg-white shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[92vh]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -3935,11 +3939,11 @@ export default function FacultyDashboard({
          ======================================================== */}
       {eventToDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-view-fade"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-view-fade"
           onClick={() => setEventToDelete(null)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md bg-white rounded-t-3xl rounded-b-none sm:rounded-2xl border border-slate-200 p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
@@ -4091,11 +4095,11 @@ export default function FacultyDashboard({
 
       {rejectingExpense && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs animate-view-fade"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-xs animate-view-fade"
           onClick={() => setRejectingExpense(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-t-3xl rounded-b-none sm:rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden max-h-[92dvh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">

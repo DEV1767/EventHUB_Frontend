@@ -587,11 +587,11 @@ export default function TeamRegistrationModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/45 backdrop-blur-xs animate-view-fade overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/45 backdrop-blur-xs animate-view-fade"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl my-auto rounded-2xl border border-slate-200/90 shadow-2xl flex flex-col overflow-hidden max-h-[88vh] bg-white text-slate-800"
+        className="w-full max-w-xl sm:my-auto rounded-t-3xl rounded-b-none sm:rounded-2xl border border-slate-200/90 shadow-2xl flex flex-col overflow-hidden max-h-[92dvh] sm:max-h-[88vh] bg-white text-slate-800"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ================= LIGHTWEIGHT HEADER ================= */}
@@ -903,7 +903,7 @@ export default function TeamRegistrationModal({
                     <div className="p-3 rounded-xl bg-white border border-orange-200/80 space-y-2.5">
                       {paymentQrUrl && (
                         <div className="flex flex-col sm:flex-row items-center gap-3">
-                          <div className="p-2 rounded-xl bg-white border border-slate-200 shadow-2xs flex-shrink-0">
+                          <div className="preserve-light-surface p-2 rounded-xl bg-white border border-slate-200 shadow-2xs flex-shrink-0">
                             <img
                               src={paymentQrUrl}
                               alt="Scan to pay UPI QR"
@@ -1442,7 +1442,7 @@ export default function TeamRegistrationModal({
         )}
 
         {/* ================= LIGHTWEIGHT FOOTER ================= */}
-        <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-3 flex-shrink-0">
+        <div className="px-4 sm:px-5 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:pb-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between gap-2.5 sm:gap-3 flex-shrink-0">
           <button
             type="button"
             onClick={onClose}

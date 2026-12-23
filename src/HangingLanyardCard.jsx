@@ -241,7 +241,7 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
               </div>
 
               {/* BOTTOM SECTION: Mini Metadata Grid, Barcode & "Flip for more" Pill */}
-              <div className="px-2.5 sm:px-5 pb-2 sm:pb-3 pt-1.5 sm:pt-2.5 bg-[#FBFBFC] border-t border-gray-100">
+              <div className="preserve-light-surface px-2.5 sm:px-5 pb-2 sm:pb-3 pt-1.5 sm:pt-2.5 bg-[#FBFBFC] border-t border-gray-100">
                 {/* Metadata Grid */}
                 <div className="grid grid-cols-3 gap-1 sm:gap-2 pb-1.5 sm:pb-2.5 border-b border-gray-200/70 font-mono uppercase">
                   <div>
@@ -325,7 +325,7 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
                       <CalendarDays className="w-3.5 h-3.5 text-[#FF6B00]" />
                       Hostable Campus Events
                     </span>
-                    <span className="text-[8.5px] sm:text-[10px] font-bold text-[#FF6B00] bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
+                    <span className="text-[8.5px] sm:text-[10px] font-bold text-[#FF6B00] bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200 whitespace-nowrap flex-shrink-0">
                       Live on Campus
                     </span>
                   </div>
@@ -430,13 +430,13 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
          ========================================================= */}
       {isScheduleOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-view-fade"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-view-fade"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col">
+          <div className="w-full max-w-sm bg-white rounded-t-3xl rounded-b-none sm:rounded-3xl shadow-2xl border border-gray-200 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[92vh]">
             
             {/* Header */}
-            <div className="px-5 py-3.5 bg-gradient-to-r from-orange-500 to-[#FF6B00] text-white flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-orange-500 to-[#FF6B00] text-white flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-2">
                 <CalendarDays className="w-4 h-4 text-white" />
                 <h4 className="text-sm font-bold">Host an Event • Book a Call</h4>
@@ -451,7 +451,7 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
             </div>
 
             {/* Body */}
-            <div className="p-5 text-xs text-gray-800 space-y-3 max-h-[82vh] overflow-y-auto">
+            <div className="p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-5 text-xs text-gray-800 space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain">
               {bookingError && (
                 <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-700 font-medium flex items-start gap-2">
                   <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />

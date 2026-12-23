@@ -265,7 +265,7 @@ export default function TeamPostRegistrationActions({
               <img
                 src={paymentQrUrl}
                 alt="Scan QR for Final Fee"
-                className="w-20 h-20 object-contain rounded border border-slate-200 flex-shrink-0"
+                className="preserve-light-surface w-20 h-20 object-contain rounded border border-slate-200 p-1 bg-white flex-shrink-0"
               />
               <div className="text-[11px] text-slate-700 leading-snug space-y-1">
                 <div className="font-bold text-emerald-900 flex items-center gap-1">

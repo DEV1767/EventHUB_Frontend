@@ -81,6 +81,103 @@ export async function queryStudentRagApi(eventId, query, threadId = null) {
 }
 
 /**
+ * Stream student grounded vector RAG assistant response via Server-Sent Events (SSE)
+ * Streams live from Hugging Face Python AI (and streams cached answers from Redis too).
+ */
+export async function queryStudentRagStreamApi(
+  eventId,
+  query,
+  threadId = null,
+  { onStatus, onDelta, onDone, signal } = {}
+) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'Accept': 'text/event-stream',
+    ...getAuthHeaders(),
+  };
+
+  const payload = {
+    eventId: String(eventId),
+    query: String(query).trim(),
+  };
+  if (threadId) {
+    payload.threadId = String(threadId);
+  }
+
+  const response = await fetch(`${BASE_URL}/rag/chat/stream`, {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: JSON.stringify(payload),
+    signal,
+  });
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') || '';
+    const data = contentType.includes('application/json')
+      ? await response.json().catch(() => ({}))
+      : await response.text().catch(() => '');
+    const err = new Error(
+      (data && typeof data === 'object' && (data.message || data.error)) ||
+      `RAG stream request failed with status ${response.status}`
+    );
+    err.statusCode = response.status;
+    err.data = data;
+    throw err;
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  if (!response.body || !contentType.includes('text/event-stream')) {
+    throw new Error('Server did not return an SSE stream');
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let assembled = '';
+  let donePayload = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const frames = buffer.split('\n\n');
+    buffer = frames.pop() || '';
+
+    for (const frame of frames) {
+      const dataLine = frame
+        .split('\n')
+        .find((line) => line.startsWith('data:'));
+      if (!dataLine) continue;
+
+      let evt;
+      try {
+        evt = JSON.parse(dataLine.slice(5).trim());
+      } catch {
+        continue;
+      }
+
+      if (evt.type === 'status' && evt.text) {
+        onStatus?.(evt.text);
+      } else if (evt.type === 'delta' && evt.text) {
+        assembled += evt.text;
+        onDelta?.(evt.text, assembled);
+      } else if (evt.type === 'done') {
+        donePayload = evt;
+        onDone?.(evt);
+      } else if (evt.type === 'error') {
+        const err = new Error(evt.message || 'AI stream error');
+        err.statusCode = evt.statusCode || 500;
+        err.data = evt;
+        throw err;
+      }
+    }
+  }
+
+  return donePayload || { answer: assembled };
+}
+
+/**
  * Upload PDF rulebook/brochure to Vector Store for an event
  * Grounded RAG Document Ingestion (PRD 3.2, FR-03)
  */

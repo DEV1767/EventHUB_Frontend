@@ -95,12 +95,12 @@ export default function BookCallModal({
 
   return (
     <div
-      className="fixed inset-0 z-[140] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-[140] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={() => onClose?.()}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="preserve-light-surface w-full max-w-lg rounded-3xl bg-white text-[#111827] border border-orange-100 shadow-2xl p-6 sm:p-7 space-y-5 animate-view-fade max-h-[92vh] overflow-y-auto"
+        className="w-full max-w-lg rounded-t-3xl rounded-b-none sm:rounded-3xl bg-white text-[#111827] border border-orange-100 shadow-2xl p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-7 space-y-4 sm:space-y-5 animate-view-fade max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overscroll-contain"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -109,12 +109,10 @@ export default function BookCallModal({
             </div>
             <div>
               <h3 className="text-lg font-black text-[#111827] leading-tight">
-                {isCustomEvent ? 'Build Your Custom Event — Book a Call' : 'Book a Call with Us'}
+                Book a Call with Us
               </h3>
               <p className="text-xs text-[#6B7280] font-medium">
-                {isCustomEvent
-                  ? 'Tell us your event or hackathon goals and schedule a quick setup call.'
-                  : 'Pick a time and our EventHub team will reach out.'}
+                Pick a time and our EventHub team will reach out.
               </p>
             </div>
           </div>

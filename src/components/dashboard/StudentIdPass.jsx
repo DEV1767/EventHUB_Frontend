@@ -242,7 +242,7 @@ export default function StudentIdPass({
                   <img
                     src={effectiveQrVal}
                     alt="Pass QR"
-                    className="w-5 h-5 rounded-xs border border-slate-200 object-contain"
+                    className="preserve-light-surface w-5 h-5 rounded-xs border border-slate-200 object-contain p-[1px]"
                   />
                 ) : (
                   <Clock className="w-4 h-4 text-amber-500" />
@@ -467,7 +467,7 @@ export default function StudentIdPass({
               </div>
 
               {/* Scannable QR Code */}
-              <div className="p-2.5 bg-white rounded-xl border border-gray-200 shadow-inner flex flex-col items-center">
+              <div className="preserve-light-surface p-2.5 bg-white rounded-xl border border-gray-200 shadow-inner flex flex-col items-center">
                 {hasRealQr ? (
                   <img
                     src={effectiveQrVal}

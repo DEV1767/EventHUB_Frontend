@@ -201,9 +201,11 @@ export function classifyAiFailureMessage(err) {
 }
 
 /**
- * Minimal AI thinking indicator: glowing animated orange orb + smooth changing text
+ * AI thinking indicator:
+ *  - variant="minimal": Gemini-style plain cycling text with subtle sparkle (no box) — used in Student RAG
+ *  - variant="bubble": Original glowing shimmer bubble — kept for Operations Agent / legacy callers
  */
-export function AiThinkingBubble({ stages = DEFAULT_AI_STAGES, statusText = '', compact = false }) {
+export function AiThinkingBubble({ stages = DEFAULT_AI_STAGES, statusText = '', compact = false, variant = 'bubble' }) {
   const [stageIdx, setStageIdx] = useState(0);
 
   useEffect(() => {
@@ -223,6 +225,24 @@ export function AiThinkingBubble({ stages = DEFAULT_AI_STAGES, statusText = '', 
   const rawStage = stages[Math.min(stageIdx, stages.length - 1)] ?? DEFAULT_AI_STAGES[0];
   const stageLabel = typeof rawStage === 'string' ? rawStage : rawStage?.label || 'Thinking...';
   const label = statusText || stageLabel;
+
+  if (variant === 'minimal') {
+    return (
+      <div
+        className="flex items-center gap-2 py-1 px-1 animate-view-fade"
+        role="status"
+        aria-live="polite"
+      >
+        <Sparkles className="w-3.5 h-3.5 text-[#FF6B00] animate-pulse flex-shrink-0" />
+        <span
+          key={label}
+          className="eh-ai-text-enter text-xs font-medium text-slate-500 tracking-tight"
+        >
+          {label}
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-start gap-2 animate-view-fade" role="status" aria-live="polite">

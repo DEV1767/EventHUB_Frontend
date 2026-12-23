@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import HangingLanyardCard from './HangingLanyardCard';
 import { MadeWithTeamAttribution } from './components/global/GlobalWatermarkFooter';
+import ThemeToggleButton from './components/global/ThemeToggleButton';
 import { prepareConstrainedImage } from './utils/imageCompressor';
 import {
   sendOtp,
@@ -887,11 +888,18 @@ export default function Auth({
              ======================================================== */}
         <div
           ref={loginSectionRef}
-          className={`bg-white flex flex-col justify-between transition-all duration-350 ease-out border-l border-gray-100 ${isMobileLayout
+          className={`bg-white flex flex-col justify-between transition-all duration-350 ease-out border-l border-gray-100 relative ${isMobileLayout
             ? 'w-full min-h-full relative z-20 flex-shrink-0 p-6 sm:p-8'
             : 'w-full lg:w-1/2 flex-1 h-full bg-white px-8 sm:px-12 lg:px-14 xl:px-18 py-8 lg:py-10 overflow-y-auto'
             }`}
         >
+          {/* Desktop Theme Toggle */}
+          {!isMobileLayout && (
+            <div className="absolute top-5 right-6 z-20">
+              <ThemeToggleButton className="w-9 h-9" />
+            </div>
+          )}
+
           {/* Mobile View Top Navigation Bar: View EventHub Pass */}
           {isMobileLayout && (
             <div className="flex items-center justify-between pb-3.5 mb-4 border-b border-gray-100 flex-shrink-0">
@@ -907,9 +915,12 @@ export default function Auth({
                 <span>View EventHub Pass</span>
               </button>
 
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500">
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>{isLoginView ? 'Secure Log in' : 'Campus Sign up'}</span>
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  <span>{isLoginView ? 'Secure Log in' : 'Campus Sign up'}</span>
+                </div>
+                <ThemeToggleButton className="w-8 h-8" />
               </div>
             </div>
           )}
@@ -1673,8 +1684,8 @@ export default function Auth({
 
       {/* FORGOT / RESET PASSWORD MODAL */}
       {showForgotModal && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-white rounded-3xl shadow-2xl border border-[#EFEAE6]">
+        <div className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/55 backdrop-blur-sm animate-fadeIn">
+          <div className="w-full max-w-md max-h-[92dvh] sm:max-h-[92vh] overflow-y-auto overscroll-contain bg-white rounded-t-3xl rounded-b-none sm:rounded-3xl shadow-2xl border border-[#EFEAE6] pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-0">
             <div className="px-6 py-5 border-b border-[#F3F4F6] flex items-center justify-between bg-[#FFFDFB]">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-[#FF6B00]/10 text-[#FF6B00] flex items-center justify-center">

@@ -143,11 +143,11 @@ export default function EventDetailsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-xs animate-view-fade overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/60 backdrop-blur-xs animate-view-fade"
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-3xl max-h-[92vh] flex flex-col bg-white rounded-3xl border border-slate-200 shadow-2xl overflow-hidden my-auto"
+        className="relative w-full max-w-3xl max-h-[92dvh] sm:max-h-[92vh] flex flex-col bg-white rounded-t-3xl rounded-b-none sm:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden sm:my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* ================= MODAL BANNER / HEADER ================= */}

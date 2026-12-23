@@ -268,12 +268,12 @@ export default function SubscriptionPlansSection({ user = null, onSelectPlan, on
       {/* Hidden Mystery Spin Wheel Modal (Range stays hidden) */}
       {spinModalOpen && (
         <div
-          className="fixed inset-0 z-[150] bg-black/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+          className="fixed inset-0 z-[150] bg-black/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => !isSpinning && setSpinModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl sm:rounded-3xl bg-white border border-orange-200 shadow-2xl p-5 sm:p-8 space-y-4 sm:space-y-5 text-center animate-view-fade relative max-h-[92dvh] overflow-y-auto"
+            className="w-full max-w-md rounded-t-3xl rounded-b-none sm:rounded-3xl bg-white border border-orange-200 shadow-2xl p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-8 space-y-4 sm:space-y-5 text-center animate-view-fade relative max-h-[92dvh] overflow-y-auto overscroll-contain"
           >
             <button
               type="button"

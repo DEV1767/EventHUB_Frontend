@@ -577,11 +577,11 @@ export default function PptShortlistReviewPanel({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs overflow-y-auto"
+            className="fixed inset-0 z-[120] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
             onClick={() => !isSendingEmails && setConfirmModalOpen(false)}
           >
             <div
-              className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[90vh] my-auto"
+              className="w-full max-w-lg rounded-t-3xl rounded-b-none sm:rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[90vh] sm:my-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="p-5 border-b border-slate-200 bg-orange-50/70 flex items-center justify-between flex-shrink-0">
