@@ -449,6 +449,10 @@ export default function EventFormBuilderModal({
   const [paymentUpiId, setPaymentUpiId] = useState(
     initialEvent?.paymentUpiId || ''
   );
+  const [paymentHydrated, setPaymentHydrated] = useState(() =>
+    !isEditMode || (initialEvent?.paymentUpiId !== undefined && initialEvent?.paymentQrCode !== undefined)
+  );
+  const [paymentUpiDirty, setPaymentUpiDirty] = useState(false);
   const [paymentQrFile, setPaymentQrFile] = useState(null);
   const [paymentQrPreview, setPaymentQrPreview] = useState(
     initialEvent?.paymentQrCode?.url || ''
@@ -782,12 +786,23 @@ export default function EventFormBuilderModal({
 
   useEffect(() => {
     const editId = initialEvent?._id || initialEvent?.id;
-    if (!isEditMode || !editId || (initialEvent?.formConfiguration !== undefined && budgetHydrated)) return;
+    if (
+      !isEditMode ||
+      !editId ||
+      (initialEvent?.formConfiguration !== undefined && budgetHydrated && paymentHydrated)
+    ) return;
     let active = true;
     fetchEventById(editId)
       .then((res) => {
         const fresh = res?.data;
         if (!active || !fresh) return;
+        if (fresh.paymentUpiId !== undefined && !paymentUpiDirty) {
+          setPaymentUpiId(fresh.paymentUpiId || '');
+        }
+        if (fresh.paymentQrCode?.url && !paymentQrFile && !removePaymentQrCode) {
+          setPaymentQrPreview(fresh.paymentQrCode.url);
+        }
+        setPaymentHydrated(true);
         if (fresh.budget && typeof fresh.budget === 'object') {
           setTotalEventBudget((prev) => (budgetDirty ? prev : Number(fresh.budget.totalAllocated ?? 0)));
           if (!budgetDirty && Array.isArray(fresh.budget.categories) && fresh.budget.categories.length > 0) {
@@ -1078,7 +1093,12 @@ export default function EventFormBuilderModal({
         }),
         maxParticipants: Number(maxParticipants),
         registrationFee: numFee,
-        paymentUpiId: paymentUpiId.trim(),
+        ...(!isEditMode || paymentUpiDirty
+          ? {
+              paymentUpiId: paymentUpiId.trim(),
+              ...(isEditMode && paymentUpiDirty ? { paymentUpiDirty: 'true' } : {}),
+            }
+          : {}),
         paymentCollectionMode: 'manual_upi',
         eligibility: eligibility.trim() || 'Open to all students',
         certificate: {
@@ -1989,7 +2009,10 @@ export default function EventFormBuilderModal({
                         <input
                           type="text"
                           value={paymentUpiId}
-                          onChange={(e) => setPaymentUpiId(e.target.value)}
+                          onChange={(e) => {
+                          setPaymentUpiDirty(true);
+                          setPaymentUpiId(e.target.value);
+                        }}
                           placeholder="e.g., collegeevent@okicici or 9876543210@ybl"
                           className="w-full px-3.5 py-2 rounded-xl text-xs font-mono border border-slate-200 bg-white text-slate-900 focus:outline-none focus:border-[#FF6B00]"
                         />
