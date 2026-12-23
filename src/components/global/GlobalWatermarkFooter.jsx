@@ -118,7 +118,7 @@ export default function GlobalWatermarkFooter({
   showQuickLinks = true,
 }) {
   return (
-    <footer className="w-full pt-8 sm:pt-10 pb-6 overflow-x-clip border-t border-orange-200/50 bg-gradient-to-b from-[#FFF6EC] to-white">
+    <footer className="w-full pt-8 sm:pt-10 pb-24 sm:pb-20 overflow-x-clip border-t border-orange-200/50 bg-gradient-to-b from-[#FFF6EC] to-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
         {showQuickLinks && onOpenInfoPage && (
           <div className="flex flex-wrap items-center justify-center sm:justify-between gap-x-5 gap-y-2 pb-4 border-b border-orange-200/50 text-xs sm:text-sm font-semibold text-gray-600">

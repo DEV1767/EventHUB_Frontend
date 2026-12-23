@@ -803,7 +803,7 @@ export default function StudentRagChat({
           1. FLOATING ACTION TRIGGER BUTTON (Bottom-Right)
          ======================================================== */}
       <div
-        className={`fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 items-center gap-2 ${
+        className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 items-center gap-2 ${
           isOpen ? 'hidden sm:flex' : 'flex'
         }`}
       >
@@ -825,25 +825,25 @@ export default function StudentRagChat({
           type="button"
           onClick={onToggle}
           aria-label="Toggle EventHub AI Chatbot"
-          className={`relative w-14 h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-2xl cursor-pointer group ${
+          className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition-all duration-300 shadow-2xl cursor-pointer group ${
             isOpen
               ? 'bg-[#1C2030] text-slate-200 border-2 border-slate-600 rotate-90 scale-95'
               : 'bg-white border-2 border-[#FF6B00] hover:scale-105 shadow-[0_8px_30px_rgb(255,107,0,0.28)]'
           }`}
         >
           {isOpen ? (
-            <X className="w-6 h-6 stroke-[2.2]" />
+            <X className="w-5 h-5 sm:w-6 sm:h-6 stroke-[2.2]" />
           ) : (
             <>
               {/* Ambient Glow Ping */}
-              <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
+              <span className="absolute -top-0.5 -right-0.5 sm:-top-1 sm:-right-1 flex h-3 w-3 sm:h-3.5 sm:w-3.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500 border-2 border-white"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 sm:h-3.5 sm:w-3.5 bg-emerald-500 border-2 border-white"></span>
               </span>
               <img
                 src="/eventhub-logo.png"
                 alt="EventHub AI"
-                className="w-8 h-8 object-contain group-hover:scale-110 transition-transform"
+                className="w-7 h-7 sm:w-8 sm:h-8 object-contain group-hover:scale-110 transition-transform"
               />
             </>
           )}
@@ -859,7 +859,7 @@ export default function StudentRagChat({
             isMinimized
               ? 'h-[100dvh] sm:h-[64px]'
               : 'h-[100dvh] sm:h-[600px] sm:max-h-[82vh]'
-          } rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-slate-200 bg-white sm:bg-white/95 text-slate-900 flex flex-col overflow-hidden transition-all duration-200 backdrop-blur-xl animate-view-fade`}
+          } rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-slate-200 bg-white sm:bg-white/95 text-slate-900 flex flex-col overflow-hidden transition-all duration-200 sm:backdrop-blur-xl animate-view-fade`}
         >
           {/* Header Bar */}
           <div className="px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-3.5 border-b border-slate-200 bg-white flex items-center justify-between flex-shrink-0">
@@ -1065,51 +1065,62 @@ export default function StudentRagChat({
                 <div ref={messagesEndRef} />
               </div>
 
-              {/* Quick Prompt Suggestions */}
-              <div className="px-3.5 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden border-t border-slate-200 bg-slate-50 flex-shrink-0">
-                {quickChips.map((chip, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleAskRag(chip)}
-                    className="px-2.5 py-1 rounded-lg text-[10px] font-mono bg-white hover:bg-orange-50 hover:text-[#FF6B00] border border-slate-200 text-slate-700 whitespace-nowrap cursor-pointer transition-colors shadow-xs"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
+              {/* Bottom Composer Area (Quick Pills + Unified Pill Input + Disclaimer) */}
+              <div className="bg-white border-t border-slate-200/80 flex-shrink-0 pt-2 pb-[max(0.625rem,env(safe-area-inset-bottom))] space-y-2">
+                {/* Quick Prompt Pills */}
+                <div className="relative">
+                  <div className="px-3.5 pr-8 flex items-center gap-1.5 overflow-x-auto no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                    {quickChips.map((chip, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => handleAskRag(chip)}
+                        className="px-3 py-1.5 rounded-full text-[11px] font-medium bg-slate-50 hover:bg-orange-50 hover:text-[#FF6B00] hover:border-orange-200 border border-slate-200 text-slate-700 whitespace-nowrap cursor-pointer transition-colors flex-shrink-0"
+                      >
+                        {chip}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-              {/* Chat Input Box + AI Disclaimer */}
-              <div className="border-t border-slate-200 bg-white flex-shrink-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                {/* Unified Pill Composer */}
                 <form
                   onSubmit={onSubmit}
-                  className="px-3 pt-2.5 pb-1.5 flex items-center gap-2"
+                  className="px-3"
                 >
-                  <input
-                    type="text"
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder={
-                      currentScopeEvent
-                        ? `Ask about ${currentScopeEvent.title || 'this event'}...`
-                        : "Ask about schedules, gate locations, passes..."
-                    }
-                    className="flex-1 min-w-0 px-3.5 py-2.5 sm:py-2 rounded-xl text-[15px] sm:text-xs border border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF6B00]"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!input.trim() || isTyping || rpmCooldownSec > 0}
-                    className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] disabled:opacity-40 disabled:hover:bg-[#FF6B00] text-white flex items-center justify-center cursor-pointer transition-colors shadow-md shadow-orange-500/20 flex-shrink-0"
-                    title={rpmCooldownSec > 0 ? `Wait ${rpmCooldownSec}s (30 req/min limit)` : 'Send'}
-                  >
-                    {rpmCooldownSec > 0 ? (
-                      <span className="text-[10px] font-mono font-bold">{rpmCooldownSec}s</span>
-                    ) : (
-                      <Send className="w-4 h-4" />
-                    )}
-                  </button>
+                  <div className="flex items-center gap-1.5 pl-4 pr-1.5 py-1.5 rounded-full border border-slate-200 bg-slate-50 focus-within:border-[#FF6B00] transition-colors">
+                    <input
+                      type="text"
+                      value={input}
+                      onChange={(e) => setInput(e.target.value)}
+                      placeholder={
+                        currentScopeEvent
+                          ? `Ask about ${currentScopeEvent.title || 'this event'}...`
+                          : "Ask about events, gates, passes..."
+                      }
+                      className="flex-1 min-w-0 py-1 text-[15px] sm:text-xs bg-transparent border-0 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-0"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!input.trim() || isTyping || rpmCooldownSec > 0}
+                      aria-label="Send message"
+                      className={`w-9 h-9 rounded-full flex items-center justify-center transition-all flex-shrink-0 ${
+                        !input.trim() || isTyping || rpmCooldownSec > 0
+                          ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                          : 'bg-[#FF6B00] hover:bg-[#EA5E00] text-white cursor-pointer shadow-sm'
+                      }`}
+                      title={rpmCooldownSec > 0 ? `Wait ${rpmCooldownSec}s (30 req/min limit)` : 'Send'}
+                    >
+                      {rpmCooldownSec > 0 ? (
+                        <span className="text-[10px] font-mono font-bold">{rpmCooldownSec}s</span>
+                      ) : (
+                        <Send className="w-4 h-4 -translate-x-[1px] translate-y-[0.5px]" />
+                      )}
+                    </button>
+                  </div>
                 </form>
-                <p className="px-3 pb-1 text-center text-[10px] text-slate-400 leading-tight">
+
+                <p className="px-4 text-center text-[10px] text-slate-400 leading-tight">
                   AI can make mistakes. Please verify important event details with the organiser.
                 </p>
               </div>
