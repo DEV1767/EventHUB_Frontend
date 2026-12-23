@@ -91,6 +91,7 @@ export default function FacultyDashboard({
   events: propEvents = [],
   teams: propTeams = [],
   onSaveEvent,
+  onUpdateEvents = null,
   onLogout,
 }) {
   // Pure Light Mode (Consistent Institutional Campus Theme)
@@ -3844,14 +3845,18 @@ export default function FacultyDashboard({
                 totalSpent: updated.totalSpent,
                 categories: updated.categories,
               };
+              setLiveBudgetByEventId((prev) => ({
+                ...prev,
+                [String(targetEvId)]: nextBudget,
+              }));
               setEvents((prev) => {
                 const updatedList = prev.map((ev) =>
                   (ev._id || ev.id) === targetEvId
                     ? { ...ev, budget: nextBudget }
                     : ev
                 );
-                if (onUpdateEvents) {
-                  onUpdateEvents(updatedList);
+                if (typeof onUpdateEvents === 'function') {
+                  queueMicrotask(() => onUpdateEvents(updatedList));
                 }
                 return updatedList;
               });

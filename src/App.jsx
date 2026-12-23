@@ -660,6 +660,7 @@ export default function App() {
             events={events}
             teams={teams}
             onSaveEvent={handleSaveEvent}
+            onUpdateEvents={setEvents}
             onLogout={handleLogout}
           />
         );

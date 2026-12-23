@@ -142,6 +142,7 @@ export default function ConfigureBudgetModal({
       }
 
       const budgetPayload = {
+        budgetDirty: true,
         budget: {
           totalAllocated: Number(totalCap) || 0,
           totalSpent: Number(totalSpentSum) || 0,
