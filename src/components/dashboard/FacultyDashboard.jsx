@@ -1073,6 +1073,7 @@ export default function FacultyDashboard({
                   { id: 'expenses', label: 'Budget & Ledger', icon: Receipt, badge: pendingClaimsCount || undefined },
                   { id: 'agent', label: 'AI Operations', icon: Bot },
                   { id: 'profile', label: 'Profile', icon: User },
+                  { id: 'settings', label: 'Settings', icon: Settings },
                 ].map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
@@ -3520,6 +3521,87 @@ export default function FacultyDashboard({
                 </div>
               </div>
 
+              {/* Organiser Governance & Verification Summary */}
+              <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+                      Organiser Verification &amp; Operations Summary
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Verified event authority status and live workload overview
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors cursor-pointer self-start sm:self-auto"
+                  >
+                    <Settings className="w-3.5 h-3.5 text-[#FF6B00]" />
+                    <span>Manage Password</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Pending Reviews</p>
+                    <p className="text-lg font-bold text-amber-700 mt-0.5 font-mono">{pendingClaimsCount}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Total Claims</p>
+                    <p className="text-lg font-bold text-slate-900 mt-0.5 font-mono">{expenseClaims.length}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">College Scope</p>
+                    <p className="text-xs font-bold text-slate-800 mt-1.5 truncate">{faculty.collegename}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Access Status</p>
+                    <p className="text-xs font-bold text-emerald-700 mt-1.5">✓ Active Organiser</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-emerald-900">Verified Institutional Account</p>
+                      <p className="text-[11px] text-emerald-700 font-mono truncate">{faculty.email}</p>
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-orange-50/70 border border-orange-200 flex items-center gap-2.5">
+                    <Building2 className="w-4 h-4 text-[#FF6B00] flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-slate-900">Department &amp; Employee ID</p>
+                      <p className="text-[11px] text-slate-600 truncate">
+                        {faculty.department} • {faculty.employeeId}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================= TAB 7: SETTINGS ================= */}
+          {activeTab === 'settings' && (
+            <div className="space-y-6 animate-view-fade">
+              <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-orange-100 text-[#FF6B00] flex items-center justify-center flex-shrink-0">
+                    <Settings className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+                      Account Settings
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Reset or change your password, review account details, and manage your session
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               <ProfilePasswordCard
                 email={faculty.email}
                 onNotify={(msg) => {
@@ -3527,6 +3609,42 @@ export default function FacultyDashboard({
                   setTimeout(() => setToastNotice(''), 3500);
                 }}
               />
+
+              <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 tracking-tight">Account &amp; Session</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Signed-in organiser account details on this device</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Email Address</p>
+                    <p className="text-xs font-bold text-slate-800 font-mono mt-1 truncate">{faculty.email}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Institution</p>
+                    <p className="text-xs font-bold text-slate-800 mt-1 truncate">{faculty.collegename}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Role</p>
+                    <p className="text-xs font-bold text-slate-800 mt-1 truncate">Event Organiser</p>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+                  <p className="text-xs text-slate-500">
+                    Need to switch accounts? Sign out safely from this browser.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </main>

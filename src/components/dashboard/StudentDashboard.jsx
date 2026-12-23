@@ -68,7 +68,8 @@ import {
   Share2,
   Trash2,
   Copy,
-  Mail
+  Mail,
+  Settings
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture, uploadIdCard } from '../../api/auth';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
@@ -1122,6 +1123,7 @@ export default function StudentDashboard({
                     { id: 'scan', label: 'Gate Scanner', icon: QrCode, badge: 'Gate' }
                   ] : []),
                   { id: 'profile', label: 'Profile', icon: User },
+                  { id: 'settings', label: 'Settings', icon: Settings },
                 ].map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
@@ -3283,6 +3285,91 @@ export default function StudentDashboard({
                 </div>
               </div>
 
+              {/* Account & Activity Summary */}
+              <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+                      Account &amp; Activity Summary
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Your verified EventHub student profile and participation snapshot
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('settings')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors cursor-pointer self-start sm:self-auto"
+                  >
+                    <Settings className="w-3.5 h-3.5 text-[#FF6B00]" />
+                    <span>Manage Password</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Events Joined</p>
+                    <p className="text-lg font-bold text-slate-900 mt-0.5 font-mono">{upcomingEvents.length}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Confirmed Passes</p>
+                    <p className="text-lg font-bold text-emerald-700 mt-0.5 font-mono">
+                      {upcomingEvents.filter((p) => p.registrationStatus === 'confirmed').length}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Coordinator Events</p>
+                    <p className="text-lg font-bold text-[#FF6B00] mt-0.5 font-mono">{assignedCoordinatorEvents.length}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">ID Card Status</p>
+                    <p className={`text-xs font-bold mt-1.5 ${currentIdCard ? 'text-emerald-700' : 'text-amber-700'}`}>
+                      {currentIdCard ? '✓ Uploaded' : 'Pending Upload'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-emerald-900">Email Verified</p>
+                      <p className="text-[11px] text-emerald-700 font-mono truncate">{student.email || user?.email || '—'}</p>
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-orange-50/70 border border-orange-200 flex items-center gap-2.5">
+                    <GraduationCap className="w-4 h-4 text-[#FF6B00] flex-shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-slate-900">Account Role</p>
+                      <p className="text-[11px] text-slate-600 truncate">
+                        {isStudentCoordinator ? 'Student & Event Coordinator' : 'Student'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================= TAB: SETTINGS ================= */}
+          {activeTab === 'settings' && (
+            <div className="space-y-6 animate-view-fade">
+              <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-orange-100 text-[#FF6B00] flex items-center justify-center flex-shrink-0">
+                    <Settings className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+                      Account Settings
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      Manage your password, security, and active session
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               <ProfilePasswordCard
                 email={student.email || user?.email || ''}
                 onNotify={(msg) => {
@@ -3290,6 +3377,42 @@ export default function StudentDashboard({
                   setTimeout(() => setUpdateFeedback(''), 3500);
                 }}
               />
+
+              <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 tracking-tight">Account &amp; Session</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Signed-in account details on this device</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Email Address</p>
+                    <p className="text-xs font-bold text-slate-800 font-mono mt-1 truncate">{student.email || user?.email || '—'}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Institution</p>
+                    <p className="text-xs font-bold text-slate-800 mt-1 truncate">{student.collegename || user?.collegename || '—'}</p>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Department</p>
+                    <p className="text-xs font-bold text-slate-800 mt-1 truncate">{student.department || user?.department || '—'}</p>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-3 flex-wrap">
+                  <p className="text-xs text-slate-500">
+                    Need to switch accounts? Sign out safely from this browser.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </main>
