@@ -70,6 +70,7 @@ import {
   Share2,
   Wallet,
   Lock,
+  ClipboardList,
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture } from '../../api/auth';
 import { fetchMyWalletApi, unlockEventTeamsWithWalletApi } from '../../api/wallet';
@@ -345,6 +346,10 @@ export default function FacultyDashboard({
   const [expenseClaims, setExpenseClaims] = useState([]);
   const [expenseStatusFilter, setExpenseStatusFilter] = useState('all');
   const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('All');
+  const [requestStatusFilter, setRequestStatusFilter] = useState('all');
+  const [requestSearchQuery, setRequestSearchQuery] = useState('');
+  const [requestDateFilter, setRequestDateFilter] = useState('');
+  const [requestEventFilter, setRequestEventFilter] = useState('all');
   const [inspectingExpense, setInspectingExpense] = useState(null);
   const [expandedExpenseIds, setExpandedExpenseIds] = useState({});
   const [settlingExpense, setSettlingExpense] = useState(null);
@@ -435,7 +440,7 @@ export default function FacultyDashboard({
 
   useEffect(() => {
     refreshBudgetExpenses(events);
-  }, [events.length, activeTab === 'expenses']);
+  }, [events.length, activeTab === 'expenses', activeTab === 'requests']);
 
   // Budget calculations based on selected event (or aggregate across all events when "All Events" selected)
   const getEventBudget = (ev) => {
@@ -478,10 +483,64 @@ export default function FacultyDashboard({
   const remainingBudget = Math.max(0, totalAllocated - totalSpent);
   const overallUtilization = totalAllocated > 0 ? Number(((totalSpent / totalAllocated) * 100).toFixed(1)) : 0;
   const isBudgetAlarmTriggered = overallUtilization >= 90;
-  const pendingClaims = relevantClaims.filter((c) =>
-    c.requestStage === 'pre_approval'
-      ? c.preApprovalStatus === 'pending'
-      : c.approvalStatus === 'pending'
+  const preApprovalRequests = useMemo(
+    () => expenseClaims.filter((c) => c.requestStage === 'pre_approval'),
+    [expenseClaims]
+  );
+  const pendingPreApprovalCount = useMemo(
+    () => preApprovalRequests.filter((c) => c.preApprovalStatus === 'pending').length,
+    [preApprovalRequests]
+  );
+  const approvedPreApprovalCount = useMemo(
+    () => preApprovalRequests.filter((c) => c.preApprovalStatus === 'approved').length,
+    [preApprovalRequests]
+  );
+  const rejectedPreApprovalCount = useMemo(
+    () => preApprovalRequests.filter((c) => c.preApprovalStatus === 'rejected').length,
+    [preApprovalRequests]
+  );
+
+  const filteredPurchaseRequests = useMemo(() => {
+    const q = requestSearchQuery.trim().toLowerCase();
+    return preApprovalRequests.filter((c) => {
+      const matchEvent =
+        requestEventFilter === 'all' || getClaimEventId(c) === String(requestEventFilter);
+      const matchStatus =
+        requestStatusFilter === 'all' ||
+        (c.preApprovalStatus || 'pending') === requestStatusFilter;
+      const createdDate = c.createdAt ? new Date(c.createdAt) : null;
+      const localDateKey =
+        createdDate && !Number.isNaN(createdDate.getTime())
+          ? `${createdDate.getFullYear()}-${String(createdDate.getMonth() + 1).padStart(2, '0')}-${String(createdDate.getDate()).padStart(2, '0')}`
+          : '';
+      const matchDate = !requestDateFilter || localDateKey === requestDateFilter;
+      const coord = c.coordinator || c.coordinatorId || {};
+      const matchSearch =
+        !q ||
+        [
+          c.title,
+          c.preApprovalNote,
+          c.category,
+          c.eventName,
+          coord.name,
+          coord.email,
+          coord.department,
+          coord.phonenumber,
+        ]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(q));
+      return matchEvent && matchStatus && matchDate && matchSearch;
+    });
+  }, [
+    preApprovalRequests,
+    requestEventFilter,
+    requestStatusFilter,
+    requestDateFilter,
+    requestSearchQuery,
+  ]);
+
+  const pendingClaims = relevantClaims.filter(
+    (c) => c.requestStage !== 'pre_approval' && c.approvalStatus === 'pending'
   );
   const pendingClaimsCount = pendingClaims.length;
 
@@ -683,21 +742,19 @@ export default function FacultyDashboard({
 
   const filteredExpenseClaims = useMemo(() => {
     return relevantClaims.filter((c) => {
-      const isPreStage = c.requestStage === 'pre_approval';
-      const isPaid = !isPreStage && (c.paymentStatus === 'paid' || c.approvalStatus === 'reimbursed' || c.status === 'Reimbursed');
-      const isPrePend = isPreStage && c.preApprovalStatus === 'pending';
-      const isPreAppr = isPreStage && c.preApprovalStatus === 'approved';
-      const isPreRej = isPreStage && c.preApprovalStatus === 'rejected';
+      // Pre-approval buy requests live on the dedicated "Purchase Requests" page
+      if (c.requestStage === 'pre_approval') return false;
+      const isPaid = c.paymentStatus === 'paid' || c.approvalStatus === 'reimbursed' || c.status === 'Reimbursed';
       const matchStatus =
         expenseStatusFilter === 'all' ||
         (expenseStatusFilter === 'reimbursed'
           ? isPaid
           : expenseStatusFilter === 'approved'
-            ? (isPreAppr || (!isPreStage && c.approvalStatus === 'approved' && !isPaid))
+            ? (c.approvalStatus === 'approved' && !isPaid)
             : expenseStatusFilter === 'pending'
-              ? (isPrePend || (!isPreStage && c.approvalStatus === 'pending'))
+              ? c.approvalStatus === 'pending'
               : expenseStatusFilter === 'rejected'
-                ? (isPreRej || c.approvalStatus === 'rejected')
+                ? c.approvalStatus === 'rejected'
                 : c.approvalStatus?.toLowerCase() === expenseStatusFilter.toLowerCase());
       const matchCat =
         expenseCategoryFilter === 'All' ||
@@ -1072,6 +1129,7 @@ export default function FacultyDashboard({
                   { id: 'events', label: 'Events & Forms', icon: Calendar, badge: events.length },
                   { id: 'rosters', label: 'Student Rosters', icon: Users, badge: teams.length },
                   { id: 'attendance', label: 'Gate Attendance', icon: QrCode },
+                  { id: 'requests', label: 'Purchase Requests', icon: ClipboardList, badge: pendingPreApprovalCount || undefined },
                   { id: 'expenses', label: 'Budget & Ledger', icon: Receipt, badge: pendingClaimsCount || undefined },
                   { id: 'agent', label: 'AI Operations', icon: Bot },
                   { id: 'profile', label: 'Profile', icon: User },
@@ -2661,6 +2719,373 @@ export default function FacultyDashboard({
             </div>
           )}
 
+          {/* ================= TAB 4B: DEDICATED PURCHASE REQUESTS PAGE ================= */}
+          {activeTab === 'requests' && (
+            <div className="space-y-6 animate-view-fade">
+              {/* Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
+                    <ClipboardList className="w-6 h-6 text-[#FF6B00] flex-shrink-0" />
+                    <span>Purchase Requests</span>
+                  </h1>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                    Review coordinator buy requests before approving them to purchase and upload PDF bills.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('expenses')}
+                  className="self-start sm:self-auto px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Receipt className="w-3.5 h-3.5 text-[#FF6B00]" />
+                  <span>Open Budget &amp; Ledger</span>
+                </button>
+              </div>
+
+              {/* KPI Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/70">
+                  <p className="text-[11px] font-mono uppercase font-semibold text-amber-700">Pending Review</p>
+                  <p className="text-2xl font-extrabold font-mono text-amber-900 mt-1">{pendingPreApprovalCount}</p>
+                  <p className="text-[11px] text-amber-700/90 mt-0.5">Awaiting your decision</p>
+                </div>
+                <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/70">
+                  <p className="text-[11px] font-mono uppercase font-semibold text-emerald-700">Approved to Buy</p>
+                  <p className="text-2xl font-extrabold font-mono text-emerald-900 mt-1">{approvedPreApprovalCount}</p>
+                  <p className="text-[11px] text-emerald-700/90 mt-0.5">Unlocked for PDF bill upload</p>
+                </div>
+                <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50/70">
+                  <p className="text-[11px] font-mono uppercase font-semibold text-rose-700">Rejected</p>
+                  <p className="text-2xl font-extrabold font-mono text-rose-900 mt-1">{rejectedPreApprovalCount}</p>
+                  <p className="text-[11px] text-rose-700/90 mt-0.5">Declined with reason</p>
+                </div>
+              </div>
+
+              {/* Search, Date & Event Filter Bar */}
+              <div className="p-4 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                  <div className="relative md:col-span-5">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={requestSearchQuery}
+                      onChange={(e) => setRequestSearchQuery(e.target.value)}
+                      placeholder="Search student name, dept, email, item, or note..."
+                      className="w-full pl-9 pr-8 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF6B00]"
+                    />
+                    {requestSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setRequestSearchQuery('')}
+                        aria-label="Clear search"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="md:col-span-3">
+                    <input
+                      type="date"
+                      value={requestDateFilter}
+                      onChange={(e) => setRequestDateFilter(e.target.value)}
+                      aria-label="Filter by request date"
+                      title="Filter by the day the student raised the request"
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#FF6B00]"
+                    />
+                  </div>
+
+                  <div className="md:col-span-4 flex items-center gap-2">
+                    <select
+                      value={requestEventFilter}
+                      onChange={(e) => setRequestEventFilter(e.target.value)}
+                      className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#FF6B00] cursor-pointer"
+                    >
+                      <option value="all">All Events</option>
+                      {events.map((ev) => (
+                        <option key={ev._id || ev.id} value={ev._id || ev.id}>
+                          {ev.title}
+                        </option>
+                      ))}
+                    </select>
+                    {(requestSearchQuery || requestDateFilter || requestEventFilter !== 'all' || requestStatusFilter !== 'all') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRequestSearchQuery('');
+                          setRequestDateFilter('');
+                          setRequestEventFilter('all');
+                          setRequestStatusFilter('all');
+                        }}
+                        className="px-3 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 whitespace-nowrap cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Status Filter Pills */}
+                <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {[
+                      { id: 'all', label: `All (${preApprovalRequests.length})` },
+                      { id: 'pending', label: `Pending (${pendingPreApprovalCount})` },
+                      { id: 'approved', label: `Approved (${approvedPreApprovalCount})` },
+                      { id: 'rejected', label: `Rejected (${rejectedPreApprovalCount})` },
+                    ].map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setRequestStatusFilter(f.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                          requestStatusFilter === f.id
+                            ? 'bg-[#FF6B00] text-white shadow-2xs'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-mono text-slate-500">
+                    Showing {filteredPurchaseRequests.length} request{filteredPurchaseRequests.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Requests Table / Mobile Cards */}
+              {filteredPurchaseRequests.length === 0 ? (
+                <div className="p-12 text-center rounded-2xl border border-dashed border-slate-200 bg-slate-50 space-y-2">
+                  <ClipboardList className="w-10 h-10 text-slate-300 mx-auto" />
+                  <h4 className="text-sm font-bold text-slate-800">No purchase requests found</h4>
+                  <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                    Try adjusting the student search, date, event, or status filter.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-2xl bg-white shadow-xs">
+                    <table className="w-full min-w-[820px] text-left text-xs">
+                      <thead className="bg-slate-50/80 border-b border-slate-200 font-mono uppercase text-slate-500 text-[10px]">
+                        <tr>
+                          <th className="py-3 px-4 whitespace-nowrap min-w-[260px]">Request Details</th>
+                          <th className="py-3 px-3 whitespace-nowrap">Category</th>
+                          <th className="py-3 px-3 whitespace-nowrap">Raised By</th>
+                          <th className="py-3 px-3 whitespace-nowrap">Date Raised</th>
+                          <th className="py-3 px-3 text-right whitespace-nowrap">Est. Amount</th>
+                          <th className="py-3 px-3 text-center whitespace-nowrap">Status</th>
+                          <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredPurchaseRequests.map((reqItem) => {
+                          const st = reqItem.preApprovalStatus || 'pending';
+                          const isPending = st === 'pending';
+                          const isApproved = st === 'approved';
+                          const isRejected = st === 'rejected';
+                          const coord = reqItem.coordinator || reqItem.coordinatorId || {};
+                          const dtStr = reqItem.createdAt
+                            ? new Date(reqItem.createdAt).toLocaleDateString('en-IN', {
+                                day: '2-digit',
+                                month: 'short',
+                                year: 'numeric',
+                              })
+                            : '—';
+                          return (
+                            <tr key={reqItem._id || reqItem.id} className="hover:bg-slate-50/60 transition-colors">
+                              <td className="py-3.5 px-4 max-w-[340px]">
+                                <p className="font-bold text-slate-900 leading-snug">{reqItem.title}</p>
+                                <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
+                                  {reqItem.eventName || 'Campus Event'}
+                                </p>
+                                {reqItem.preApprovalNote && (
+                                  <p className="text-[11px] text-slate-600 italic mt-0.5">
+                                    Note: {reqItem.preApprovalNote}
+                                  </p>
+                                )}
+                                {isRejected && (reqItem.preApprovalRejectionReason || reqItem.rejectionReason) && (
+                                  <p className="text-[11px] text-red-600 font-medium mt-1">
+                                    Reason: {reqItem.preApprovalRejectionReason || reqItem.rejectionReason}
+                                  </p>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-700 whitespace-nowrap">
+                                  {reqItem.category}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap">
+                                <p className="font-semibold text-slate-900">{coord.name || 'Coordinator'}</p>
+                                <p className="text-[11px] text-slate-500 font-mono">
+                                  {coord.department || '—'}
+                                </p>
+                                {coord.email && (
+                                  <p className="text-[10.5px] text-slate-400 truncate max-w-[180px]">{coord.email}</p>
+                                )}
+                              </td>
+                              <td className="py-3.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                                {dtStr}
+                              </td>
+                              <td className="py-3.5 px-3 text-right font-mono font-bold text-slate-900 text-sm whitespace-nowrap">
+                                ₹{Number(reqItem.requestedAmount || reqItem.amount || 0).toLocaleString()}
+                              </td>
+                              <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase whitespace-nowrap border ${
+                                    isApproved
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : isRejected
+                                        ? 'bg-red-50 text-red-700 border-red-200'
+                                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  }`}
+                                >
+                                  {isApproved ? 'Approved to Buy' : isRejected ? 'Rejected' : 'Pending'}
+                                </span>
+                              </td>
+                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                {isPending ? (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleApprovePreApproval(reqItem._id || reqItem.id)}
+                                      className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs border border-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      Approve to Buy
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setRejectingExpense(reqItem);
+                                        setRejectReasonInput('');
+                                        setRejectReasonError('');
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer whitespace-nowrap"
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400 font-mono">
+                                    {isApproved ? 'Awaiting bill' : 'Closed'}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Cards */}
+                  <div className="grid grid-cols-1 gap-3 md:hidden">
+                    {filteredPurchaseRequests.map((reqItem) => {
+                      const st = reqItem.preApprovalStatus || 'pending';
+                      const isPending = st === 'pending';
+                      const isApproved = st === 'approved';
+                      const isRejected = st === 'rejected';
+                      const coord = reqItem.coordinator || reqItem.coordinatorId || {};
+                      const dtStr = reqItem.createdAt
+                        ? new Date(reqItem.createdAt).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })
+                        : '—';
+                      return (
+                        <div
+                          key={reqItem._id || reqItem.id}
+                          className="p-4 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-700">
+                                  {reqItem.category}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                                    isApproved
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      : isRejected
+                                        ? 'bg-red-50 text-red-700 border-red-200'
+                                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                                  }`}
+                                >
+                                  {isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending'}
+                                </span>
+                              </div>
+                              <h4 className="text-sm font-bold text-slate-900 leading-snug">{reqItem.title}</h4>
+                            </div>
+                            <div className="text-right flex-shrink-0">
+                              <p className="text-base font-extrabold font-mono text-slate-900">
+                                ₹{Number(reqItem.requestedAmount || reqItem.amount || 0).toLocaleString()}
+                              </p>
+                              <p className="text-[10px] font-mono text-slate-400 mt-0.5">{dtStr}</p>
+                            </div>
+                          </div>
+
+                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-[11px] space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-slate-500">Raised By:</span>
+                              <span className="font-semibold text-slate-800 truncate">
+                                {coord.name || 'Coordinator'} ({coord.department || '—'})
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-slate-500">Event:</span>
+                              <span className="font-medium text-slate-700 truncate">
+                                {reqItem.eventName || 'Campus Event'}
+                              </span>
+                            </div>
+                            {reqItem.preApprovalNote && (
+                              <p className="text-slate-600 italic pt-1 border-t border-slate-200/60">
+                                Note: {reqItem.preApprovalNote}
+                              </p>
+                            )}
+                          </div>
+
+                          {isRejected && (reqItem.preApprovalRejectionReason || reqItem.rejectionReason) && (
+                            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-700">
+                              <strong>Rejection Reason:</strong> {reqItem.preApprovalRejectionReason || reqItem.rejectionReason}
+                            </div>
+                          )}
+
+                          {isPending && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleApprovePreApproval(reqItem._id || reqItem.id)}
+                                className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200 transition-colors cursor-pointer"
+                              >
+                                Approve to Buy
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRejectingExpense(reqItem);
+                                  setRejectReasonInput('');
+                                  setRejectReasonError('');
+                                }}
+                                className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs border border-red-200 transition-colors cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* ================= TAB 5: FEST BUDGET & EXPENSE LEDGER (PRD Module 4) ================= */}
           {activeTab === 'expenses' && (
             <div className="space-y-6 animate-view-fade">
@@ -2898,8 +3323,21 @@ export default function FacultyDashboard({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-                      Expense Claims & Reimbursements
+                      Expense Claims &amp; Reimbursements
                     </h3>
+                    {pendingPreApprovalCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('requests')}
+                        className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#FF6B00] hover:underline cursor-pointer"
+                      >
+                        <ClipboardList className="w-3.5 h-3.5" />
+                        <span>
+                          {pendingPreApprovalCount} buy {pendingPreApprovalCount === 1 ? 'request' : 'requests'} awaiting approval — open Purchase Requests
+                        </span>
+                        <ChevronRight className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
 
                   {/* Filter Pills with Horizontal Scroll on Mobile */}
@@ -2939,17 +3377,17 @@ export default function FacultyDashboard({
                   <>
                     {/* Desktop View: Clean Structured Table */}
                     <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-2xl bg-white">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full min-w-[920px] text-left text-xs">
                         <thead className="bg-slate-50/80 border-b border-slate-200 font-mono uppercase text-slate-500 text-[10px]">
                           <tr>
-                            <th className="py-3 px-4">Claim & Item Details</th>
-                            <th className="py-3 px-4">Category</th>
-                            <th className="py-3 px-4">Claimed By</th>
-                            <th className="py-3 px-4">Receiving UPI</th>
-                            <th className="py-3 px-4 text-right">Amount (₹)</th>
-                            <th className="py-3 px-4 text-center">Bill Score</th>
-                            <th className="py-3 px-4 text-center">Status</th>
-                            <th className="py-3 px-4 text-right">Actions</th>
+                            <th className="py-3 px-4 whitespace-nowrap min-w-[230px]">Claim &amp; Details</th>
+                            <th className="py-3 px-3 whitespace-nowrap">Category</th>
+                            <th className="py-3 px-3 whitespace-nowrap">Claimed By</th>
+                            <th className="py-3 px-3 whitespace-nowrap">Receiving UPI</th>
+                            <th className="py-3 px-3 text-right whitespace-nowrap">Amount</th>
+                            <th className="py-3 px-3 text-center whitespace-nowrap">Bill Score</th>
+                            <th className="py-3 px-3 text-center whitespace-nowrap">Status</th>
+                            <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -3086,9 +3524,9 @@ export default function FacultyDashboard({
                                     );
                                   })()}
                                 </td>
-                                <td className="py-3.5 px-4 text-center">
+                                <td className="py-3.5 px-3 text-center whitespace-nowrap">
                                   <span
-                                    className={`inline-flex items-center gap-1 text-[10.5px] font-mono px-2.5 py-1 rounded-full font-semibold uppercase ${isReimbursed || isPreApproved
+                                    className={`inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-1 rounded-full font-semibold uppercase whitespace-nowrap ${isReimbursed || isPreApproved
                                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                       : isApproved
                                         ? 'bg-blue-50 text-blue-700 border border-blue-200'
