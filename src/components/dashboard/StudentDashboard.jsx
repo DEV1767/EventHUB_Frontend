@@ -3213,8 +3213,8 @@ export default function StudentDashboard({
               <ProfilePasswordCard
                 email={student.email || user?.email || ''}
                 onNotify={(msg) => {
-                  setToastMessage(msg);
-                  setTimeout(() => setToastMessage(''), 3500);
+                  setUpdateFeedback(msg);
+                  setTimeout(() => setUpdateFeedback(''), 3500);
                 }}
               />
             </div>

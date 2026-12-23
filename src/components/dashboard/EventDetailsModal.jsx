@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getSafeHttpUrl } from '../../utils/safeUrl';
+import { getSafeHttpUrl, getRulebookDownloadUrl } from '../../utils/safeUrl';
 import {
   X,
   Calendar,
@@ -22,11 +22,11 @@ import {
   UserCheck,
   ExternalLink,
   Share2,
-  Check
+  Check,
+  Download
 } from 'lucide-react';
 import { fetchEventById } from '../../api/events';
 import { isEventRegistrationClosed } from '../../utils/eventRegistration';
-import { getRulebookDownloadUrl } from '../../utils/safeUrl';
 
 const CATEGORY_DEFAULT_BANNERS = {
   Hackathon: 'https://images.unsplash.com/photo-1504384308090-c894fdcc538d?w=1200&auto=format&fit=crop&q=80',
