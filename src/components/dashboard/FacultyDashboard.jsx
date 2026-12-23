@@ -3037,14 +3037,18 @@ export default function FacultyDashboard({
                                     }
                                     const ba = claim.billAnalysis;
                                     if (ba && typeof ba.correctnessScore === 'number') {
-                                      const lvl = ba.confidenceLevel || 'SCORED';
+                                      const hasAmtMismatch = Boolean(ba.amountCheck && !ba.amountCheck.matches);
+                                      const lvl = hasAmtMismatch ? 'MISMATCH' : (ba.confidenceLevel || 'SCORED');
+                                      const shownScore = hasAmtMismatch
+                                        ? Math.min(Math.round(ba.correctnessScore), 45)
+                                        : Math.round(ba.correctnessScore);
                                       const cls =
-                                        lvl === 'HIGH'
-                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                          : lvl === 'MEDIUM'
-                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                            : lvl === 'LOW'
-                                              ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                        hasAmtMismatch || lvl === 'LOW' || lvl === 'UNREADABLE'
+                                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                          : lvl === 'HIGH'
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : lvl === 'MEDIUM'
+                                              ? 'bg-amber-50 text-amber-700 border-amber-200'
                                               : 'bg-slate-100 text-slate-600 border-slate-200';
                                       return (
                                         <div className="inline-flex flex-col items-center gap-0.5">
@@ -3054,9 +3058,14 @@ export default function FacultyDashboard({
                                             className={`inline-flex items-center gap-1 text-[10.5px] font-mono px-2 py-0.5 rounded-full font-bold border cursor-pointer ${cls}`}
                                             title={ba.summary || 'View full bill correctness breakdown'}
                                           >
-                                            <span>{Math.round(ba.correctnessScore)}%</span>
+                                            <span>{shownScore}%</span>
                                             <span>{lvl}</span>
                                           </button>
+                                          {hasAmtMismatch && (
+                                            <span className="text-[9.5px] font-mono font-semibold text-rose-700">
+                                              Amt Mismatch
+                                            </span>
+                                          )}
                                           {ba.duplicateCheck?.potentialDuplicate && (
                                             <span className="text-[9.5px] font-mono font-semibold text-amber-700">
                                               Dup {Math.round(ba.duplicateCheck.matchPercentage || 0)}%
@@ -3067,8 +3076,12 @@ export default function FacultyDashboard({
                                     }
                                     const st = claim.aiProcessingStatus || 'pending';
                                     return (
-                                      <span className="inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200 uppercase">
-                                        {st === 'failed' ? 'OCR Failed' : st === 'processing' ? 'Scanning...' : 'OCR Pending'}
+                                      <span className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full border uppercase ${
+                                        st === 'failed'
+                                          ? 'bg-rose-50 text-rose-700 border-rose-200 font-semibold'
+                                          : 'bg-slate-100 text-slate-500 border-slate-200'
+                                      }`}>
+                                        {st === 'failed' ? 'Not Extractable' : st === 'processing' ? 'Scanning...' : 'OCR Pending'}
                                       </span>
                                     );
                                   })()}

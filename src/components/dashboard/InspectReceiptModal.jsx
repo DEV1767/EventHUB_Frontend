@@ -43,10 +43,12 @@ export default function InspectReceiptModal({
   const invoiceDetails = expense.invoiceDetails || null;
   const ocrStatus = expense.aiProcessingStatus || 'pending';
 
-  const scoreLevelStyle = (level) => {
+  const scoreLevelStyle = (level, hasAmountMismatch = false) => {
+    if (hasAmountMismatch || level === 'LOW' || level === 'UNREADABLE') {
+      return { badge: 'bg-rose-100 text-rose-800 border-rose-200', bar: 'bg-rose-500', card: 'bg-rose-50/70 border-rose-300 text-rose-950' };
+    }
     if (level === 'HIGH') return { badge: 'bg-emerald-100 text-emerald-800 border-emerald-200', bar: 'bg-emerald-500', card: 'bg-emerald-50/60 border-emerald-200 text-emerald-950' };
     if (level === 'MEDIUM') return { badge: 'bg-amber-100 text-amber-800 border-amber-200', bar: 'bg-amber-500', card: 'bg-amber-50/60 border-amber-200 text-amber-950' };
-    if (level === 'LOW') return { badge: 'bg-rose-100 text-rose-800 border-rose-200', bar: 'bg-rose-500', card: 'bg-rose-50/60 border-rose-200 text-rose-950' };
     return { badge: 'bg-slate-100 text-slate-700 border-slate-200', bar: 'bg-slate-400', card: 'bg-slate-50 border-slate-200 text-slate-800' };
   };
 
@@ -128,10 +130,13 @@ export default function InspectReceiptModal({
 
           {/* Bill Correctness OCR Analysis Card */}
           {billAnalysis ? (() => {
-            const st = scoreLevelStyle(billAnalysis.confidenceLevel);
-            const score = Math.max(0, Math.min(100, Math.round(billAnalysis.correctnessScore || 0)));
             const dup = billAnalysis.duplicateCheck;
             const amtCheck = billAnalysis.amountCheck;
+            const hasAmtMismatch = Boolean(amtCheck && !amtCheck.matches);
+            const st = scoreLevelStyle(billAnalysis.confidenceLevel, hasAmtMismatch);
+            const rawScore = Math.max(0, Math.min(100, Math.round(billAnalysis.correctnessScore || 0)));
+            const score = hasAmtMismatch ? Math.min(rawScore, 45) : rawScore;
+            const levelLabel = hasAmtMismatch ? 'MISMATCH' : (billAnalysis.confidenceLevel || 'SCORED');
             return (
               <div className={`p-4 rounded-2xl border text-xs space-y-3 ${st.card}`}>
                 <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -142,7 +147,7 @@ export default function InspectReceiptModal({
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-extrabold text-base">{score}%</span>
                     <span className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold uppercase ${st.badge}`}>
-                      {billAnalysis.confidenceLevel || 'SCORED'}
+                      {levelLabel}
                     </span>
                   </div>
                 </div>
@@ -169,7 +174,7 @@ export default function InspectReceiptModal({
                 )}
 
                 {amtCheck && (
-                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-300/40 font-mono text-[11px]">
+                  <div className={`grid grid-cols-3 gap-2 pt-2 border-t font-mono text-[11px] ${!amtCheck.matches ? 'border-rose-300 bg-rose-100/60 -mx-1 px-2.5 py-2 rounded-xl text-rose-900' : 'border-slate-300/40'}`}>
                     <div>
                       <span className="block text-[10px] opacity-70 uppercase">Claimed</span>
                       <span className="font-bold">₹{amtCheck.requestedAmount}</span>
@@ -266,19 +271,19 @@ export default function InspectReceiptModal({
               </div>
             </div>
           ) : (
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs text-slate-600">
+            <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between gap-2 text-xs text-rose-800">
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-slate-400" />
+                <ShieldCheck className="w-4 h-4 text-rose-500 flex-shrink-0" />
                 <span>
                   {ocrStatus === 'processing'
                     ? 'OCR bill correctness analysis is currently running...'
                     : ocrStatus === 'failed'
-                      ? 'OCR analysis failed for this receipt — please verify manually.'
-                      : 'OCR bill correctness score is pending (QStash queue or pre-update bill).'}
+                      ? 'This image/file is not in an extractable format. Please upload a clear PDF (max 2 MB) or verify manually.'
+                      : 'OCR bill correctness score is pending.'}
                 </span>
               </span>
-              <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-500">
-                {ocrStatus}
+              <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded bg-white border border-rose-200 text-rose-700 flex-shrink-0">
+                {ocrStatus === 'failed' ? 'UNREADABLE' : ocrStatus}
               </span>
             </div>
           )}

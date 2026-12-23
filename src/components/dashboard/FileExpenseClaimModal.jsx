@@ -12,7 +12,6 @@ import {
   Tag
 } from 'lucide-react';
 import { submitExpenseClaimApi, uploadBillForApprovedRequestApi } from '../../api/expenses';
-import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
 const EXPENSE_CATEGORIES = [
   'Food',
@@ -84,36 +83,26 @@ export default function FileExpenseClaimModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const handleFileChange = async (e) => {
+  const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/') && file.size > 5 * 1024 * 1024) {
-      setErrorMsg('PDF receipt size exceeds 5MB limit.');
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (!isPdf) {
+      setErrorMsg('Please upload your bill in PDF format only (max 2 MB).');
+      e.target.value = '';
       return;
     }
 
-    let finalFile = file;
-    if (file.type.startsWith('image/')) {
-      try {
-        finalFile = await prepareConstrainedImage(file, { maxKB: 200, maxWidth: 1200, maxHeight: 1200 });
-      } catch (err) {
-        setErrorMsg(err?.message || 'Receipt image must not exceed 200KB.');
-        e.target.value = '';
-        return;
-      }
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg('PDF bill size exceeds the 2 MB limit. Please compress it and try again.');
+      e.target.value = '';
+      return;
     }
 
-    setBillFile(finalFile);
+    setBillFile(file);
+    setBillPreview(null);
     setErrorMsg('');
-
-    if (finalFile.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = () => setBillPreview(reader.result);
-      reader.readAsDataURL(finalFile);
-    } else {
-      setBillPreview(null);
-    }
   };
 
   const handleSubmit = async (e) => {
@@ -162,7 +151,7 @@ export default function FileExpenseClaimModal({
       return;
     }
     if (!billFile) {
-      setErrorMsg('Please attach the purchase bill receipt (Image or PDF).');
+      setErrorMsg('Please attach the purchase bill as a PDF (max 2 MB).');
       return;
     }
 
@@ -432,14 +421,17 @@ export default function FileExpenseClaimModal({
 
           {/* Bill Receipt Upload */}
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-              Bill or Receipt Document <span className="text-red-500">*</span>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Bill or Receipt Document (PDF Only) <span className="text-red-500">*</span>
             </label>
+            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-2 font-medium">
+              Please upload your bill in <strong>PDF format only</strong> (maximum size: <strong>2 MB</strong>). Convert photos/screenshots to a clear PDF before uploading.
+            </p>
             <input
               type="file"
               ref={fileInputRef}
               onChange={handleFileChange}
-              accept="image/*,application/pdf"
+              accept="application/pdf,.pdf"
               className="hidden"
             />
             <div
@@ -452,21 +444,13 @@ export default function FileExpenseClaimModal({
             >
               {billFile ? (
                 <div className="flex items-center justify-center gap-3">
-                  {billPreview ? (
-                    <img
-                      src={billPreview}
-                      alt="Receipt preview"
-                      className="w-12 h-12 object-cover rounded-lg border border-slate-200 shadow-2xs"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
-                      <FileText className="w-5 h-5" />
-                    </div>
-                  )}
+                  <div className="w-10 h-10 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                    <FileText className="w-5 h-5" />
+                  </div>
                   <div className="text-left">
                     <p className="text-xs font-bold text-slate-900 truncate max-w-xs">{billFile.name}</p>
                     <p className="text-[10px] text-emerald-700 font-mono font-medium">
-                      {(billFile.size / 1024).toFixed(1)} KB • Click to replace file
+                      {(billFile.size / 1024).toFixed(1)} KB • PDF • Click to replace file
                     </p>
                   </div>
                 </div>
@@ -474,10 +458,10 @@ export default function FileExpenseClaimModal({
                 <div className="space-y-1">
                   <UploadCloud className="w-7 h-7 text-slate-400 mx-auto" />
                   <p className="text-xs font-semibold text-slate-700">
-                    Click or drag & drop receipt
+                    Click or drag &amp; drop PDF bill
                   </p>
                   <p className="text-[10px] text-slate-400">
-                    PNG, JPG, or PDF up to 5MB
+                    PDF only • Max 2 MB
                   </p>
                 </div>
               )}
