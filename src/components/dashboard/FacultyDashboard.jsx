@@ -1,8 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { getSafeHttpUrl } from '../../utils/safeUrl';
 import EventFormBuilderModal from './EventFormBuilderModal';
 import EventDetailsModal from './EventDetailsModal';
 import InspectReceiptModal from './InspectReceiptModal';
+import ConfirmDeleteModal from './ConfirmDeleteModal';
 import SettleExpenseModal from './SettleExpenseModal';
 import ConfigureBudgetModal from './ConfigureBudgetModal';
 import AssignCoordinatorModal from './AssignCoordinatorModal';
@@ -13,7 +14,7 @@ import OperationsAgentConsole from './OperationsAgentConsole';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import PaginationControls from './PaginationControls';
-import ThemeToggleButton, { ThemeModeCard } from '../global/ThemeToggleButton';
+import { ThemeMenuItem } from '../global/ThemeToggleButton';
 import { teamMatchesSearch } from '../../utils/teamFilters';
 import {
   Calendar,
@@ -83,6 +84,7 @@ import {
   decidePreApprovalApi,
   decideExpenseApi,
   settleExpenseApi,
+  deleteRejectedExpenseApi,
 } from '../../api/expenses';
 import { fetchAllEvents, deleteEventApi, preloadEventDataApi } from '../../api/events';
 import { getEffectiveEventStatus, isEventRegistrationClosed, isTeamEligibleForHallPass } from '../../utils/eventRegistration';
@@ -135,6 +137,25 @@ export default function FacultyDashboard({
 
   // Top bar Profile popover
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return undefined;
+    const handlePointerDown = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [profileMenuOpen]);
 
   // Filter & Search States
   const [searchQuery, setSearchQuery] = useState('');
@@ -352,6 +373,32 @@ export default function FacultyDashboard({
   const [requestEventFilter, setRequestEventFilter] = useState('all');
   const [inspectingExpense, setInspectingExpense] = useState(null);
   const [expandedExpenseIds, setExpandedExpenseIds] = useState({});
+  const [deletingExpenseId, setDeletingExpenseId] = useState(null);
+  const [expensePendingDelete, setExpensePendingDelete] = useState(null);
+
+  const handleDeleteRejectedExpense = (claim) => {
+    if (!claim?._id && !claim?.id) return;
+    setExpensePendingDelete(claim);
+  };
+
+  const confirmDeleteRejectedExpense = async () => {
+    const claim = expensePendingDelete;
+    const id = claim?._id || claim?.id;
+    if (!id) return;
+    setDeletingExpenseId(String(id));
+    try {
+      await deleteRejectedExpenseApi(id);
+      setExpenseClaims((prev) => prev.filter((c) => String(c._id || c.id) !== String(id)));
+      setExpensePendingDelete(null);
+      setToastNotice('Rejected entry permanently deleted from database.');
+      setTimeout(() => setToastNotice(''), 3500);
+    } catch (err) {
+      setToastNotice(err?.message || 'Failed to delete rejected entry.');
+      setTimeout(() => setToastNotice(''), 4000);
+    } finally {
+      setDeletingExpenseId(null);
+    }
+  };
   const [settlingExpense, setSettlingExpense] = useState(null);
   const [rejectingExpense, setRejectingExpense] = useState(null);
   const [rejectReasonInput, setRejectReasonInput] = useState('');
@@ -782,20 +829,22 @@ export default function FacultyDashboard({
     }
   };
 
-  // Profile Avatar Upload (restricted to <= 200KB)
+  // Profile Avatar Upload (restricted to <= 200KB, once every 14 days enforced by backend)
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUpdateFeedback('Optimizing profile photo...');
+    const prevAvatar = profileAvatar;
+    const originalKB = (file.size / 1024).toFixed(1);
+    setUpdateFeedback(`Optimizing photo (${originalKB} KB)...`);
+    setToastNotice(`Optimizing photo (${originalKB} KB)...`);
     try {
       const compressed = await prepareConstrainedImage(file, {
         maxKB: 200,
         maxWidth: 600,
         maxHeight: 600,
       });
-      const localUrl = URL.createObjectURL(compressed);
-      setProfileAvatar(localUrl);
-      setUpdateFeedback('Uploading photo to server...');
+      const finalKB = (compressed.size / 1024).toFixed(1);
+      setToastNotice(`Uploading photo (${finalKB} KB)...`);
       const res = await updateProfilePicture(compressed);
       const cloudUrl = res?.data?.profilePicture?.url || res?.data?.url;
       if (cloudUrl) {
@@ -810,13 +859,20 @@ export default function FacultyDashboard({
           }
         } catch (_) {}
       }
-      setUpdateFeedback('Profile photo updated successfully!');
+      const successMsg = `Profile photo updated (${finalKB} KB)!`;
+      setUpdateFeedback(successMsg);
+      setToastNotice(successMsg);
     } catch (err) {
-      console.warn('Backend avatar upload notice:', err.message);
-      setUpdateFeedback(err.message || 'Image size must not exceed 200KB.');
+      setProfileAvatar(prevAvatar);
+      const errMsg = err?.message || 'Image size must not exceed 200KB.';
+      setUpdateFeedback(errMsg);
+      setToastNotice(errMsg);
     }
     e.target.value = '';
-    setTimeout(() => setUpdateFeedback(''), 5500);
+    setTimeout(() => {
+      setUpdateFeedback('');
+      setToastNotice('');
+    }, 5000);
   };
 
   // Open Form Builder for new event
@@ -1222,7 +1278,7 @@ export default function FacultyDashboard({
           }`}
       >
         {/* TOP BAR */}
-        <header className="flex-shrink-0 z-20 h-14 px-4 sm:px-8 flex items-center justify-between border-b bg-white/95 border-slate-200/90 backdrop-blur-md transition-colors">
+        <header className="flex-shrink-0 z-30 h-14 px-4 sm:px-8 flex items-center justify-between border-b bg-white/95 border-slate-200/90 backdrop-blur-md transition-colors">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1241,7 +1297,6 @@ export default function FacultyDashboard({
 
           {/* Right Header Utility Bar */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <ThemeToggleButton className="w-8 h-8" />
             <button
               type="button"
               onClick={() => {
@@ -1264,10 +1319,10 @@ export default function FacultyDashboard({
               )}
             </button>
             {/* Profile Dropdown */}
-            <div className="relative">
+            <div className="relative" ref={profileMenuRef}>
               <button
                 type="button"
-                onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+                onClick={() => setProfileMenuOpen((open) => !open)}
                 aria-label="Open profile menu"
                 title={faculty.name}
                 className="flex items-center justify-center p-0.5 rounded-full border transition-colors cursor-pointer bg-slate-100 border-slate-200 hover:border-orange-300"
@@ -1286,12 +1341,7 @@ export default function FacultyDashboard({
               </button>
 
               {profileMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40 bg-transparent"
-                    onClick={() => setProfileMenuOpen(false)}
-                  ></div>
-                  <div className="absolute right-0 mt-2 w-64 rounded-xl p-2 border border-slate-200 shadow-xl z-50 bg-white text-slate-800 animate-view-fade">
+                <div className="absolute right-0 mt-2 w-64 rounded-xl p-2 border border-slate-200 shadow-xl z-50 bg-white text-slate-800 animate-view-fade">
                     <div className="px-2.5 py-2 border-b border-slate-200 flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-8 h-8 rounded-full overflow-hidden bg-black text-white font-mono text-xs font-bold flex items-center justify-center border border-orange-200 flex-shrink-0">
@@ -1365,6 +1415,8 @@ export default function FacultyDashboard({
                       <span>Budget & Ledger</span>
                       <Receipt className="w-3.5 h-3.5 text-slate-400" />
                     </button>
+                    <div className="my-1 border-t border-slate-100" />
+                    <ThemeMenuItem />
                     <button
                       type="button"
                       onClick={() => {
@@ -1377,7 +1429,6 @@ export default function FacultyDashboard({
                       <LogOut className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                </>
               )}
             </div>
 
@@ -2729,9 +2780,6 @@ export default function FacultyDashboard({
                     <ClipboardList className="w-6 h-6 text-[#FF6B00] flex-shrink-0" />
                     <span>Purchase Requests</span>
                   </h1>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Review coordinator buy requests before approving them to purchase and upload PDF bills.
-                  </p>
                 </div>
                 <button
                   type="button"
@@ -2743,22 +2791,28 @@ export default function FacultyDashboard({
                 </button>
               </div>
 
-              {/* KPI Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/70">
-                  <p className="text-[11px] font-mono uppercase font-semibold text-amber-700">Pending Review</p>
-                  <p className="text-2xl font-extrabold font-mono text-amber-900 mt-1">{pendingPreApprovalCount}</p>
-                  <p className="text-[11px] text-amber-700/90 mt-0.5">Awaiting your decision</p>
+              {/* Compact KPI Strip */}
+              <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                <div className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white shadow-2xs">
+                  <p className="text-[10px] font-mono uppercase font-semibold text-slate-500 truncate flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] flex-shrink-0" />
+                    <span>Pending</span>
+                  </p>
+                  <p className="text-lg sm:text-xl font-extrabold font-mono text-slate-900 leading-tight mt-0.5">{pendingPreApprovalCount}</p>
                 </div>
-                <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/70">
-                  <p className="text-[11px] font-mono uppercase font-semibold text-emerald-700">Approved to Buy</p>
-                  <p className="text-2xl font-extrabold font-mono text-emerald-900 mt-1">{approvedPreApprovalCount}</p>
-                  <p className="text-[11px] text-emerald-700/90 mt-0.5">Unlocked for PDF bill upload</p>
+                <div className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white shadow-2xs">
+                  <p className="text-[10px] font-mono uppercase font-semibold text-slate-500 truncate flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                    <span>Approved</span>
+                  </p>
+                  <p className="text-lg sm:text-xl font-extrabold font-mono text-slate-900 leading-tight mt-0.5">{approvedPreApprovalCount}</p>
                 </div>
-                <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50/70">
-                  <p className="text-[11px] font-mono uppercase font-semibold text-rose-700">Rejected</p>
-                  <p className="text-2xl font-extrabold font-mono text-rose-900 mt-1">{rejectedPreApprovalCount}</p>
-                  <p className="text-[11px] text-rose-700/90 mt-0.5">Declined with reason</p>
+                <div className="px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl border border-slate-200 bg-white shadow-2xs">
+                  <p className="text-[10px] font-mono uppercase font-semibold text-slate-500 truncate flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 flex-shrink-0" />
+                    <span>Rejected</span>
+                  </p>
+                  <p className="text-lg sm:text-xl font-extrabold font-mono text-slate-900 leading-tight mt-0.5">{rejectedPreApprovalCount}</p>
                 </div>
               </div>
 
@@ -2869,20 +2923,22 @@ export default function FacultyDashboard({
                 <>
                   {/* Desktop Table */}
                   <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-2xl bg-white shadow-xs">
-                    <table className="w-full min-w-[820px] text-left text-xs">
+                    <table className="w-full min-w-[860px] text-left text-xs">
                       <thead className="bg-slate-50/80 border-b border-slate-200 font-mono uppercase text-slate-500 text-[10px]">
                         <tr>
-                          <th className="py-3 px-4 whitespace-nowrap min-w-[260px]">Request Details</th>
+                          <th className="py-3 px-4 whitespace-nowrap">Student</th>
+                          <th className="py-3 px-3 whitespace-nowrap">Event</th>
                           <th className="py-3 px-3 whitespace-nowrap">Category</th>
-                          <th className="py-3 px-3 whitespace-nowrap">Raised By</th>
-                          <th className="py-3 px-3 whitespace-nowrap">Date Raised</th>
-                          <th className="py-3 px-3 text-right whitespace-nowrap">Est. Amount</th>
+                          <th className="py-3 px-3 whitespace-nowrap">Date</th>
+                          <th className="py-3 px-3 text-right whitespace-nowrap">Amount</th>
                           <th className="py-3 px-3 text-center whitespace-nowrap">Status</th>
+                          <th className="py-3 px-3 text-center whitespace-nowrap">Details</th>
                           <th className="py-3 px-4 text-right whitespace-nowrap">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {filteredPurchaseRequests.map((reqItem) => {
+                          const reqKey = String(reqItem._id || reqItem.id);
                           const st = reqItem.preApprovalStatus || 'pending';
                           const isPending = st === 'pending';
                           const isApproved = st === 'approved';
@@ -2895,86 +2951,136 @@ export default function FacultyDashboard({
                                 year: 'numeric',
                               })
                             : '—';
+                          const isExpanded = Boolean(expandedExpenseIds[`req-${reqKey}`]);
+                          const rejectReason = reqItem.preApprovalRejectionReason || reqItem.rejectionReason;
+                          const toggleReqExpand = () =>
+                            setExpandedExpenseIds((prev) => ({
+                              ...prev,
+                              [`req-${reqKey}`]: !prev[`req-${reqKey}`],
+                            }));
                           return (
-                            <tr key={reqItem._id || reqItem.id} className="hover:bg-slate-50/60 transition-colors">
-                              <td className="py-3.5 px-4 max-w-[340px]">
-                                <p className="font-bold text-slate-900 leading-snug">{reqItem.title}</p>
-                                <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
-                                  {reqItem.eventName || 'Campus Event'}
-                                </p>
-                                {reqItem.preApprovalNote && (
-                                  <p className="text-[11px] text-slate-600 italic mt-0.5">
-                                    Note: {reqItem.preApprovalNote}
+                            <React.Fragment key={reqKey}>
+                              <tr className="hover:bg-slate-50/60 transition-colors">
+                                <td className="py-3.5 px-4 whitespace-nowrap">
+                                  <p className="font-bold text-slate-900">{coord.name || 'Coordinator'}</p>
+                                  <p className="text-[11px] text-slate-500 font-mono">
+                                    {coord.department || '—'}
+                                    {coord.email ? ` • ${coord.email}` : ''}
                                   </p>
-                                )}
-                                {isRejected && (reqItem.preApprovalRejectionReason || reqItem.rejectionReason) && (
-                                  <p className="text-[11px] text-red-600 font-medium mt-1">
-                                    Reason: {reqItem.preApprovalRejectionReason || reqItem.rejectionReason}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-3 whitespace-nowrap">
-                                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-700 whitespace-nowrap">
-                                  {reqItem.category}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-3 whitespace-nowrap">
-                                <p className="font-semibold text-slate-900">{coord.name || 'Coordinator'}</p>
-                                <p className="text-[11px] text-slate-500 font-mono">
-                                  {coord.department || '—'}
-                                </p>
-                                {coord.email && (
-                                  <p className="text-[10.5px] text-slate-400 truncate max-w-[180px]">{coord.email}</p>
-                                )}
-                              </td>
-                              <td className="py-3.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
-                                {dtStr}
-                              </td>
-                              <td className="py-3.5 px-3 text-right font-mono font-bold text-slate-900 text-sm whitespace-nowrap">
-                                ₹{Number(reqItem.requestedAmount || reqItem.amount || 0).toLocaleString()}
-                              </td>
-                              <td className="py-3.5 px-3 text-center whitespace-nowrap">
-                                <span
-                                  className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase whitespace-nowrap border ${
-                                    isApproved
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : isRejected
-                                        ? 'bg-red-50 text-red-700 border-red-200'
-                                        : 'bg-amber-50 text-amber-700 border-amber-200'
-                                  }`}
-                                >
-                                  {isApproved ? 'Approved to Buy' : isRejected ? 'Rejected' : 'Pending'}
-                                </span>
-                              </td>
-                              <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                                {isPending ? (
-                                  <div className="inline-flex items-center gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleApprovePreApproval(reqItem._id || reqItem.id)}
-                                      className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs border border-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
-                                    >
-                                      Approve to Buy
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setRejectingExpense(reqItem);
-                                        setRejectReasonInput('');
-                                        setRejectReasonError('');
-                                      }}
-                                      className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer whitespace-nowrap"
-                                    >
-                                      Reject
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <span className="text-[11px] text-slate-400 font-mono">
-                                    {isApproved ? 'Awaiting bill' : 'Closed'}
+                                </td>
+                                <td className="py-3.5 px-3 whitespace-nowrap">
+                                  <span className="font-semibold text-slate-800">
+                                    {reqItem.eventName || 'Campus Event'}
                                   </span>
-                                )}
-                              </td>
-                            </tr>
+                                </td>
+                                <td className="py-3.5 px-3 whitespace-nowrap">
+                                  <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px] font-mono font-semibold text-slate-700 whitespace-nowrap">
+                                    {reqItem.category}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-600">
+                                  {dtStr}
+                                </td>
+                                <td className="py-3.5 px-3 text-right font-mono font-bold text-slate-900 text-sm whitespace-nowrap">
+                                  ₹{Number(reqItem.requestedAmount || reqItem.amount || 0).toLocaleString()}
+                                </td>
+                                <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase whitespace-nowrap border ${
+                                      isApproved
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : isRejected
+                                          ? 'bg-red-50 text-red-700 border-red-200'
+                                          : 'bg-amber-50 text-amber-700 border-amber-200'
+                                    }`}
+                                  >
+                                    {isApproved ? 'Approved to Buy' : isRejected ? 'Rejected' : 'Pending'}
+                                  </span>
+                                </td>
+                                <td className="py-3.5 px-3 text-center whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={toggleReqExpand}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] border border-slate-200 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <span>{isExpanded ? 'Hide' : 'View'}</span>
+                                    {isExpanded ? (
+                                      <ChevronUp className="w-3.5 h-3.5" />
+                                    ) : (
+                                      <ChevronDown className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                </td>
+                                <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                                  {isPending ? (
+                                    <div className="inline-flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleApprovePreApproval(reqKey)}
+                                        className="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs border border-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                                      >
+                                        Approve to Buy
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setRejectingExpense(reqItem);
+                                          setRejectReasonInput('');
+                                          setRejectReasonError('');
+                                        }}
+                                        className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer whitespace-nowrap"
+                                      >
+                                        Reject
+                                      </button>
+                                    </div>
+                                  ) : isRejected ? (
+                                    <button
+                                      type="button"
+                                      disabled={deletingExpenseId === reqKey}
+                                      onClick={() => handleDeleteRejectedExpense(reqItem)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer disabled:opacity-50"
+                                      title="Permanently delete rejected request"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>{deletingExpenseId === reqKey ? 'Deleting...' : 'Delete'}</span>
+                                    </button>
+                                  ) : (
+                                    <span className="text-[11px] text-slate-400 font-mono">
+                                      Awaiting bill
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                              {isExpanded && (
+                                <tr className="bg-slate-50/70">
+                                  <td colSpan={8} className="px-4 py-3 text-xs space-y-1.5">
+                                    <div>
+                                      <span className="font-mono text-[10px] uppercase font-bold text-slate-500 mr-2">
+                                        Request:
+                                      </span>
+                                      <span className="font-semibold text-slate-900">
+                                        {reqItem.title || '—'}
+                                      </span>
+                                    </div>
+                                    {reqItem.preApprovalNote && (
+                                      <div>
+                                        <span className="font-mono text-[10px] uppercase font-bold text-slate-500 mr-2">
+                                          Note:
+                                        </span>
+                                        <span className="text-slate-700 italic">
+                                          {reqItem.preApprovalNote}
+                                        </span>
+                                      </div>
+                                    )}
+                                    {isRejected && rejectReason && (
+                                      <div className="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-[11px] inline-block">
+                                        <strong>Rejection Reason:</strong> {rejectReason}
+                                      </div>
+                                    )}
+                                  </td>
+                                </tr>
+                              )}
+                            </React.Fragment>
                           );
                         })}
                       </tbody>
@@ -2984,6 +3090,7 @@ export default function FacultyDashboard({
                   {/* Mobile Cards */}
                   <div className="grid grid-cols-1 gap-3 md:hidden">
                     {filteredPurchaseRequests.map((reqItem) => {
+                      const reqKey = String(reqItem._id || reqItem.id);
                       const st = reqItem.preApprovalStatus || 'pending';
                       const isPending = st === 'pending';
                       const isApproved = st === 'approved';
@@ -2996,87 +3103,124 @@ export default function FacultyDashboard({
                             year: 'numeric',
                           })
                         : '—';
+                      const isExpanded = Boolean(expandedExpenseIds[`req-${reqKey}`]);
+                      const rejectReason = reqItem.preApprovalRejectionReason || reqItem.rejectionReason;
+                      const toggleReqExpand = () =>
+                        setExpandedExpenseIds((prev) => ({
+                          ...prev,
+                          [`req-${reqKey}`]: !prev[`req-${reqKey}`],
+                        }));
                       return (
                         <div
-                          key={reqItem._id || reqItem.id}
-                          className="p-4 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3"
+                          key={reqKey}
+                          className="p-3.5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-2.5"
                         >
+                          {/* Top: Student + Event on left, Amount on right */}
                           <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1 space-y-1">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-700">
-                                  {reqItem.category}
-                                </span>
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
-                                    isApproved
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : isRejected
-                                        ? 'bg-red-50 text-red-700 border-red-200'
-                                        : 'bg-amber-50 text-amber-700 border-amber-200'
-                                  }`}
+                            <div className="min-w-0 flex-1">
+                              <h4 className="text-sm font-bold text-slate-900 truncate">
+                                {coord.name || 'Coordinator'}
+                              </h4>
+                              <p className="text-[11px] text-slate-500 font-mono truncate">
+                                {reqItem.eventName || 'Campus Event'} • {dtStr}
+                              </p>
+                            </div>
+                            <p className="text-[15px] font-extrabold font-mono text-slate-900 flex-shrink-0">
+                              ₹{Number(reqItem.requestedAmount || reqItem.amount || 0).toLocaleString()}
+                            </p>
+                          </div>
+
+                          {/* Tags */}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-700">
+                              {reqItem.category}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase border ${
+                                isApproved
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : isRejected
+                                    ? 'bg-red-50 text-red-700 border-red-200'
+                                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                              }`}
+                            >
+                              {isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending'}
+                            </span>
+                          </div>
+
+                          {/* Expandable Request / Reason Drawer */}
+                          {isExpanded && (
+                            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] space-y-1.5">
+                              <p className="font-semibold text-slate-900 leading-snug">
+                                {reqItem.title || '—'}
+                              </p>
+                              {coord.email && (
+                                <p className="text-slate-500 font-mono truncate">{coord.email}</p>
+                              )}
+                              {reqItem.preApprovalNote && (
+                                <p className="text-slate-600 italic pt-1 border-t border-slate-200/60">
+                                  Note: {reqItem.preApprovalNote}
+                                </p>
+                              )}
+                              {isRejected && rejectReason && (
+                                <div className="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700">
+                                  <strong>Rejection Reason:</strong> {rejectReason}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Compact Action Bar */}
+                          <div className="flex items-center justify-between gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={toggleReqExpand}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] transition-colors cursor-pointer"
+                            >
+                              <span>{isExpanded ? 'Hide Details' : 'View Details'}</span>
+                              {isExpanded ? (
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+
+                            <div className="flex items-center gap-1.5">
+                              {isRejected && (
+                                <button
+                                  type="button"
+                                  disabled={deletingExpenseId === reqKey}
+                                  onClick={() => handleDeleteRejectedExpense(reqItem)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer inline-flex items-center gap-1 disabled:opacity-50"
                                 >
-                                  {isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Pending'}
-                                </span>
-                              </div>
-                              <h4 className="text-sm font-bold text-slate-900 leading-snug">{reqItem.title}</h4>
-                            </div>
-                            <div className="text-right flex-shrink-0">
-                              <p className="text-base font-extrabold font-mono text-slate-900">
-                                ₹{Number(reqItem.requestedAmount || reqItem.amount || 0).toLocaleString()}
-                              </p>
-                              <p className="text-[10px] font-mono text-slate-400 mt-0.5">{dtStr}</p>
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>{deletingExpenseId === reqKey ? 'Deleting...' : 'Delete'}</span>
+                                </button>
+                              )}
+                              {isPending && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApprovePreApproval(reqKey)}
+                                    className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs border border-emerald-200 transition-colors cursor-pointer"
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectingExpense(reqItem);
+                                      setRejectReasonInput('');
+                                      setRejectReasonError('');
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer"
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </div>
-
-                          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-[11px] space-y-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-slate-500">Raised By:</span>
-                              <span className="font-semibold text-slate-800 truncate">
-                                {coord.name || 'Coordinator'} ({coord.department || '—'})
-                              </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-slate-500">Event:</span>
-                              <span className="font-medium text-slate-700 truncate">
-                                {reqItem.eventName || 'Campus Event'}
-                              </span>
-                            </div>
-                            {reqItem.preApprovalNote && (
-                              <p className="text-slate-600 italic pt-1 border-t border-slate-200/60">
-                                Note: {reqItem.preApprovalNote}
-                              </p>
-                            )}
-                          </div>
-
-                          {isRejected && (reqItem.preApprovalRejectionReason || reqItem.rejectionReason) && (
-                            <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-700">
-                              <strong>Rejection Reason:</strong> {reqItem.preApprovalRejectionReason || reqItem.rejectionReason}
-                            </div>
-                          )}
-
-                          {isPending && (
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => handleApprovePreApproval(reqItem._id || reqItem.id)}
-                                className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200 transition-colors cursor-pointer"
-                              >
-                                Approve to Buy
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setRejectingExpense(reqItem);
-                                  setRejectReasonInput('');
-                                  setRejectReasonError('');
-                                }}
-                                className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs border border-red-200 transition-colors cursor-pointer"
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          )}
                         </div>
                       );
                     })}
@@ -3581,6 +3725,19 @@ export default function FacultyDashboard({
                                       </>
                                     )}
 
+                                    {isRejected && (
+                                      <button
+                                        type="button"
+                                        disabled={deletingExpenseId === String(claim._id || claim.id)}
+                                        onClick={() => handleDeleteRejectedExpense(claim)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+                                        title="Permanently delete rejected claim"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                        <span>{deletingExpenseId === String(claim._id || claim.id) ? 'Deleting...' : 'Delete'}</span>
+                                      </button>
+                                    )}
+
                                     {isPending && (
                                       <>
                                         <button
@@ -3824,6 +3981,18 @@ export default function FacultyDashboard({
                                     Reject
                                   </button>
                                 </>
+                              )}
+
+                              {isRejected && (
+                                <button
+                                  type="button"
+                                  disabled={deletingExpenseId === String(claim._id || claim.id)}
+                                  onClick={() => handleDeleteRejectedExpense(claim)}
+                                  className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs border border-red-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-50"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>{deletingExpenseId === String(claim._id || claim.id) ? 'Deleting...' : 'Delete'}</span>
+                                </button>
                               )}
 
                               {isPending && (
@@ -4099,8 +4268,6 @@ export default function FacultyDashboard({
                 </div>
               </div>
 
-              <ThemeModeCard />
-
               <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4 min-w-0">
@@ -4117,9 +4284,6 @@ export default function FacultyDashboard({
                     </div>
                     <div className="min-w-0">
                       <h3 className="text-sm font-bold text-slate-900 tracking-tight">Profile Picture</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        JPG, PNG, or WebP (max 200 KB) • Limit: <strong>once every 14 days</strong>
-                      </p>
                     </div>
                   </div>
                   <label
@@ -4147,9 +4311,6 @@ export default function FacultyDashboard({
                     setTimeout(() => setToastNotice(''), 3500);
                   }}
                 />
-                <p className="text-[11px] text-slate-500 px-1">
-                  Security limit: Password changes &amp; resets are limited to <strong>2 times per day</strong>.
-                </p>
               </div>
 
               <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
@@ -4795,6 +4956,14 @@ export default function FacultyDashboard({
           setToastNotice(msg);
           setTimeout(() => setToastNotice(''), 4000);
         }}
+      />
+      <ConfirmDeleteModal
+        isOpen={Boolean(expensePendingDelete)}
+        title="Delete Rejected Record?"
+        itemLabel={expensePendingDelete?.title || ''}
+        loading={Boolean(deletingExpenseId)}
+        onCancel={() => !deletingExpenseId && setExpensePendingDelete(null)}
+        onConfirm={confirmDeleteRejectedExpense}
       />
     </div>
   );

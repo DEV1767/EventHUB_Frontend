@@ -46,6 +46,7 @@ export default function Auth({
   pendingEventTitle = '',
   onOpenHost = null,
   onOpenPrivacyPolicy = null,
+  onOpenInfoPage = null,
   onBack = null,
   onLoginSuccess,
   onDemoLogin,
@@ -842,6 +843,7 @@ export default function Auth({
               scrollProgress={scrollProgress}
               isMobile={isMobileLayout}
               onCardInteract={handleUserInteraction}
+              onOpenInfoPage={onOpenInfoPage || (onOpenPrivacyPolicy ? (k) => k === 'privacy' && onOpenPrivacyPolicy() : null)}
             />
           </div>
 
@@ -974,7 +976,7 @@ export default function Auth({
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="Your email"
-                    className={`w-full h-12 px-4 rounded-xl text-sm bg-white border ${loginErrors.email
+                    className={`w-full h-12 px-4 rounded-lg text-sm bg-white border ${loginErrors.email
                       ? 'border-red-500 focus:ring-red-200'
                       : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
                       } text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all shadow-sm`}
@@ -1011,7 +1013,7 @@ export default function Auth({
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••••"
-                      className={`w-full h-12 pl-4 pr-11 rounded-xl text-sm bg-white border ${loginErrors.password
+                      className={`w-full h-12 pl-4 pr-11 rounded-lg text-sm bg-white border ${loginErrors.password
                         ? 'border-red-500 focus:ring-red-200'
                         : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
                         } text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all shadow-sm`}
@@ -1126,7 +1128,7 @@ export default function Auth({
                       }
                     }}
                     placeholder="e.g., Arjun Kumar"
-                    className={`w-full h-11 px-3.5 rounded-xl text-sm bg-white border ${registerErrors.fullName
+                    className={`w-full h-11 px-3.5 rounded-lg text-sm bg-white border ${registerErrors.fullName
                       ? 'border-red-500 focus:ring-red-200'
                       : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
                       } text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all shadow-sm`}
@@ -1177,7 +1179,7 @@ export default function Auth({
                         }
                       }}
                       placeholder={allowFacultySignup ? 'e.g., organiser@college.edu' : 'e.g., student@college.edu'}
-                      className={`w-full h-11 pl-3.5 pr-24 rounded-xl text-sm ${isEmailVerified
+                      className={`w-full h-11 pl-3.5 pr-24 rounded-lg text-sm ${isEmailVerified
                         ? 'bg-emerald-50/50 border-emerald-300 text-gray-800'
                         : 'bg-white border-[#E5E7EB]'
                         } border ${registerErrors.email
@@ -1332,7 +1334,7 @@ export default function Auth({
                           }
                         }}
                         placeholder="e.g., +919845012345"
-                        className={`w-full h-11 pl-9 pr-3 rounded-xl text-sm bg-white border ${registerErrors.phoneNumber
+                        className={`w-full h-11 pl-9 pr-3 rounded-lg text-sm bg-white border ${registerErrors.phoneNumber
                           ? 'border-red-500 focus:ring-red-200'
                           : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
                           } text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all shadow-sm`}
@@ -1367,7 +1369,7 @@ export default function Auth({
                           }
                         }}
                         placeholder="e.g., JNNCE, MIT, RVCE..."
-                        className={`w-full h-11 pl-9 pr-3 rounded-xl text-sm uppercase bg-white border ${registerErrors.collegeName
+                        className={`w-full h-11 pl-9 pr-3 rounded-lg text-sm uppercase bg-white border ${registerErrors.collegeName
                           ? 'border-red-500 focus:ring-red-200'
                           : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
                           } text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all shadow-sm`}
@@ -1405,7 +1407,7 @@ export default function Auth({
                           });
                         }
                       }}
-                      className="w-full h-11 px-3 rounded-xl text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 focus:outline-none transition-all shadow-sm cursor-pointer"
+                      className="w-full h-11 px-3 rounded-lg text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 focus:outline-none transition-all shadow-sm cursor-pointer"
                     >
                       <option value="AIML">AIML - AI & Machine Learning</option>
                       <option value="CSE">CSE - Computer Science & Engg</option>
@@ -1422,7 +1424,7 @@ export default function Auth({
                         value={customDepartment}
                         onChange={(e) => setCustomDepartment(e.target.value)}
                         placeholder="Enter your department"
-                        className="w-full h-10 mt-1.5 px-3 rounded-xl text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all shadow-sm"
+                        className="w-full h-10 mt-1.5 px-3 rounded-lg text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all shadow-sm"
                       />
                     )}
                     {registerErrors.department && (
@@ -1453,7 +1455,7 @@ export default function Auth({
                           }
                         }}
                         placeholder="e.g., Password@123"
-                        className={`w-full h-11 pl-3.5 pr-11 rounded-xl text-sm bg-white border ${registerErrors.password
+                        className={`w-full h-11 pl-3.5 pr-11 rounded-lg text-sm bg-white border ${registerErrors.password
                           ? 'border-red-500 focus:ring-red-200'
                           : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
                           } text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all shadow-sm`}
@@ -1515,7 +1517,7 @@ export default function Auth({
                           }
                         }}
                         placeholder="e.g., FAC-2026-089"
-                        className={`w-full h-10 px-3.5 rounded-xl text-sm bg-white border ${registerErrors.idNumber
+                        className={`w-full h-10 px-3.5 rounded-lg text-sm bg-white border ${registerErrors.idNumber
                           ? 'border-red-500 focus:ring-red-200'
                           : 'border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-[#FF6B00]/25'
                           } text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-all shadow-xs`}
@@ -1749,7 +1751,7 @@ export default function Auth({
                       onChange={(e) => setForgotEmail(e.target.value)}
                       placeholder="you@college.edu"
                       autoFocus
-                      className="w-full h-12 px-4 rounded-xl text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
+                      className="w-full h-12 px-4 rounded-lg text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
                     />
                   </div>
 
@@ -1804,7 +1806,7 @@ export default function Auth({
                         onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
                         placeholder="Enter 6-digit code"
                         autoFocus
-                        className="w-full h-12 px-4 rounded-xl text-center tracking-[0.35em] font-mono text-base font-bold bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-sm placeholder-gray-400 focus:outline-none transition-all"
+                        className="w-full h-12 px-4 rounded-lg text-center tracking-[0.35em] font-mono text-base font-bold bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-sm placeholder-gray-400 focus:outline-none transition-all"
                       />
                       <div className="flex items-center justify-between mt-1.5 text-[11px] text-[#6B7280]">
                         <span>Check spam/junk folder if not in inbox.</span>
@@ -1836,7 +1838,7 @@ export default function Auth({
                         value={forgotNewPassword}
                         onChange={(e) => setForgotNewPassword(e.target.value)}
                         placeholder="Minimum 6 characters"
-                        className="w-full h-12 pl-4 pr-11 rounded-xl text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
+                        className="w-full h-12 pl-4 pr-11 rounded-lg text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
                       />
                       <button
                         type="button"
@@ -1857,7 +1859,7 @@ export default function Auth({
                       value={forgotConfirmPassword}
                       onChange={(e) => setForgotConfirmPassword(e.target.value)}
                       placeholder="Re-enter new password"
-                      className="w-full h-12 px-4 rounded-xl text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
+                      className="w-full h-12 px-4 rounded-lg text-sm bg-white border border-[#E5E7EB] focus:border-[#FF6B00] focus:ring-2 focus:ring-[#FF6B00]/25 text-gray-900 placeholder-gray-400 focus:outline-none transition-all"
                     />
                   </div>
 

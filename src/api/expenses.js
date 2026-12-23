@@ -191,3 +191,67 @@ export async function fetchExpenseSettlementBankApi(expenseId) {
   });
   return handleResponse(response);
 }
+
+/**
+ * Fetch authenticated user's saved payout details (masked bank last-4 + UPI ID)
+ * GET /api/v1/expenses/my-payout-details
+ */
+export async function fetchMySavedPayoutApi() {
+  const response = await fetch(`${BASE_URL}/my-payout-details`, {
+    method: 'GET',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Fetch an expense bill PDF/image through the authenticated backend proxy.
+ * Needed because direct Cloudinary PDF CDN URLs can be ACL-restricted.
+ * GET /api/v1/expenses/:expenseId/bill
+ */
+export async function fetchExpenseBillBlobApi(expenseId, { download = false } = {}) {
+  const qs = download ? '?download=1' : '';
+  const response = await fetch(`${BASE_URL}/${expenseId}/bill${qs}`, {
+    method: 'GET',
+    headers: {
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    let message = `Unable to load bill (${response.status})`;
+    try {
+      const data = await response.json();
+      if (data?.message) message = data.message;
+    } catch (_) {}
+    throw new Error(message);
+  }
+
+  const blob = await response.blob();
+  const contentType = response.headers.get('content-type') || blob.type || 'application/pdf';
+  const disposition = response.headers.get('content-disposition') || '';
+  const nameMatch = disposition.match(/filename="([^"]+)"/i);
+  const filename = nameMatch ? nameMatch[1] : `receipt-${expenseId}.pdf`;
+  return { blob, contentType, filename };
+}
+
+/**
+ * Permanently delete a rejected purchase request or rejected expense claim
+ * DELETE /api/v1/expenses/:expenseId
+ */
+export async function deleteRejectedExpenseApi(expenseId) {
+  const response = await fetch(`${BASE_URL}/${expenseId}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+  });
+  return handleResponse(response);
+}

@@ -47,6 +47,37 @@ export default function ThemeToggleButton({
   );
 }
 
+export function ThemeMenuItem({ className = '' }) {
+  const { isDark, toggleTheme } = useTheme();
+
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        toggleTheme();
+      }}
+      className={`w-full text-left px-2.5 py-1.5 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center justify-between cursor-pointer transition-colors ${className}`}
+    >
+      <span className="flex items-center gap-2">
+        {isDark ? (
+          <Sun className="w-3.5 h-3.5 text-[#FF8A33]" />
+        ) : (
+          <Moon className="w-3.5 h-3.5 text-slate-500" />
+        )}
+        <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+      </span>
+      <span
+        className={`w-7 h-4 rounded-full p-0.5 flex items-center transition-colors ${
+          isDark ? 'bg-[#FF6B00] justify-end' : 'bg-slate-300 justify-start'
+        }`}
+      >
+        <span className="w-3 h-3 rounded-full bg-white shadow-xs" />
+      </span>
+    </button>
+  );
+}
+
 export function ThemeModeCard() {
   const { theme, setTheme } = useTheme();
 

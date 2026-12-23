@@ -7,7 +7,6 @@ import {
   LogOut,
   User
 } from 'lucide-react';
-import ThemeToggleButton from './ThemeToggleButton';
 
 export default function GlobalNavBar({
   user,
@@ -66,7 +65,6 @@ export default function GlobalNavBar({
 
         {/* Right: Auth / Dashboard Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 lg:gap-3 flex-shrink-0">
-          <ThemeToggleButton className="w-8 h-8 sm:w-9 sm:h-9 lg:w-10 lg:h-10" />
           {user ? (
             <>
               <div
@@ -93,9 +91,9 @@ export default function GlobalNavBar({
               <button
                 type="button"
                 onClick={onOpenDashboard}
-                className="inline-flex items-center gap-1.5 lg:gap-2 px-3 sm:px-3.5 lg:px-5 py-1.5 sm:py-2 lg:py-2.5 rounded-full text-[11.5px] sm:text-xs lg:text-[15px] font-bold transition-all bg-[#111827] hover:bg-black text-white shadow-snow-md cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 lg:gap-2 px-3 sm:px-3.5 lg:px-5 py-1.5 sm:py-2 lg:py-2.5 rounded-full text-[11.5px] sm:text-xs lg:text-[15px] font-bold transition-all bg-gradient-to-r from-[#FF6B00] to-[#F97316] hover:from-[#E65100] hover:to-[#FF6B00] text-white shadow-orange-glow cursor-pointer whitespace-nowrap"
               >
-                <LayoutDashboard size={14} className="text-[#FF6B00] sm:w-[15px] sm:h-[15px]" />
+                <LayoutDashboard size={14} className="text-white sm:w-[15px] sm:h-[15px]" />
                 <span>Dashboard</span>
               </button>
 

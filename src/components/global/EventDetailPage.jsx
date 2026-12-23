@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  ArrowLeft,
   ArrowUpRight,
   Calendar,
   MapPin,
@@ -232,9 +233,18 @@ export default function EventDetailPage({
         onLogout={onLogout}
       />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 pb-16 space-y-6 sm:space-y-8">
-        {/* Top Share Action */}
-        <div className="flex items-center justify-end gap-3">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 pb-16 space-y-6">
+        {/* Top Utility Bar (aligned edge-to-edge with hero & grid) */}
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => onBack?.()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-[#FFF7ED] border border-[#E5E7EB] hover:border-orange-200 text-xs sm:text-sm font-semibold text-slate-700 hover:text-[#FF6B00] shadow-xs transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Events</span>
+          </button>
+
           <button
             type="button"
             onClick={handleShareClick}
@@ -245,64 +255,145 @@ export default function EventDetailPage({
             ) : (
               <Share2 className="w-4 h-4 text-[#FF6B00]" />
             )}
-            <span>{copiedLink ? 'Link Copied!' : 'Share Event Link'}</span>
+            <span>{copiedLink ? 'Link Copied!' : 'Share Event'}</span>
           </button>
         </div>
 
-        {/* Clean Dedicated 16:9 Banner Hero (when present) */}
-        {rawBanner && (
-          <div className="w-full max-w-4xl mx-auto aspect-[16/9] rounded-3xl overflow-hidden border border-orange-200/70 shadow-snow-xl bg-slate-950">
-            <img
-              src={rawBanner}
-              alt={ev.title}
-              className="w-full h-full object-cover"
-            />
-          </div>
-        )}
-
-        {/* Main 2-Column Event Details Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
-          {/* LEFT COLUMN (8 COLS): TITLE, ABOUT, PRIZES, RULES, LOGISTICS, TEAM */}
+        {/* Main 2-Column Split Layout (Poster + Title/Content on left, Action Card right beside it from top!) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* LEFT COLUMN (8 COLS): POSTER, TITLE, PRIZES, ABOUT, RULES, LOGISTICS, TEAM */}
           <div className="lg:col-span-8 space-y-6">
-            {/* Title & Identity Card */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E5E7EB] shadow-snow space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[#FF6B00] text-white">
-                  {ev.category || 'Campus Event'}
-                </span>
-                {ev.department && (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FFF7ED] text-[#FF6B00] border border-[#FFEDD5]">
-                    {ev.department}
-                  </span>
-                )}
-                {isEventRegistrationClosed(ev) ? (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                    Closed
-                  </span>
-                ) : (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    {ev.registrationStatus || ev.status || 'Open'}
-                  </span>
-                )}
-              </div>
+            {/* Crisp Unobstructed Poster Card + Clean Title Strip */}
+            <div className="w-full rounded-3xl overflow-hidden border border-[#E5E7EB] bg-white shadow-snow">
+              {rawBanner && (
+                <div className="w-full bg-slate-950 overflow-hidden">
+                  <img
+                    src={rawBanner}
+                    alt={ev.title}
+                    className="w-full h-auto max-h-[440px] object-contain mx-auto block"
+                  />
+                </div>
+              )}
 
-              <h1 className="text-2xl sm:text-4xl font-black text-[#0F172A] tracking-tight leading-tight">
-                {ev.title}
-              </h1>
-
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm text-[#4B5563] font-medium pt-1">
-                <span className="inline-flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-[#FF6B00]" />
-                  <span>{organizerName}{ev.collegename ? ` • ${ev.collegename}` : ''}</span>
-                </span>
-                {ev.eligibility && (
-                  <span className="inline-flex items-center gap-1.5 text-slate-600">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Eligibility: {ev.eligibility}</span>
+              <div className="p-5 sm:p-7 space-y-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#FF6B00] text-white">
+                    {ev.category || 'Campus Event'}
                   </span>
-                )}
+                  {ev.department && (
+                    <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-[#FFF7ED] text-[#FF6B00] border border-[#FFEDD5]">
+                      {ev.department}
+                    </span>
+                  )}
+                  {isEventRegistrationClosed(ev) ? (
+                    <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200 inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                      Closed
+                    </span>
+                  ) : (
+                    <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      {ev.registrationStatus || ev.status || 'Open'}
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#0F172A] tracking-tight leading-tight">
+                  {ev.title}
+                </h1>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[#4B5563] font-medium">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4 text-[#FF6B00]" />
+                    <span>{organizerName}{ev.collegename ? ` • ${ev.collegename}` : ''}</span>
+                  </span>
+                  {ev.eligibility && (
+                    <span className="inline-flex items-center gap-1.5 text-slate-600">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      <span>{ev.eligibility}</span>
+                    </span>
+                  )}
+                </div>
+
+                {/* Mobile-only Quick Facts + Register CTA (right at the top on phones!) */}
+                <div className="lg:hidden pt-3 mt-1 border-t border-slate-100 space-y-2.5">
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-semibold text-slate-700">
+                      <Calendar className="w-3.5 h-3.5 text-[#FF6B00]" />
+                      <span>{formatDateOnly(ev.startDate || ev.dateStr)}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-bold text-emerald-700">
+                      {!ev.registrationFee || Number(ev.registrationFee) === 0
+                        ? 'Free'
+                        : `Reg: ₹${ev.registrationFee}`}
+                    </span>
+                    {ev.submissionSettings?.isRequired && Number(ev.submissionSettings?.finalParticipationFee) > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-200 font-bold text-[#FF6B00]">
+                        Final: ₹{ev.submissionSettings.finalParticipationFee}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 font-mono font-semibold text-slate-600">
+                      {regCount}/{maxCap} spots
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {isFacultyUser ? (
+                      <button
+                        type="button"
+                        onClick={onOpenDashboard}
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>Manage Event</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : isRegistered ? (
+                      <button
+                        type="button"
+                        onClick={onOpenDashboard}
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>View Hall Pass</span>
+                      </button>
+                    ) : isEventCoordinator ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold cursor-not-allowed"
+                      >
+                        Coordinator · Cannot Register
+                      </button>
+                    ) : isEventRegistrationClosed(ev) ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 text-xs font-extrabold cursor-not-allowed"
+                      >
+                        Closed
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handlePrimaryRegisterClick}
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#FF6B00] to-[#F97316] text-white text-xs font-extrabold shadow-orange-glow flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <span>{isTeam ? 'Register Team' : 'Register Now'}</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setRagChatOpen(true)}
+                      className="px-3.5 py-2.5 rounded-xl border border-orange-200 bg-[#FFF7ED] text-[#FF6B00] text-xs font-bold flex items-center gap-1.5 cursor-pointer flex-shrink-0"
+                      title="Ask EventHub AI"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Ask AI</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -433,28 +524,32 @@ export default function EventDetailPage({
                   <p className="text-xs text-slate-600 leading-relaxed break-words [overflow-wrap:anywhere] whitespace-pre-line">
                     {ev.submissionSettings?.organiserNote || ev.submissionSettings?.facultyNote || 'Share project concept / PPT presentation via Google Drive link.'}
                   </p>
-                  {ev.submissionSettings?.demoDocument?.url && (
-                    <a
-                      href={ev.submissionSettings.demoDocument.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF6B00] hover:underline pt-1"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download Demo Template</span>
-                    </a>
-                  )}
-                  {ev.rulebookDocument?.url && (
-                    <a
-                      href={getRulebookDownloadUrl(ev.rulebookDocument.url, ev._id || ev.id)}
-                      target="_blank"
-                      rel="noreferrer"
-                      download
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline pt-1 ml-4"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download Rulebook PDF</span>
-                    </a>
+                  {(ev.submissionSettings?.demoDocument?.url || ev.rulebookDocument?.url) && (
+                    <div className="flex items-center gap-2 flex-wrap pt-2">
+                      {ev.submissionSettings?.demoDocument?.url && (
+                        <a
+                          href={ev.submissionSettings.demoDocument.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 border border-orange-200 text-xs font-bold text-[#FF6B00] transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Demo Template</span>
+                        </a>
+                      )}
+                      {ev.rulebookDocument?.url && (
+                        <a
+                          href={getRulebookDownloadUrl(ev.rulebookDocument.url, ev._id || ev.id)}
+                          target="_blank"
+                          rel="noreferrer"
+                          download
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-bold text-emerald-700 transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Rulebook PDF</span>
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -605,8 +700,8 @@ export default function EventDetailPage({
           {/* RIGHT STICKY SIDEBAR (4 COLS): SCHEDULE, CAPACITY & REGISTER CTA */}
           <div className="lg:col-span-4 lg:sticky lg:top-28 space-y-5">
             <div className="p-6 rounded-3xl bg-white border border-[#E5E7EB] shadow-snow-xl space-y-5">
-              {/* Primary CTA */}
-              <div className="space-y-3">
+              {/* Primary CTA (desktop sidebar — mobile CTA sits at top right below title) */}
+              <div className="hidden lg:block space-y-3">
                 {isFacultyUser ? (
                   <button
                     type="button"
@@ -662,52 +757,60 @@ export default function EventDetailPage({
                 </button>
               </div>
 
-              {/* Key Logistics Breakdown */}
-              <div className="space-y-3.5 pt-4 border-t border-slate-100 text-xs sm:text-sm">
-                <div className="flex items-start gap-3">
-                  <Calendar className="w-4 h-4 text-[#FF6B00] flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-[11px] font-bold uppercase text-slate-400">Schedule</p>
-                    <p className="font-bold text-slate-900">{formatDate(ev.startDate || ev.dateStr)}</p>
+              {/* Key Logistics Breakdown (balanced 2-col tiles on tablet/phone, clean vertical stack on desktop) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 pt-0 lg:pt-4 lg:border-t lg:border-slate-100 text-xs sm:text-sm">
+                <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-200/70 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200/80 text-[#FF6B00] flex items-center justify-center flex-shrink-0">
+                    <Calendar className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Schedule</p>
+                    <p className="font-bold text-slate-900 mt-0.5 leading-snug">{formatDate(ev.startDate || ev.dateStr)}</p>
                     {ev.endDate && (
-                      <p className="text-xs text-slate-500">Until: {formatDate(ev.endDate)}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">Until {formatDate(ev.endDate)}</p>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-[#FF6B00] flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-[11px] font-bold uppercase text-slate-400">Venue</p>
-                    <p className="font-bold text-slate-900">{ev.venue || 'Main Campus Hall'}</p>
-                    <p className="text-xs text-slate-500">{ev.gate || 'Gate 1 Verification'}</p>
+                <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-200/70 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200/80 text-[#FF6B00] flex items-center justify-center flex-shrink-0">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Venue</p>
+                    <p className="font-bold text-slate-900 mt-0.5 leading-snug">{ev.venue || 'Main Campus Hall'}</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{ev.gate || 'Gate 1 Verification'}</p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3">
-                  <Users className="w-4 h-4 text-[#FF6B00] flex-shrink-0 mt-0.5" />
-                  <div className="space-y-0.5">
-                    <p className="text-[11px] font-bold uppercase text-slate-400">Format &amp; Fee</p>
-                    <p className="font-bold text-slate-900">
+                <div className="sm:col-span-2 lg:col-span-1 p-3 rounded-2xl bg-slate-50/80 border border-slate-200/70 flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-orange-50 border border-orange-200/80 text-[#FF6B00] flex items-center justify-center flex-shrink-0">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Format &amp; Fee</p>
+                    <p className="font-bold text-slate-900 leading-snug">
                       {isTeam
                         ? `Team (${ev.teamSize?.min || 2}–${ev.teamSize?.max || 4} Members)`
                         : 'Individual Entry'}
                     </p>
-                    <p className="text-xs font-bold text-emerald-600">
-                      {!ev.registrationFee || Number(ev.registrationFee) === 0
-                        ? 'Free Initial Registration'
-                        : `Registration Fee: ₹${ev.registrationFee}`}
-                    </p>
-                    {ev.submissionSettings?.isRequired && Number(ev.submissionSettings?.finalParticipationFee) > 0 && (
-                      <p className="text-xs font-bold text-[#FF6B00]">
-                        PPT / Final Selection Fee: ₹{ev.submissionSettings.finalParticipationFee} (after shortlist)
-                      </p>
-                    )}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                        {!ev.registrationFee || Number(ev.registrationFee) === 0
+                          ? 'Free Registration'
+                          : `Reg: ₹${ev.registrationFee}`}
+                      </span>
+                      {ev.submissionSettings?.isRequired && Number(ev.submissionSettings?.finalParticipationFee) > 0 && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 text-[#FF6B00] border border-orange-200 whitespace-nowrap">
+                          Final: ₹{ev.submissionSettings.finalParticipationFee} (if shortlisted)
+                        </span>
+                      )}
+                    </div>
                     {ev.submissionSettings?.isRequired && (
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-500 leading-snug">
                         {Number(ev.registrationFee) > 0
-                          ? 'PPT Google Drive upload unlocks after payment verification'
-                          : 'Confirmation upon PPT shortlisting (Google Drive link)'}
+                          ? 'PPT link unlocks after payment verification.'
+                          : 'PPT submission required for shortlisting.'}
                       </p>
                     )}
                   </div>
@@ -715,7 +818,7 @@ export default function EventDetailPage({
               </div>
 
               {/* Capacity Progress */}
-              <div className="pt-4 border-t border-slate-100 space-y-2">
+              <div className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/70 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-600 flex items-center gap-1.5">
                     <UserCheck className="w-3.5 h-3.5 text-[#FF6B00]" />
@@ -725,16 +828,16 @@ export default function EventDetailPage({
                     {regCount} / {maxCap} ({capPercent}%)
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div className="w-full h-2 rounded-full bg-white border border-slate-200/80 overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-orange-500 to-[#FF6B00] rounded-full transition-all"
                     style={{ width: `${capPercent}%` }}
                   />
                 </div>
                 {ev.registrationEndDate && (
-                  <p className="text-[11px] text-slate-500 flex items-center gap-1 pt-1">
+                  <p className="text-[11px] text-slate-500 flex items-center gap-1.5 pt-0.5">
                     <Clock className="w-3 h-3 text-slate-400" />
-                    <span>Registration closes on {formatDateOnly(ev.registrationEndDate)}</span>
+                    <span>Closes on <strong className="text-slate-700">{formatDateOnly(ev.registrationEndDate)}</strong></span>
                   </p>
                 )}
               </div>

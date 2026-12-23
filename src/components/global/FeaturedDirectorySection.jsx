@@ -13,27 +13,33 @@ export default function FeaturedDirectorySection({
       className="py-10 sm:py-16 bg-gradient-to-b from-white via-[#FFF8F0] to-[#FFF3E6] border-t border-orange-200/50 w-full max-w-[100vw] overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-2 lg:grid-cols-12 gap-6 sm:gap-8">
-          <div className="col-span-2 lg:col-span-5 space-y-3 sm:space-y-4">
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-8 md:gap-12">
+          {/* Brand */}
+          <div className="space-y-3 md:max-w-xs">
             <div className="flex items-center gap-3">
               <img
                 src="/eventhub-logo.png"
                 alt="EventHub"
-                className="w-11 h-11 object-contain flex-shrink-0"
+                className="w-10 h-10 sm:w-11 sm:h-11 object-contain flex-shrink-0"
               />
               <div className="flex flex-col">
-                <span className="font-extrabold text-xl tracking-tight text-[#111827]">
+                <span className="font-extrabold text-xl tracking-tight text-[#111827] leading-tight">
                   Event<span className="text-[#FF6B00]">Hub</span>
                 </span>
-                <span className="text-xs text-[#6B7280] font-medium leading-none">
+                <span className="text-xs text-[#6B7280] font-medium leading-none mt-0.5">
                   Event Operating System
                 </span>
               </div>
             </div>
+            <p className="text-xs sm:text-sm text-[#6B7280] leading-relaxed">
+              Manage campus registrations, QR passes, teams, and event budgets in one place.
+            </p>
           </div>
 
-          <div className="col-span-1 lg:col-span-4 space-y-2.5 sm:space-y-3">
-            <h4 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#111827]">
+          {/* Link Columns */}
+          <div className="grid grid-cols-2 gap-8 sm:gap-16 lg:gap-24 flex-shrink-0">
+          <div className="space-y-2.5 sm:space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#111827]">
               Explore
             </h4>
             <ul className="space-y-2 sm:space-y-2.5 text-[13px] sm:text-sm text-[#6B7280]">
@@ -87,8 +93,8 @@ export default function FeaturedDirectorySection({
             </ul>
           </div>
 
-          <div className="col-span-1 lg:col-span-3 space-y-2.5 sm:space-y-3">
-            <h4 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#111827]">
+          <div className="space-y-2.5 sm:space-y-3">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#111827]">
               Legal &amp; Policies
             </h4>
             <ul className="space-y-2 sm:space-y-2.5 text-[13px] sm:text-sm text-[#6B7280]">
@@ -120,6 +126,7 @@ export default function FeaturedDirectorySection({
                 </button>
               </li>
             </ul>
+          </div>
           </div>
         </div>
       </div>

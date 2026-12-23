@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import StudentRagChat from './StudentRagChat';
 import TeamRegistrationModal from './TeamRegistrationModal';
 import EventDetailsModal from './EventDetailsModal';
 import FileExpenseClaimModal from './FileExpenseClaimModal';
 import PurchaseRequestModal from './PurchaseRequestModal';
 import InspectReceiptModal from './InspectReceiptModal';
+import ConfirmDeleteModal from './ConfirmDeleteModal';
 import EventKnowledgeBaseModal from './EventKnowledgeBaseModal';
 import AssignMentorModal from './AssignMentorModal';
 import QrCheckInModal from './QrCheckInModal';
@@ -14,7 +15,7 @@ import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import PaginationControls from './PaginationControls';
 import { teamMatchesSearch } from '../../utils/teamFilters';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
-import ThemeToggleButton, { ThemeModeCard } from '../global/ThemeToggleButton';
+import { ThemeMenuItem } from '../global/ThemeToggleButton';
 import { getEffectiveEventStatus, isEventRegistrationClosed, isUserCoordinatorForEvent } from '../../utils/eventRegistration';
 import { getRulebookDownloadUrl } from '../../utils/safeUrl';
 import {
@@ -72,10 +73,10 @@ import {
   Mail,
   Settings
 } from 'lucide-react';
-import { updateUserProfile, updateProfilePicture, uploadIdCard } from '../../api/auth';
+import { updateUserProfile, updateProfilePicture, uploadIdCard, updateNoticeStateApi } from '../../api/auth';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
 import { fetchAllEvents } from '../../api/events';
-import { fetchEventExpensesApi } from '../../api/expenses';
+import { fetchEventExpensesApi, deleteRejectedExpenseApi } from '../../api/expenses';
 import { fetchMyRegistrations, verifyQrCheckInApi, fetchEventTeamsApi, resendTeamHallPassApi } from '../../api/teams';
 import { fetchEventCoordinatorsApi } from '../../api/events';
 import { isTeamEligibleForHallPass } from '../../utils/eventRegistration';
@@ -262,8 +263,27 @@ export default function StudentDashboard({
   // Mobile sidebar state
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
-  // Profile menu dropdown state
+  // Profile menu dropdown state + outside-click / Escape ref (reliable inside backdrop-blur headers)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return undefined;
+    const handlePointerDown = (e) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setProfileMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [profileMenuOpen]);
 
   // Copied registration ID indicator
   const [copiedRegId, setCopiedRegId] = useState(null);
@@ -363,8 +383,8 @@ export default function StudentDashboard({
   const [coordinatorClaims, setCoordinatorClaims] = useState([]);
   const [coordCanReviewPpt, setCoordCanReviewPpt] = useState(false);
   const [coordTeams, setCoordTeams] = useState([]);
-  const [showCoordPptPanel, setShowCoordPptPanel] = useState(false);
-  const [showCoordPaymentsPanel, setShowCoordPaymentsPanel] = useState(false);
+  const [coordSubTab, setCoordSubTab] = useState('claims'); // 'claims' | 'payments' | 'ppt'
+  const [showCoordMoreTools, setShowCoordMoreTools] = useState(false);
   const [coordTeamSearch, setCoordTeamSearch] = useState('');
   const [coordTeamFilter, setCoordTeamFilter] = useState('all');
   const [coordTeamPage, setCoordTeamPage] = useState(1);
@@ -377,6 +397,34 @@ export default function StudentDashboard({
 
   const [inspectingClaim, setInspectingClaim] = useState(null);
   const [expandedClaimIds, setExpandedClaimIds] = useState({});
+  const [deletingClaimId, setDeletingClaimId] = useState(null);
+  const [claimPendingDelete, setClaimPendingDelete] = useState(null);
+  const [coordClaimSearch, setCoordClaimSearch] = useState('');
+  const [coordClaimStatusFilter, setCoordClaimStatusFilter] = useState('all');
+
+  const handleDeleteRejectedClaim = (claim) => {
+    if (!claim?._id && !claim?.id) return;
+    setClaimPendingDelete(claim);
+  };
+
+  const confirmDeleteRejectedClaim = async () => {
+    const claim = claimPendingDelete;
+    const id = claim?._id || claim?.id;
+    if (!id) return;
+    setDeletingClaimId(String(id));
+    try {
+      await deleteRejectedExpenseApi(id);
+      setCoordinatorClaims((prev) => prev.filter((c) => String(c._id || c.id) !== String(id)));
+      setClaimPendingDelete(null);
+      setUpdateFeedback('Rejected claim deleted permanently.');
+      setTimeout(() => setUpdateFeedback(''), 3000);
+    } catch (err) {
+      setUpdateFeedback(err?.message || 'Failed to delete rejected claim.');
+      setTimeout(() => setUpdateFeedback(''), 4000);
+    } finally {
+      setDeletingClaimId(null);
+    }
+  };
 
   // ========================================================
   // COORDINATOR EVENT DELEGATION & EXPIRATION LOGIC
@@ -463,7 +511,7 @@ export default function StudentDashboard({
     let active = true;
     setCoordCanReviewPpt(false);
     setCoordTeams([]);
-    setShowCoordPptPanel(false);
+    setCoordSubTab((prev) => (prev === 'ppt' ? 'claims' : prev));
 
     if (selectedCoordEventId) {
       fetchEventExpensesApi(selectedCoordEventId)
@@ -472,7 +520,7 @@ export default function StudentDashboard({
           const claims = res?.data?.expenses || (Array.isArray(res?.data) ? res.data : []);
           setCoordinatorClaims(claims);
         })
-        .catch(() => {});
+        .catch(() => { });
 
       fetchEventCoordinatorsApi(selectedCoordEventId)
         .then((res) => {
@@ -494,10 +542,10 @@ export default function StudentDashboard({
                 if (!active) return;
                 setCoordTeams(Array.isArray(tRes?.data) ? tRes.data : []);
               })
-              .catch(() => {});
+              .catch(() => { });
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
     return () => {
       active = false;
@@ -646,18 +694,14 @@ export default function StudentDashboard({
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (file) {
+      const prevAvatar = currentAvatar;
+      const originalKB = (file.size / 1024).toFixed(1);
       try {
-        setUpdateFeedback('Optimizing profile photo...');
+        setUpdateFeedback(`Optimizing photo (${originalKB} KB)...`);
         const compressed = await prepareConstrainedImage(file, { maxKB: 200, maxWidth: 600, maxHeight: 600 });
+        const finalKB = (compressed.size / 1024).toFixed(1);
 
-        const reader = new FileReader();
-        reader.onload = (uploadEvent) => {
-          const base64Url = uploadEvent.target?.result;
-          setCurrentAvatar(base64Url);
-        };
-        reader.readAsDataURL(compressed);
-
-        setUpdateFeedback('Uploading photo to server...');
+        setUpdateFeedback(`Uploading photo (${finalKB} KB)...`);
         const res = await updateProfilePicture(compressed);
         const cloudUrl = res?.data?.profilePicture?.url || res?.data?.url;
         if (cloudUrl) {
@@ -667,12 +711,13 @@ export default function StudentDashboard({
             avatar: cloudUrl,
           });
         }
-        setUpdateFeedback('Profile photo updated successfully!');
+        setUpdateFeedback(`Profile photo updated (${finalKB} KB)!`);
       } catch (err) {
-        console.warn('Backend avatar upload notice:', err.message);
-        setUpdateFeedback(err.message || 'Updated locally');
+        setCurrentAvatar(prevAvatar);
+        setUpdateFeedback(err?.message || 'Unable to update profile photo.');
       }
-      setTimeout(() => setUpdateFeedback(''), 3500);
+      e.target.value = '';
+      setTimeout(() => setUpdateFeedback(''), 5000);
     }
   };
 
@@ -798,6 +843,7 @@ export default function StudentDashboard({
 
     if (realAppointedEvents.length > 0) {
       setAssignedCoordinatorEvents((prev) => {
+        let changed = false;
         const merged = [...prev];
         realAppointedEvents.forEach((ev) => {
           const evId = ev._id || ev.id;
@@ -814,18 +860,34 @@ export default function StudentDashboard({
             foodSlots: Array.isArray(ev.foodSlots) ? ev.foodSlots : [],
             delegatedRole: 'Student Coordinator',
             appointedBy: ev.createdBy?.name || 'Event Organiser',
-            appointedAt: ev.startDate || new Date().toISOString().split('T')[0],
+            appointedAt: ev.startDate || (idx >= 0 ? merged[idx].appointedAt : ''),
           };
           if (idx >= 0) {
-            merged[idx] = { ...merged[idx], ...mapped };
+            const existing = merged[idx];
+            const nextObj = { ...existing, ...mapped };
+            if (
+              existing.title !== nextObj.title ||
+              existing.category !== nextObj.category ||
+              existing.department !== nextObj.department ||
+              existing.status !== nextObj.status ||
+              existing.appointedBy !== nextObj.appointedBy ||
+              existing.appointedAt !== nextObj.appointedAt ||
+              existing.isMealDistributionEnabled !== nextObj.isMealDistributionEnabled ||
+              JSON.stringify(existing.submissionSettings) !== JSON.stringify(nextObj.submissionSettings) ||
+              JSON.stringify(existing.foodSlots) !== JSON.stringify(nextObj.foodSlots)
+            ) {
+              merged[idx] = nextObj;
+              changed = true;
+            }
           } else {
             merged.unshift(mapped);
+            changed = true;
           }
         });
-        return merged;
+        return changed ? merged : prev;
       });
     }
-  }, [directoryEvents, user, student]);
+  }, [directoryEvents, user?._id, user?.id, user?.email, student?.email]);
 
   // Live Hall Passes derived strictly from real registered teams/passes
   const upcomingEvents = teams.map((t) => mapTeamToPass(t, user?._id || user?.id || '')).filter(Boolean);
@@ -926,89 +988,284 @@ export default function StudentDashboard({
     onConsumeInitialRegisterEvent?.();
   }, [initialRegisterEvent, isLoadingData, teams]);
 
-  // Dynamic Campus Notices generated from real passes & persisted read/deleted states
-  const noticeStorageKey = user?._id || user?.id || user?.email || 'student';
-  const [readNotices, setReadNotices] = useState(() => {
+  // Dynamic Milestone Notifications (each lifecycle step has its own unique ID so
+  // deleting an old notice never blocks future notices like Shortlisted / Confirmed)
+  const noticeStorageKey = String(user?._id || user?.id || user?.email || 'student');
+  const readKey = `eventhub_read_notices_${noticeStorageKey}`;
+  const deletedKey = `eventhub_deleted_notices_${noticeStorageKey}`;
+
+  const loadNoticeMap = (key) => {
     try {
-      const saved = localStorage.getItem(`eventhub_read_notices_${noticeStorageKey}`);
+      const saved = localStorage.getItem(key);
       return saved ? JSON.parse(saved) : {};
     } catch {
       return {};
     }
-  });
-  const [deletedNotices, setDeletedNotices] = useState(() => {
-    try {
-      const saved = localStorage.getItem(`eventhub_deleted_notices_${noticeStorageKey}`);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
+  };
+
+  const [hydratedNoticeKey, setHydratedNoticeKey] = useState(noticeStorageKey);
+  const [readNotices, setReadNotices] = useState(() => loadNoticeMap(readKey));
+  const [deletedNotices, setDeletedNotices] = useState(() => loadNoticeMap(deletedKey));
+
+  // Re-load stored maps when user identity finishes hydrating so we NEVER overwrite saved deletes with {}
+  useEffect(() => {
+    if (hydratedNoticeKey !== noticeStorageKey) {
+      setReadNotices(loadNoticeMap(readKey));
+      setDeletedNotices(loadNoticeMap(deletedKey));
+      setHydratedNoticeKey(noticeStorageKey);
     }
-  });
+  }, [noticeStorageKey, hydratedNoticeKey, readKey, deletedKey]);
 
   useEffect(() => {
+    if (hydratedNoticeKey !== noticeStorageKey) return;
     try {
-      localStorage.setItem(`eventhub_read_notices_${noticeStorageKey}`, JSON.stringify(readNotices));
-    } catch {}
-  }, [readNotices, noticeStorageKey]);
+      localStorage.setItem(readKey, JSON.stringify(readNotices));
+    } catch { }
+  }, [readNotices, readKey, hydratedNoticeKey, noticeStorageKey]);
 
   useEffect(() => {
+    if (hydratedNoticeKey !== noticeStorageKey) return;
     try {
-      localStorage.setItem(`eventhub_deleted_notices_${noticeStorageKey}`, JSON.stringify(deletedNotices));
-    } catch {}
-  }, [deletedNotices, noticeStorageKey]);
+      localStorage.setItem(deletedKey, JSON.stringify(deletedNotices));
+    } catch { }
+  }, [deletedNotices, deletedKey, hydratedNoticeKey, noticeStorageKey]);
 
-  const notices = upcomingEvents
-    .map((pass, i) => {
+  const notices = useMemo(() => {
+    const items = [];
+
+    // 1. Team registration, payment, shortlisting & confirmation milestones
+    upcomingEvents.forEach((pass, i) => {
+      const pid = String(pass.id || i);
+      const teamLabel = pass.teamName ? ` (${pass.teamName})` : '';
       const hasPass = isTeamEligibleForHallPass(pass);
-      const isPptWait = pass.submissionSettings?.isRequired && pass.submissionStatus !== 'shortlisted';
-      return {
-        id: `notice-${pass.id || i}`,
-        title: pass.registrationStatus === 'confirmed'
-          ? `Registration Confirmed: ${pass.title}`
-          : `Registration Submitted: ${pass.title}`,
-        description: pass.registrationStatus === 'confirmed'
-          ? hasPass
-            ? `Registration ID ${pass.ticketId} is confirmed for ${pass.venue}. Your QR Hall Pass has been sent to your email.`
-            : `Registration ID ${pass.ticketId} is confirmed for ${pass.venue}. Keep your Registration ID ready at the venue.`
-          : isPptWait
-            ? `Registration ID ${pass.ticketId} received for ${pass.venue}. ${pass.isPassGenerationEnabled !== false ? 'QR Hall Pass will be emailed after shortlisting & confirmation.' : 'Confirmation updates will follow after shortlisting.'}`
-            : `Registration ID ${pass.ticketId} received for ${pass.venue}. ${pass.isPassGenerationEnabled !== false ? 'QR Hall Pass will be emailed after confirmation.' : 'Details will update once confirmed.'}`,
+
+      // Always record initial registration notice (deletable independently)
+      items.push({
+        id: `reg-submitted-${pid}`,
+        title: `Team Registered: ${pass.title}`,
+        description: `Your team${teamLabel} is registered with ID ${pass.ticketId} for ${pass.venue}.`,
         category: 'Registration',
-        time: pass.registrationStatus === 'confirmed' ? 'Confirmed' : 'Pending',
-        unread: !readNotices[`notice-${pass.id || i}`],
-        iconType: 'pass',
+        time: 'Registered',
+        unread: !readNotices[`reg-submitted-${pid}`],
+        iconType: 'team',
         actionTab: 'overview',
         actionLabel: 'View Registration',
-      };
-    })
-    .filter((n) => !deletedNotices[n.id]);
+      });
+
+      // Payment milestone
+      if (pass.paymentStatus === 'verified' || pass.paymentStatus === 'paid') {
+        items.push({
+          id: `pay-verified-${pid}`,
+          title: `Payment Verified: ${pass.title}`,
+          description: `Registration fee verified for ${pass.ticketId}. ${pass.submissionStatus === 'awaiting_submission' ? 'You can now submit your PPT link.' : 'Your entry is moving forward.'}`,
+          category: 'Payment',
+          time: 'Verified',
+          unread: !readNotices[`pay-verified-${pid}`],
+          iconType: 'pass',
+          actionTab: 'overview',
+          actionLabel: 'View Details',
+        });
+      } else if (pass.paymentStatus === 'rejected') {
+        items.push({
+          id: `pay-rejected-${pid}`,
+          title: `Payment Needs Attention: ${pass.title}`,
+          description: `Payment verification failed for ${pass.ticketId}. Please check your registration and re-upload proof if needed.`,
+          category: 'Payment',
+          time: 'Action Needed',
+          unread: !readNotices[`pay-rejected-${pid}`],
+          iconType: 'alert',
+          actionTab: 'overview',
+          actionLabel: 'Review Payment',
+        });
+      }
+
+      // Shortlist / PPT milestones
+      if (pass.submissionStatus === 'pending') {
+        items.push({
+          id: `ppt-pending-${pid}`,
+          title: `PPT Submitted: ${pass.title}`,
+          description: `Your submission for${teamLabel || ' this event'} (${pass.ticketId}) is currently under review by the organisers.`,
+          category: 'Shortlist',
+          time: 'In Review',
+          unread: !readNotices[`ppt-pending-${pid}`],
+          iconType: 'team',
+          actionTab: 'overview',
+          actionLabel: 'View Status',
+        });
+      } else if (pass.submissionStatus === 'shortlisted') {
+        const finalFeeDue = pass.finalPayment?.status === 'pending';
+        items.push({
+          id: `ppt-shortlisted-${pid}`,
+          title: `🎉 Shortlisted: ${pass.title}`,
+          description: finalFeeDue
+            ? `Congratulations! Your team${teamLabel} is shortlisted (${pass.ticketId}). Complete the final fee payment to confirm your spot.`
+            : `Congratulations! Your team${teamLabel} has been shortlisted for ${pass.venue} (${pass.ticketId}).`,
+          category: 'Shortlist',
+          time: finalFeeDue ? 'Fee Due' : 'Shortlisted',
+          unread: !readNotices[`ppt-shortlisted-${pid}`],
+          iconType: 'pass',
+          actionTab: 'overview',
+          actionLabel: finalFeeDue ? 'Pay Final Fee' : 'View Registration',
+        });
+      } else if (pass.submissionStatus === 'rejected') {
+        items.push({
+          id: `ppt-rejected-${pid}`,
+          title: `Submission Update: ${pass.title}`,
+          description: `Your submission for${teamLabel || ' this event'} (${pass.ticketId}) was not shortlisted for the next round.`,
+          category: 'Shortlist',
+          time: 'Not Selected',
+          unread: !readNotices[`ppt-rejected-${pid}`],
+          iconType: 'alert',
+          actionTab: 'overview',
+          actionLabel: 'View Details',
+        });
+      }
+
+      // Confirmed registration / Hall Pass milestone
+      if (pass.registrationStatus === 'confirmed') {
+        items.push({
+          id: `reg-confirmed-${pid}`,
+          title: `Registration Confirmed: ${pass.title}`,
+          description: hasPass
+            ? `Registration ID ${pass.ticketId} is confirmed for ${pass.venue}. Your QR Hall Pass has been sent to your email.`
+            : `Registration ID ${pass.ticketId} is confirmed for ${pass.venue}. Keep your Registration ID ready at the venue.`,
+          category: 'Registration',
+          time: 'Confirmed',
+          unread: !readNotices[`reg-confirmed-${pid}`],
+          iconType: 'pass',
+          actionTab: 'overview',
+          actionLabel: 'View Registration',
+        });
+      }
+    });
+
+    // 2. Coordinator expense & buy-request milestones
+    coordinatorClaims.forEach((claim) => {
+      const cid = String(claim._id || claim.id || '');
+      if (!cid) return;
+      const amt = `₹${Number(claim.approvedAmount || claim.requestedAmount || 0).toLocaleString('en-IN')}`;
+      if (claim.requestStage === 'pre_approval' && claim.preApprovalStatus === 'approved') {
+        items.push({
+          id: `claim-buy-approved-${cid}`,
+          title: `Approved to Buy: ${claim.title}`,
+          description: `Your purchase request for ${amt} was approved. Upload your bill receipt after purchasing.`,
+          category: 'Expense',
+          time: 'Upload Bill',
+          unread: !readNotices[`claim-buy-approved-${cid}`],
+          iconType: 'pass',
+          actionTab: 'coordinator',
+          actionLabel: 'Open Claims',
+        });
+      } else if (claim.requestStage === 'pre_approval' && claim.preApprovalStatus === 'rejected') {
+        items.push({
+          id: `claim-buy-rejected-${cid}`,
+          title: `Purchase Rejected: ${claim.title}`,
+          description: claim.preApprovalRejectionReason || claim.rejectionReason || `Your ${amt} purchase request was declined.`,
+          category: 'Expense',
+          time: 'Rejected',
+          unread: !readNotices[`claim-buy-rejected-${cid}`],
+          iconType: 'alert',
+          actionTab: 'coordinator',
+          actionLabel: 'View Reason',
+        });
+      } else if (claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed') {
+        items.push({
+          id: `claim-reimbursed-${cid}`,
+          title: `Claim Reimbursed: ${amt}`,
+          description: `${claim.title} has been settled${claim.settlementTransactionId ? ` (UTR: ${claim.settlementTransactionId})` : ''}.`,
+          category: 'Expense',
+          time: 'Paid',
+          unread: !readNotices[`claim-reimbursed-${cid}`],
+          iconType: 'pass',
+          actionTab: 'coordinator',
+          actionLabel: 'View Claim',
+        });
+      } else if (claim.approvalStatus === 'rejected') {
+        items.push({
+          id: `claim-rejected-${cid}`,
+          title: `Bill Rejected: ${claim.title}`,
+          description: claim.rejectionReason || `Your expense claim for ${amt} was rejected.`,
+          category: 'Expense',
+          time: 'Rejected',
+          unread: !readNotices[`claim-rejected-${cid}`],
+          iconType: 'alert',
+          actionTab: 'coordinator',
+          actionLabel: 'View Reason',
+        });
+      }
+    });
+
+    // Show newest milestones first (latest lifecycle steps appear on top) and exclude deleted notices
+    return items.reverse().filter((n) => !deletedNotices[n.id]);
+  }, [upcomingEvents, coordinatorClaims, readNotices, deletedNotices]);
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationFilter, setNotificationFilter] = useState('all');
   const unreadNoticesCount = notices.filter((n) => n.unread).length;
 
+  // Merge server-synced MongoDB notice IDs from /users/me (0 extra reads on load!)
+  useEffect(() => {
+    const serverRead = Array.isArray(user?.readNoticeIds) ? user.readNoticeIds : [];
+    const serverDismissed = Array.isArray(user?.dismissedNoticeIds) ? user.dismissedNoticeIds : [];
+    if (serverRead.length > 0) {
+      setReadNotices((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const id of serverRead) {
+          if (!next[id]) {
+            next[id] = true;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+    if (serverDismissed.length > 0) {
+      setDeletedNotices((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        for (const id of serverDismissed) {
+          if (!next[id]) {
+            next[id] = true;
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    }
+  }, [user?.readNoticeIds, user?.dismissedNoticeIds]);
+
   const handleMarkAllNoticesRead = () => {
+    const ids = notices.map((n) => n.id);
+    if (ids.length === 0) return;
     const updated = { ...readNotices };
-    notices.forEach((n) => {
-      updated[n.id] = true;
+    ids.forEach((id) => {
+      updated[id] = true;
     });
     setReadNotices(updated);
+    updateNoticeStateApi({ readIds: ids }).catch(() => {});
   };
 
   const handleToggleNoticeRead = (id) => {
-    setReadNotices((prev) => ({ ...prev, [id]: !prev[id] }));
+    const nextIsRead = !readNotices[id];
+    setReadNotices((prev) => ({ ...prev, [id]: nextIsRead }));
+    updateNoticeStateApi(nextIsRead ? { readIds: [id] } : { unreadIds: [id] }).catch(() => {});
   };
 
   const handleDeleteNotice = (id) => {
     setDeletedNotices((prev) => ({ ...prev, [id]: true }));
+    updateNoticeStateApi({ dismissedIds: [id] }).catch(() => {});
   };
 
   const handleClearAllNotices = () => {
+    const ids = notices.map((n) => n.id);
+    if (ids.length === 0) return;
     const updated = { ...deletedNotices };
-    notices.forEach((n) => {
-      updated[n.id] = true;
+    ids.forEach((id) => {
+      updated[id] = true;
     });
     setDeletedNotices(updated);
+    updateNoticeStateApi({ dismissedIds: ids }).catch(() => {});
   };
 
   const handleStudentTeamUpdated = (updatedTeam) => {
@@ -1212,7 +1469,7 @@ export default function StudentDashboard({
         className="flex-1 lg:pl-64 flex flex-col min-w-0 min-h-screen"
       >
         {/* TOP BAR */}
-        <header className="flex-shrink-0 z-20 h-14 px-4 sm:px-8 flex items-center justify-between border-b bg-white/95 border-slate-200/90 backdrop-blur-md transition-colors">
+        <header className="flex-shrink-0 z-30 h-14 px-4 sm:px-8 flex items-center justify-between border-b bg-white/95 border-slate-200/90 backdrop-blur-md transition-colors">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1230,7 +1487,6 @@ export default function StudentDashboard({
 
           {/* Right Header Utility Bar */}
           <div className="flex items-center gap-2 sm:gap-3">
-            <ThemeToggleButton className="w-8 h-8" />
             {/* Notifications Popover Trigger */}
             <div className="relative">
               <button
@@ -1298,72 +1554,72 @@ export default function StudentDashboard({
                           <p className="text-[11px] text-slate-400 mt-0.5">You&apos;re all caught up!</p>
                         </div>
                       ) : (
-                      notices.map((n) => (
-                        <div
-                          key={n.id}
-                          className={`p-3 rounded-xl border transition-all ${n.unread
-                            ? 'bg-orange-50/70 border-orange-200'
-                            : 'bg-slate-50 border-slate-200'
-                            }`}
-                        >
-                          <div className="flex items-start gap-2.5">
-                            <div className="mt-0.5 flex-shrink-0">
-                              {n.iconType === 'team' && (
-                                <Users className="w-4 h-4 text-[#FF6B00]" />
-                              )}
-                              {n.iconType === 'pass' && (
-                                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                              )}
-                              {n.iconType === 'alert' && (
-                                <AlertTriangle className="w-4 h-4 text-amber-600" />
-                              )}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center justify-between gap-1 mb-0.5">
-                                <p className="text-xs font-bold text-slate-900 truncate">
-                                  {n.title}
+                        notices.map((n) => (
+                          <div
+                            key={n.id}
+                            className={`p-3 rounded-xl border transition-all ${n.unread
+                              ? 'bg-orange-50/70 border-orange-200'
+                              : 'bg-slate-50 border-slate-200'
+                              }`}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <div className="mt-0.5 flex-shrink-0">
+                                {n.iconType === 'team' && (
+                                  <Users className="w-4 h-4 text-[#FF6B00]" />
+                                )}
+                                {n.iconType === 'pass' && (
+                                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                )}
+                                {n.iconType === 'alert' && (
+                                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center justify-between gap-1 mb-0.5">
+                                  <p className="text-xs font-bold text-slate-900 truncate">
+                                    {n.title}
+                                  </p>
+                                  <div className="flex items-center gap-1 flex-shrink-0">
+                                    <span className="text-[9px] font-mono text-slate-400 whitespace-nowrap">
+                                      {n.time}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteNotice(n.id)}
+                                      className="p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                      title="Delete notification"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                </div>
+                                <p className="text-[11px] text-slate-600 leading-snug line-clamp-2">
+                                  {n.description}
                                 </p>
-                                <div className="flex items-center gap-1 flex-shrink-0">
-                                  <span className="text-[9px] font-mono text-slate-400 whitespace-nowrap">
-                                    {n.time}
+                                <div className="mt-2 flex items-center justify-between pt-1 border-t border-slate-200/80">
+                                  <span className="text-[9px] font-mono font-semibold text-[#FF6B00]">
+                                    {n.category}
                                   </span>
                                   <button
                                     type="button"
-                                    onClick={() => handleDeleteNotice(n.id)}
-                                    className="p-0.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                                    title="Delete notification"
+                                    onClick={() => {
+                                      setNotificationsOpen(false);
+                                      if (n.actionTab) {
+                                        setActiveTab(n.actionTab);
+                                      } else if (n.actionEventId) {
+                                        setActiveTab('overview');
+                                      }
+                                    }}
+                                    className="text-[10px] font-semibold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
                                   >
-                                    <Trash2 className="w-3 h-3" />
+                                    <span>{n.actionLabel || 'Details'}</span>
+                                    <ArrowUpRight className="w-2.5 h-2.5 text-[#FF6B00]" />
                                   </button>
                                 </div>
                               </div>
-                              <p className="text-[11px] text-slate-600 leading-snug line-clamp-2">
-                                {n.description}
-                              </p>
-                              <div className="mt-2 flex items-center justify-between pt-1 border-t border-slate-200/80">
-                                <span className="text-[9px] font-mono font-semibold text-[#FF6B00]">
-                                  {n.category}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setNotificationsOpen(false);
-                                    if (n.actionTab) {
-                                      setActiveTab(n.actionTab);
-                                    } else if (n.actionEventId) {
-                                      setActiveTab('overview');
-                                    }
-                                  }}
-                                  className="text-[10px] font-semibold text-slate-700 hover:text-slate-900 flex items-center gap-1 cursor-pointer"
-                                >
-                                  <span>{n.actionLabel || 'Details'}</span>
-                                  <ArrowUpRight className="w-2.5 h-2.5 text-[#FF6B00]" />
-                                </button>
-                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))
+                        ))
                       )}
                     </div>
 
@@ -1387,10 +1643,10 @@ export default function StudentDashboard({
             </div>
 
             {/* Profile Dropdown */}
-            <div className="relative">
+            <div className="relative" ref={profileMenuRef}>
               <button
                 type="button"
-                onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+                onClick={() => setProfileMenuOpen((open) => !open)}
                 aria-label="Open profile menu"
                 title={student.name}
                 className="flex items-center justify-center p-0.5 rounded-full border transition-colors cursor-pointer bg-slate-100 border-slate-200 hover:border-orange-300"
@@ -1409,12 +1665,7 @@ export default function StudentDashboard({
               </button>
 
               {profileMenuOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40 bg-transparent"
-                    onClick={() => setProfileMenuOpen(false)}
-                  ></div>
-                  <div className="absolute right-0 mt-2 w-60 rounded-xl p-2 border border-slate-200 shadow-xl z-50 bg-white text-slate-800 animate-view-fade">
+                <div className="absolute right-0 mt-2 w-60 rounded-xl p-2 border border-slate-200 shadow-xl z-50 bg-white text-slate-800 animate-view-fade">
                     <div className="px-2.5 py-2 border-b border-slate-200 flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-8 h-8 rounded-full overflow-hidden bg-black text-white font-mono text-xs font-bold flex items-center justify-center border border-orange-200 flex-shrink-0">
@@ -1465,6 +1716,8 @@ export default function StudentDashboard({
                       <span>My Registrations</span>
                       <CalendarCheck className="w-3.5 h-3.5 text-slate-400" />
                     </button>
+                    <div className="my-1 border-t border-slate-100" />
+                    <ThemeMenuItem />
                     <button
                       type="button"
                       onClick={() => {
@@ -1477,7 +1730,6 @@ export default function StudentDashboard({
                       <LogOut className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                </>
               )}
             </div>
           </div>
@@ -1496,7 +1748,7 @@ export default function StudentDashboard({
                 </div>
 
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  
+
                   <button
                     type="button"
                     onClick={() => setActiveTab('explore')}
@@ -1672,7 +1924,7 @@ export default function StudentDashboard({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        navigator.clipboard?.writeText(event.ticketId).catch(() => {});
+                                        navigator.clipboard?.writeText(event.ticketId).catch(() => { });
                                         setCopiedRegId(event.id);
                                         setTimeout(() => setCopiedRegId(null), 2000);
                                       }}
@@ -1838,13 +2090,12 @@ export default function StudentDashboard({
 
                       <div className="pt-3 border-t border-slate-200 space-y-2.5">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className={`text-xs font-mono font-semibold whitespace-nowrap ${
-                            isUserRegisteredForEvent(ev)
-                              ? 'text-emerald-600 font-bold'
-                              : isEventRegistrationClosed(ev)
-                                ? 'text-slate-400'
-                                : 'text-slate-600'
-                          }`}>
+                          <span className={`text-xs font-mono font-semibold whitespace-nowrap ${isUserRegisteredForEvent(ev)
+                            ? 'text-emerald-600 font-bold'
+                            : isEventRegistrationClosed(ev)
+                              ? 'text-slate-400'
+                              : 'text-slate-600'
+                            }`}>
                             {isUserRegisteredForEvent(ev)
                               ? '✓ Registered'
                               : isEventRegistrationClosed(ev)
@@ -2231,89 +2482,89 @@ export default function StudentDashboard({
                     <p className="text-xs text-slate-400">Deleted notices remain hidden.</p>
                   </div>
                 ) : (
-                notices
-                  .filter((n) => {
-                    if (notificationFilter === 'unread') return n.unread;
-                    if (notificationFilter === 'team') return n.iconType === 'team';
-                    if (notificationFilter === 'pass') return n.iconType === 'pass' || n.iconType === 'alert';
-                    return true;
-                  })
-                  .map((notice) => (
-                    <div
-                      key={notice.id}
-                      className={`p-4 sm:p-5 rounded-2xl border transition-all ${notice.unread
-                        ? 'bg-orange-50/70 border-orange-200'
-                        : 'bg-white border-slate-200 shadow-xs'
-                        }`}
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div
-                            className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${notice.iconType === 'team'
-                              ? 'bg-orange-100 text-[#FF6B00]'
-                              : notice.iconType === 'pass'
-                                ? 'bg-emerald-100 text-emerald-600'
-                                : 'bg-amber-100 text-amber-600'
-                              }`}
-                          >
-                            {notice.iconType === 'team' && <Users className="w-5 h-5" />}
-                            {notice.iconType === 'pass' && <CheckCircle2 className="w-5 h-5" />}
-                            {notice.iconType === 'alert' && <AlertTriangle className="w-5 h-5" />}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap mb-1">
-                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-100 text-[#FF6B00] border border-orange-200 font-semibold">
-                                {notice.category}
-                              </span>
-                              <span className="text-[11px] font-mono text-slate-500">
-                                {notice.time}
-                              </span>
-                              {notice.unread && (
-                                <span className="w-2 h-2 rounded-full bg-[#FF6B00]" title="Unread Notice"></span>
-                              )}
+                  notices
+                    .filter((n) => {
+                      if (notificationFilter === 'unread') return n.unread;
+                      if (notificationFilter === 'team') return n.iconType === 'team';
+                      if (notificationFilter === 'pass') return n.iconType === 'pass' || n.iconType === 'alert';
+                      return true;
+                    })
+                    .map((notice) => (
+                      <div
+                        key={notice.id}
+                        className={`p-4 sm:p-5 rounded-2xl border transition-all ${notice.unread
+                          ? 'bg-orange-50/70 border-orange-200'
+                          : 'bg-white border-slate-200 shadow-xs'
+                          }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div
+                              className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${notice.iconType === 'team'
+                                ? 'bg-orange-100 text-[#FF6B00]'
+                                : notice.iconType === 'pass'
+                                  ? 'bg-emerald-100 text-emerald-600'
+                                  : 'bg-amber-100 text-amber-600'
+                                }`}
+                            >
+                              {notice.iconType === 'team' && <Users className="w-5 h-5" />}
+                              {notice.iconType === 'pass' && <CheckCircle2 className="w-5 h-5" />}
+                              {notice.iconType === 'alert' && <AlertTriangle className="w-5 h-5" />}
                             </div>
-                            <h3 className="text-sm font-bold text-slate-900">{notice.title}</h3>
-                            <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                              {notice.description}
-                            </p>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap mb-1">
+                                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-100 text-[#FF6B00] border border-orange-200 font-semibold">
+                                  {notice.category}
+                                </span>
+                                <span className="text-[11px] font-mono text-slate-500">
+                                  {notice.time}
+                                </span>
+                                {notice.unread && (
+                                  <span className="w-2 h-2 rounded-full bg-[#FF6B00]" title="Unread Notice"></span>
+                                )}
+                              </div>
+                              <h3 className="text-sm font-bold text-slate-900">{notice.title}</h3>
+                              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                                {notice.description}
+                              </p>
+                            </div>
                           </div>
-                        </div>
 
-                        {/* Action buttons */}
-                        <div className="flex items-center gap-2 sm:self-center flex-shrink-0 pt-2 sm:pt-0 border-t border-slate-200 sm:border-t-0">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleNoticeRead(notice.id)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
-                          >
-                            {notice.unread ? 'Mark Read' : 'Mark Unread'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteNotice(notice.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition-colors cursor-pointer"
-                            title="Delete notification"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (notice.actionTab) {
-                                setActiveTab(notice.actionTab);
-                              } else if (notice.actionEventId) {
-                                setActiveTab('overview');
-                              }
-                            }}
-                            className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-all flex items-center gap-1 shadow-xs cursor-pointer"
-                          >
-                            <span>{notice.actionLabel || 'View Action'}</span>
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </button>
+                          {/* Action buttons */}
+                          <div className="flex items-center gap-2 sm:self-center flex-shrink-0 pt-2 sm:pt-0 border-t border-slate-200 sm:border-t-0">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleNoticeRead(notice.id)}
+                              className="px-2.5 py-1.5 rounded-lg text-xs text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                            >
+                              {notice.unread ? 'Mark Read' : 'Mark Unread'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteNotice(notice.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 border border-transparent hover:border-red-200 transition-colors cursor-pointer"
+                              title="Delete notification"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (notice.actionTab) {
+                                  setActiveTab(notice.actionTab);
+                                } else if (notice.actionEventId) {
+                                  setActiveTab('overview');
+                                }
+                              }}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-all flex items-center gap-1 shadow-xs cursor-pointer"
+                            >
+                              <span>{notice.actionLabel || 'View Action'}</span>
+                              <ArrowUpRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))
+                    ))
                 )}
               </div>
             </div>
@@ -2415,90 +2666,132 @@ export default function StudentDashboard({
                         </button>
                       </div>
 
-                      <div className="pt-3 border-t border-slate-100 flex items-center gap-2 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setMentorsModalEvent(currentCoordEvent)}
-                          className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-300 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
-                          title="Assign or manage mentors monitoring this event"
-                        >
-                          <Users className="w-4 h-4 text-[#FF6B00]" />
-                          <span>
-                            Assign Mentors
-                            {Array.isArray(currentCoordEvent?.mentors) && currentCoordEvent.mentors.length > 0
-                              ? ` (${currentCoordEvent.mentors.length})`
-                              : ''}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setKnowledgeBaseEvent(currentCoordEvent)}
-                          className="px-3.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-[#FF6B00] text-xs font-semibold border border-orange-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
-                          title="Manage Knowledge Base & Live Updates"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                          <span>Update Knowledge Base</span>
-                        </button>
-                        {isCoordPptRequired && (
-                          coordCanReviewPpt ? (
-                            <button
-                              type="button"
-                              onClick={() => setShowCoordPptPanel((prev) => !prev)}
-                              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${
-                                showCoordPptPanel
-                                  ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
-                                  : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
-                              }`}
-                              title="Review PPT submissions & confirm shortlist emails"
-                            >
-                              <FileCheck2 className="w-4 h-4" />
-                              <span>PPT Review &amp; Shortlist</span>
-                            </button>
-                          ) : (
-                            <span
-                              className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5 whitespace-nowrap"
-                              title="Only the organiser in-charge can grant PPT review access"
-                            >
-                              <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                              <span>PPT Review: Organiser Only</span>
-                            </span>
-                          )
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setShowCoordPaymentsPanel((prev) => !prev)}
-                          className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${
-                            showCoordPaymentsPanel
+                      {/* Dedicated Section Tabs + Utility Actions */}
+                      <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() => setCoordSubTab('claims')}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${coordSubTab === 'claims'
                               ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
                               : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
-                          }`}
-                          title="Verify team registration & final UPI payments"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Teams &amp; Payments ({coordTeams.filter((t) => t.paymentStatus === 'pending' || t.finalPayment?.status === 'pending').length})</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setQrScannerOpen(true)}
-                          className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
-                          title="Open Gate Check-In & Meal Pass QR Scanner"
-                        >
-                          <QrCode className="w-4 h-4 text-[#FF6B00]" />
-                          <span>Gate &amp; Meal Scanner</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setExportModalEvent(currentCoordEvent)}
-                          className="px-3.5 py-2 rounded-xl bg-white hover:bg-orange-50 text-slate-800 border border-slate-300 hover:border-orange-300 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
-                          title="Export student roster & event data as Excel or PDF"
-                        >
-                          <Download className="w-4 h-4 text-[#FF6B00]" />
-                          <span>Export Sheet (Excel / PDF)</span>
-                        </button>
+                              }`}
+                            title="View expense claims & buy requests"
+                          >
+                            <Receipt className="w-4 h-4" />
+                            <span>Expense Claims</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setCoordSubTab('payments')}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${coordSubTab === 'payments'
+                              ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
+                              : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
+                              }`}
+                            title="Verify team registration & final UPI payments"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Teams &amp; Payments ({coordTeams.filter((t) => t.paymentStatus === 'pending' || t.finalPayment?.status === 'pending').length})</span>
+                          </button>
+
+                          {isCoordPptRequired && (
+                            coordCanReviewPpt ? (
+                              <button
+                                type="button"
+                                onClick={() => setCoordSubTab('ppt')}
+                                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${coordSubTab === 'ppt'
+                                  ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
+                                  : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
+                                  }`}
+                                title="Review PPT submissions & confirm shortlist emails"
+                              >
+                                <FileCheck2 className="w-4 h-4" />
+                                <span>PPT Review</span>
+                              </button>
+                            ) : (
+                              <span
+                                className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5 whitespace-nowrap"
+                                title="Only the organiser in-charge can grant PPT review access"
+                              >
+                                <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+                                <span>PPT Review: Organiser Only</span>
+                              </span>
+                            )
+                          )}
+
+                          <div className="flex items-center gap-2 sm:ml-auto flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setQrScannerOpen(true)}
+                              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+                              title="Open Gate Check-In & Meal Pass QR Scanner"
+                            >
+                              <QrCode className="w-4 h-4 text-[#FF6B00]" />
+                              <span>Scanner</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setShowCoordMoreTools((prev) => !prev)}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                                showCoordMoreTools
+                                  ? 'bg-orange-50 text-[#FF6B00] border-orange-200'
+                                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                              }`}
+                            >
+                              <span>More Tools</span>
+                              {showCoordMoreTools ? (
+                                <ChevronUp className="w-3.5 h-3.5" />
+                              ) : (
+                                <ChevronDown className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        {showCoordMoreTools && (
+                          <div className="p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-center gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setMentorsModalEvent(currentCoordEvent)}
+                              className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold border border-slate-200 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                              title="Assign or manage mentors monitoring this event"
+                            >
+                              <Users className="w-3.5 h-3.5 text-[#FF6B00]" />
+                              <span>
+                                Assign Mentors
+                                {Array.isArray(currentCoordEvent?.mentors) && currentCoordEvent.mentors.length > 0
+                                  ? ` (${currentCoordEvent.mentors.length})`
+                                  : ''}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setKnowledgeBaseEvent(currentCoordEvent)}
+                              className="px-3 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-[#FF6B00] text-xs font-semibold border border-orange-200 transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                              title="Manage Knowledge Base & Live Updates"
+                            >
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>Update Knowledge Base</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setExportModalEvent(currentCoordEvent)}
+                              className="px-3 py-1.5 rounded-lg bg-white hover:bg-orange-50 text-slate-800 border border-slate-200 hover:border-orange-300 text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                              title="Export student roster & event data as Excel or PDF"
+                            >
+                              <Download className="w-3.5 h-3.5 text-[#FF6B00]" />
+                              <span>Export Sheet (Excel / PDF)</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    {showCoordPaymentsPanel && currentCoordEvent && (
+                    {coordSubTab === 'payments' && currentCoordEvent && (
                       <div className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3.5">
                         <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
                           <div>
@@ -2513,13 +2806,6 @@ export default function StudentDashboard({
                                 : "Verify UPI payments, inspect team details, or resend a team's QR Hall Pass directly to their email."}
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowCoordPaymentsPanel(false)}
-                            className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
-                          >
-                            Hide
-                          </button>
                         </div>
 
                         {coordTeams.length > 0 && (
@@ -2682,19 +2968,12 @@ export default function StudentDashboard({
                       </div>
                     )}
 
-                    {isCoordPptRequired && coordCanReviewPpt && showCoordPptPanel && currentCoordEvent && (
+                    {isCoordPptRequired && coordCanReviewPpt && coordSubTab === 'ppt' && currentCoordEvent && (
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <h2 className="text-sm sm:text-base font-bold text-slate-900">
                             PPT Review &amp; Shortlist Confirmation Emails
                           </h2>
-                          <button
-                            type="button"
-                            onClick={() => setShowCoordPptPanel(false)}
-                            className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
-                          >
-                            Hide Panel
-                          </button>
                         </div>
                         <PptShortlistReviewPanel
                           events={[currentCoordEvent]}
@@ -2710,6 +2989,8 @@ export default function StudentDashboard({
                       </div>
                     )}
 
+                    {coordSubTab === 'claims' && (
+                      <>
                     {/* 4 KPI Cards */}
                     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                       <div className="p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
@@ -2724,10 +3005,26 @@ export default function StudentDashboard({
 
                       <div className="p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
                         <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-semibold truncate block">Total Claims</span>
-                        <p className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1 font-mono">
-                          ₹{coordinatorClaims.reduce((s, c) => s + (c.requestedAmount || 0), 0).toLocaleString()}
-                        </p>
-                        <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">{coordinatorClaims.length} claims</p>
+                        {(() => {
+                          const activeClaims = coordinatorClaims.filter(
+                            (c) => c.preApprovalStatus !== 'rejected' && c.approvalStatus !== 'rejected'
+                          );
+                          const activeTotal = activeClaims.reduce(
+                            (s, c) => s + Number(c.approvedAmount || c.requestedAmount || 0),
+                            0
+                          );
+                          const rejectedCount = coordinatorClaims.length - activeClaims.length;
+                          return (
+                            <>
+                              <p className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1 font-mono">
+                                ₹{activeTotal.toLocaleString()}
+                              </p>
+                              <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">
+                                {activeClaims.length} active{rejectedCount > 0 ? ` • ${rejectedCount} rejected` : ''}
+                              </p>
+                            </>
+                          );
+                        })()}
                       </div>
 
                       <div className="p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
@@ -2748,308 +3045,495 @@ export default function StudentDashboard({
                     </div>
 
                     {/* Claims History Card */}
-                    <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
-                          <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-                            My Expense Claims
-                          </h3>
-                        </div>
-                        <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 self-start sm:self-auto">
-                          {coordinatorClaims.length} Claims Filed
-                        </span>
-                      </div>
+                    {(() => {
+                      const eventTitleMap = new Map();
+                      [...assignedCoordinatorEvents, ...directoryEvents].forEach((ev) => {
+                        const eid = String(ev?._id || ev?.id || '');
+                        if (eid && (ev?.title || ev?.name)) {
+                          eventTitleMap.set(eid, ev.title || ev.name);
+                        }
+                      });
+                      const resolveClaimEventName = (c) => {
+                        if (c.eventName) return c.eventName;
+                        if (c.eventId && typeof c.eventId === 'object' && c.eventId.title) return c.eventId.title;
+                        const eid = String(c.eventId?._id || c.eventId || '');
+                        if (eid && eventTitleMap.has(eid)) return eventTitleMap.get(eid);
+                        return currentCoordEvent?.title || 'Campus Event';
+                      };
+                      const getClaimBucket = (c) => {
+                        const pre = c.requestStage === 'pre_approval';
+                        if (pre && c.preApprovalStatus === 'approved') return 'approved_to_buy';
+                        if (pre && c.preApprovalStatus === 'rejected') return 'rejected';
+                        if (pre) return 'pending';
+                        if (c.paymentStatus === 'paid' || c.approvalStatus === 'reimbursed') return 'reimbursed';
+                        if (c.approvalStatus === 'rejected') return 'rejected';
+                        return 'pending';
+                      };
+                      const normalizedQuery = coordClaimSearch.trim().toLowerCase();
+                      const filteredClaims = coordinatorClaims.filter((c) => {
+                        if (coordClaimStatusFilter !== 'all' && getClaimBucket(c) !== coordClaimStatusFilter) {
+                          return false;
+                        }
+                        if (!normalizedQuery) return true;
+                        const evName = resolveClaimEventName(c);
+                        const hay = [
+                          c.title,
+                          c.category,
+                          c.otherCategoryDetails,
+                          c.preApprovalNote,
+                          c.rejectionReason,
+                          c.preApprovalRejectionReason,
+                          c.settlementTransactionId,
+                          c.coordinatorUpiId,
+                          String(c.approvedAmount || c.requestedAmount || ''),
+                          evName,
+                        ]
+                          .filter(Boolean)
+                          .join(' ')
+                          .toLowerCase();
+                        return hay.includes(normalizedQuery);
+                      });
+                      const hasActiveFilters = Boolean(normalizedQuery) || coordClaimStatusFilter !== 'all';
+                      const claimFilterOptions = [
+                        { id: 'all', label: 'All' },
+                        { id: 'approved_to_buy', label: 'Approved to Buy' },
+                        { id: 'pending', label: 'Pending' },
+                        { id: 'reimbursed', label: 'Reimbursed' },
+                        { id: 'rejected', label: 'Rejected' },
+                      ];
 
-                      {coordinatorClaims.length === 0 ? (
-                        <div className="p-10 text-center rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-                          <Receipt className="w-9 h-9 text-slate-300 mx-auto" />
-                          <h4 className="text-sm font-bold text-slate-800">No expense claims filed yet</h4>
-                        </div>
-                      ) : (
-                        <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl bg-white overflow-hidden">
-                          {coordinatorClaims.map((claim) => {
-                            const isPreStage = claim.requestStage === 'pre_approval';
-                            const isPrePending = isPreStage && claim.preApprovalStatus === 'pending';
-                            const isPreApproved = isPreStage && claim.preApprovalStatus === 'approved';
-                            const isPreRejected = isPreStage && claim.preApprovalStatus === 'rejected';
-                            const isReimbursed = !isPreStage && (claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed');
-                            const isApproved = !isPreStage && !isReimbursed && claim.approvalStatus === 'approved';
-                            const isRejected = isPreRejected || claim.approvalStatus === 'rejected';
-                            const rejectReason = isPreRejected
-                              ? (claim.preApprovalRejectionReason || claim.rejectionReason)
-                              : claim.rejectionReason;
-                            const statusLabel = isPrePending
-                              ? 'Awaiting Buy Approval'
-                              : isPreApproved
-                                ? 'Approved to Buy'
-                                : isPreRejected
-                                  ? 'Purchase Rejected'
-                                  : isReimbursed
-                                    ? '✓ Reimbursed'
-                                    : isApproved
-                                      ? 'Approved'
-                                      : isRejected
-                                        ? 'Bill Rejected'
-                                        : 'Bill Under Review';
-                            const statusClass = isPreApproved || isReimbursed
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : isApproved
-                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                : isRejected
-                                  ? 'bg-red-50 text-red-700 border border-red-200'
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200';
-                            const hasBill = Boolean(claim.bill?.url);
-                            const claimIdKey = String(claim._id || claim.id || '');
-                            const hasSettlementInfo = Boolean(
-                              claim.coordinatorUpiId ||
-                              claim.coordinatorBankDetails?.accountNumberLast4 ||
-                              claim.settlementTransactionId
-                            );
-                            const isClaimInfoOpen = Boolean(expandedClaimIds[claimIdKey]);
-                            const toggleClaimInfo = () =>
-                              setExpandedClaimIds((prev) => ({
-                                ...prev,
-                                [claimIdKey]: !prev[claimIdKey],
-                              }));
+                      return (
+                        <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3.5">
+                          {/* Header + Count */}
+                          <div className="flex items-center justify-between gap-2">
+                            <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+                              My Expense Claims
+                            </h3>
+                            <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 whitespace-nowrap">
+                              {hasActiveFilters
+                                ? `${filteredClaims.length} of ${coordinatorClaims.length}`
+                                : `${coordinatorClaims.length} ${coordinatorClaims.length === 1 ? 'Claim' : 'Claims'}`}
+                            </span>
+                          </div>
 
-                            return (
-                              <div
-                                key={claim._id || claim.id}
-                                className="p-4 sm:p-5 hover:bg-slate-50/60 transition-colors"
+                          {/* Search & Status Filters */}
+                          {coordinatorClaims.length > 0 && (
+                            <div className="space-y-2.5">
+                              <div className="relative">
+                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  value={coordClaimSearch}
+                                  onChange={(e) => setCoordClaimSearch(e.target.value)}
+                                  placeholder="Search claims by title, event, category, or amount..."
+                                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00] transition-colors"
+                                />
+                                {coordClaimSearch && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCoordClaimSearch('')}
+                                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                                    title="Clear search"
+                                  >
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                                {claimFilterOptions.map((opt) => {
+                                  const isActive = coordClaimStatusFilter === opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() => setCoordClaimStatusFilter(opt.id)}
+                                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                                        isActive
+                                          ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
+                                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {coordinatorClaims.length === 0 ? (
+                            <div className="p-10 text-center rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                              <Receipt className="w-9 h-9 text-slate-300 mx-auto" />
+                              <h4 className="text-sm font-bold text-slate-800">No expense claims filed yet</h4>
+                            </div>
+                          ) : filteredClaims.length === 0 ? (
+                            <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 space-y-2">
+                              <Search className="w-7 h-7 text-slate-300 mx-auto" />
+                              <p className="text-xs font-semibold text-slate-700">No matching claims found</p>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCoordClaimSearch('');
+                                  setCoordClaimStatusFilter('all');
+                                }}
+                                className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
                               >
-                                {/* Desktop & Tablet Layout (sm:flex) */}
-                                <div className="hidden sm:flex items-center justify-between gap-4">
-                                  <div className="flex items-start gap-3.5 min-w-0">
-                                    <div className="w-10 h-10 rounded-xl bg-orange-100 text-[#FF6B00] flex items-center justify-center flex-shrink-0 mt-0.5">
-                                      <Receipt className="w-5 h-5" />
-                                    </div>
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-2 flex-wrap">
-                                        <h4 className="text-sm font-bold text-slate-900">{claim.title}</h4>
-                                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
-                                          {claim.category}
-                                        </span>
-                                        {isPreStage && (
-                                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-bold">
-                                            BUY REQUEST
-                                          </span>
-                                        )}
-                                      </div>
-                                      <p className="text-xs text-slate-500 mt-1 font-mono">
-                                        {claim.eventName || 'Campus Event'} • {isPreStage ? 'Requested on' : 'Filed on'} {new Date(claim.createdAt || Date.now()).toLocaleDateString()}
-                                      </p>
-                                      {isPreStage && claim.preApprovalNote && (
-                                        <p className="text-[11px] text-slate-600 mt-0.5 italic">
-                                          Note: {claim.preApprovalNote}
-                                        </p>
-                                      )}
-                                      {hasSettlementInfo && (
-                                        <div className="mt-1 space-y-1">
-                                          <button
-                                            type="button"
-                                            onClick={toggleClaimInfo}
-                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors cursor-pointer"
-                                          >
-                                            <Eye className="w-3 h-3" />
-                                            <span>{isClaimInfoOpen ? 'Hide Payout Info' : 'View Payout Info'}</span>
-                                          </button>
-                                          {isClaimInfoOpen && (
-                                            <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono space-y-0.5 max-w-md">
-                                              {claim.coordinatorUpiId && (
-                                                <div className="flex items-center justify-between gap-3">
-                                                  <span className="text-slate-500">UPI ID:</span>
-                                                  <span className="text-[#FF6B00] font-semibold">{claim.coordinatorUpiId}</span>
+                                Clear filters
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl bg-white overflow-hidden">
+                              {filteredClaims.map((claim) => {
+                                const isPreStage = claim.requestStage === 'pre_approval';
+                                const isPrePending = isPreStage && claim.preApprovalStatus === 'pending';
+                                const isPreApproved = isPreStage && claim.preApprovalStatus === 'approved';
+                                const isPreRejected = isPreStage && claim.preApprovalStatus === 'rejected';
+                                const isReimbursed = !isPreStage && (claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed');
+                                const isApproved = !isPreStage && !isReimbursed && claim.approvalStatus === 'approved';
+                                const isRejected = isPreRejected || claim.approvalStatus === 'rejected';
+                                const rejectReason = isPreRejected
+                                  ? (claim.preApprovalRejectionReason || claim.rejectionReason)
+                                  : claim.rejectionReason;
+                                const statusLabel = isPrePending
+                                  ? 'Awaiting Buy Approval'
+                                  : isPreApproved
+                                    ? 'Approved to Buy'
+                                    : isPreRejected
+                                      ? 'Purchase Rejected'
+                                      : isReimbursed
+                                        ? '✓ Reimbursed'
+                                        : isApproved
+                                          ? 'Approved'
+                                          : isRejected
+                                            ? 'Bill Rejected'
+                                            : 'Bill Under Review';
+                                const statusClass = isPreApproved || isReimbursed
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : isApproved
+                                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                    : isRejected
+                                      ? 'bg-red-50 text-red-700 border border-red-200'
+                                      : 'bg-amber-50 text-amber-700 border border-amber-200';
+                                const hasBill = Boolean(claim.bill?.url);
+                                const claimIdKey = String(claim._id || claim.id || '');
+                                const claimEventName = resolveClaimEventName(claim);
+                                const claimDateLabel = new Date(claim.createdAt || Date.now()).toLocaleDateString();
+                                const claimAmountLabel = `₹${(claim.approvedAmount || claim.requestedAmount || 0).toLocaleString()}`;
+                                const hasSettlementInfo = Boolean(
+                                  claim.coordinatorUpiId ||
+                                  claim.coordinatorBankDetails?.accountNumberLast4 ||
+                                  claim.settlementTransactionId
+                                );
+                                const isClaimInfoOpen = Boolean(expandedClaimIds[claimIdKey]);
+                                const isReasonOpen = Boolean(expandedClaimIds[`reason-${claimIdKey}`]);
+                                const toggleClaimInfo = () =>
+                                  setExpandedClaimIds((prev) => ({
+                                    ...prev,
+                                    [claimIdKey]: !prev[claimIdKey],
+                                  }));
+                                const toggleReason = () =>
+                                  setExpandedClaimIds((prev) => ({
+                                    ...prev,
+                                    [`reason-${claimIdKey}`]: !prev[`reason-${claimIdKey}`],
+                                  }));
+
+                                return (
+                                  <div
+                                    key={claim._id || claim.id}
+                                    className="p-3.5 sm:p-5 hover:bg-slate-50/60 transition-colors"
+                                  >
+                                    {/* Desktop & Tablet Layout (sm:flex) */}
+                                    <div className="hidden sm:flex items-center justify-between gap-4">
+                                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                                        <div className="w-10 h-10 rounded-xl bg-orange-100 text-[#FF6B00] flex items-center justify-center flex-shrink-0 mt-0.5">
+                                          <Receipt className="w-5 h-5" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex items-center gap-2 flex-wrap">
+                                            <h4 className="text-sm font-bold text-slate-900">{claim.title}</h4>
+                                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold whitespace-nowrap">
+                                              {claim.category}
+                                            </span>
+                                            {isPreStage && (
+                                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-bold whitespace-nowrap">
+                                                BUY REQUEST
+                                              </span>
+                                            )}
+                                            <span
+                                              className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase whitespace-nowrap ${statusClass}`}
+                                            >
+                                              {statusLabel}
+                                            </span>
+                                          </div>
+                                          <p className="text-xs text-slate-500 mt-1 font-mono">
+                                            {claimEventName} • {isPreStage ? 'Requested on' : 'Filed on'} {claimDateLabel}
+                                          </p>
+                                          {isPreStage && claim.preApprovalNote && (
+                                            <p className="text-[11px] text-slate-600 mt-0.5 italic">
+                                              Note: {claim.preApprovalNote}
+                                            </p>
+                                          )}
+                                          {hasSettlementInfo && (
+                                            <div className="mt-1 space-y-1">
+                                              <button
+                                                type="button"
+                                                onClick={toggleClaimInfo}
+                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors cursor-pointer"
+                                              >
+                                                <Eye className="w-3 h-3" />
+                                                <span>{isClaimInfoOpen ? 'Hide Payout Info' : 'View Payout Info'}</span>
+                                              </button>
+                                              {isClaimInfoOpen && (
+                                                <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono space-y-0.5 max-w-md">
+                                                  {claim.coordinatorUpiId && (
+                                                    <div className="flex items-center justify-between gap-3">
+                                                      <span className="text-slate-500">UPI ID:</span>
+                                                      <span className="text-[#FF6B00] font-semibold">{claim.coordinatorUpiId}</span>
+                                                    </div>
+                                                  )}
+                                                  {claim.coordinatorBankDetails?.accountNumberLast4 && (
+                                                    <div className="flex items-center justify-between gap-3">
+                                                      <span className="text-slate-500">Bank A/C:</span>
+                                                      <span className="text-slate-800 font-semibold">
+                                                        ••••{claim.coordinatorBankDetails.accountNumberLast4}
+                                                        {claim.coordinatorBankDetails.ifscCode ? ` (${claim.coordinatorBankDetails.ifscCode})` : ''}
+                                                      </span>
+                                                    </div>
+                                                  )}
+                                                  {isReimbursed && claim.settlementTransactionId && (
+                                                    <div className="flex items-center justify-between gap-3">
+                                                      <span className="text-emerald-600">Bank UTR:</span>
+                                                      <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
+                                                    </div>
+                                                  )}
                                                 </div>
                                               )}
-                                              {claim.coordinatorBankDetails?.accountNumberLast4 && (
-                                                <div className="flex items-center justify-between gap-3">
-                                                  <span className="text-slate-500">Bank A/C:</span>
-                                                  <span className="text-slate-800 font-semibold">
-                                                    ••••{claim.coordinatorBankDetails.accountNumberLast4}
-                                                    {claim.coordinatorBankDetails.ifscCode ? ` (${claim.coordinatorBankDetails.ifscCode})` : ''}
-                                                  </span>
-                                                </div>
-                                              )}
-                                              {isReimbursed && claim.settlementTransactionId && (
-                                                <div className="flex items-center justify-between gap-3">
-                                                  <span className="text-emerald-600">Bank UTR:</span>
-                                                  <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
+                                            </div>
+                                          )}
+                                          {isRejected && rejectReason && (
+                                            <div className="mt-1.5 space-y-1.5">
+                                              <button
+                                                type="button"
+                                                onClick={toggleReason}
+                                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors cursor-pointer"
+                                              >
+                                                <span>{isReasonOpen ? 'Hide Reason' : 'View Reason'}</span>
+                                                {isReasonOpen ? (
+                                                  <ChevronUp className="w-3 h-3" />
+                                                ) : (
+                                                  <ChevronDown className="w-3 h-3" />
+                                                )}
+                                              </button>
+                                              {isReasonOpen && (
+                                                <div className="px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 max-w-xl">
+                                                  <strong>Rejection Reason:</strong> {rejectReason}
                                                 </div>
                                               )}
                                             </div>
                                           )}
                                         </div>
-                                      )}
-                                      {isRejected && rejectReason && (
-                                        <div className="mt-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700">
-                                          <strong>Rejection Reason:</strong> {rejectReason}
+                                      </div>
+
+                                      <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                                        <div className="text-right">
+                                          <p className="text-lg font-extrabold text-slate-900 font-mono leading-none">
+                                            {claimAmountLabel}
+                                          </p>
+                                          {isReimbursed && claim.settlementTransactionId && (
+                                            <p className="text-[9.5px] font-mono text-emerald-600 mt-1">
+                                              UTR: {claim.settlementTransactionId}
+                                            </p>
+                                          )}
                                         </div>
-                                      )}
+
+                                        <div className="flex items-center gap-1.5">
+                                          {isPreApproved && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setUploadingBillForRequest(claim);
+                                                setFileClaimModalOpen(true);
+                                              }}
+                                              className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
+                                            >
+                                              <Plus className="w-3.5 h-3.5" />
+                                              <span>Upload Bill</span>
+                                            </button>
+                                          )}
+
+                                          {hasBill && (
+                                            <button
+                                              type="button"
+                                              onClick={() => setInspectingClaim(claim)}
+                                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer shadow-2xs flex items-center gap-1 whitespace-nowrap"
+                                              title="Inspect attached receipt"
+                                            >
+                                              <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                              <span>Receipt</span>
+                                            </button>
+                                          )}
+
+                                          {isRejected && (
+                                            <button
+                                              type="button"
+                                              disabled={deletingClaimId === claimIdKey}
+                                              onClick={() => handleDeleteRejectedClaim(claim)}
+                                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-200 hover:border-red-200 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
+                                              title="Permanently delete rejected claim"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                              <span>{deletingClaimId === claimIdKey ? 'Deleting...' : 'Delete'}</span>
+                                            </button>
+                                          )}
+                                        </div>
+                                      </div>
                                     </div>
-                                  </div>
 
-                                  <div className="flex items-center gap-3 flex-shrink-0">
-                                    <div className="text-right">
-                                      <p className="text-base font-extrabold text-slate-900 font-mono">
-                                        ₹{(claim.approvedAmount || claim.requestedAmount || 0).toLocaleString()}
-                                      </p>
-                                      <span
-                                        className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase mt-0.5 ${statusClass}`}
-                                      >
-                                        {statusLabel}
-                                      </span>
-                                      {isReimbursed && claim.settlementTransactionId && (
-                                        <p className="text-[9.5px] font-mono text-emerald-600 mt-0.5">
-                                          UTR: {claim.settlementTransactionId}
-                                        </p>
-                                      )}
-                                    </div>
-
-                                    {isPreApproved && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setUploadingBillForRequest(claim);
-                                          setFileClaimModalOpen(true);
-                                        }}
-                                        className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
-                                      >
-                                        <Plus className="w-3.5 h-3.5" />
-                                        <span>Upload Bill</span>
-                                      </button>
-                                    )}
-
-                                    {hasBill && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setInspectingClaim(claim)}
-                                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer shadow-2xs flex items-center gap-1"
-                                        title="Inspect attached receipt"
-                                      >
-                                        <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                        <span>Receipt</span>
-                                      </button>
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Mobile Phone Layout (block sm:hidden) */}
-                                <div className="block sm:hidden space-y-2.5">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
-                                          {claim.category}
-                                        </span>
-                                        <span
-                                          className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase ${statusClass}`}
-                                        >
-                                          {statusLabel}
+                                    {/* Mobile Phone Layout (block sm:hidden) — clean & compact */}
+                                    <div className="block sm:hidden space-y-2">
+                                      {/* Top row: tags + amount */}
+                                      <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold whitespace-nowrap">
+                                            {claim.category}
+                                          </span>
+                                          <span
+                                            className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase whitespace-nowrap ${statusClass}`}
+                                          >
+                                            {statusLabel}
+                                          </span>
+                                        </div>
+                                        <span className="text-[15px] font-extrabold text-slate-900 font-mono flex-shrink-0">
+                                          {claimAmountLabel}
                                         </span>
                                       </div>
-                                      <h4 className="text-sm font-bold text-slate-900 leading-snug">{claim.title}</h4>
-                                    </div>
-                                    <div className="text-right flex-shrink-0">
-                                      <p className="text-base font-extrabold text-slate-900 font-mono">
-                                        ₹{(claim.approvedAmount || claim.requestedAmount || 0).toLocaleString()}
-                                      </p>
-                                      <p className="text-[10px] text-slate-400 font-mono mt-0.5">
-                                        {new Date(claim.createdAt || Date.now()).toLocaleDateString()}
-                                      </p>
-                                    </div>
-                                  </div>
 
-                                  {isRejected && rejectReason && (
-                                    <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-700">
-                                      <strong>Rejection Reason:</strong> {rejectReason}
-                                    </div>
-                                  )}
+                                      {/* Full-width title (never collides with date) */}
+                                      <h4 className="text-[13.5px] font-bold text-slate-900 leading-snug break-words">
+                                        {claim.title}
+                                      </h4>
 
-                                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1.5">
-                                    <div className="flex items-center justify-between gap-2 text-[11px]">
-                                      <span className="text-slate-500">Event:</span>
-                                      <span className="font-medium text-slate-800 truncate max-w-[180px]">{claim.eventName || 'Campus Event'}</span>
-                                    </div>
-                                    {hasSettlementInfo && (
-                                      <div className="pt-1 border-t border-slate-200/60 space-y-1.5">
-                                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                                          <span className="text-slate-500">Settlement:</span>
-                                          <button
-                                            type="button"
-                                            onClick={toggleClaimInfo}
-                                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors cursor-pointer"
-                                          >
-                                            <Eye className="w-3 h-3" />
-                                            <span>{isClaimInfoOpen ? 'Hide' : 'View'}</span>
-                                          </button>
+                                      {/* Compact inline meta line */}
+                                      <p className="text-[11px] text-slate-500 font-mono truncate">
+                                        {claimEventName} • {claimDateLabel}
+                                      </p>
+
+                                      {/* Rejection reason dropdown drawer */}
+                                      {isRejected && rejectReason && isReasonOpen && (
+                                        <div className="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200/80 text-[11px] text-red-700 leading-snug">
+                                          <span className="font-bold">Rejection Reason:</span> {rejectReason}
                                         </div>
-                                        {isClaimInfoOpen && (
-                                          <div className="p-2 rounded-lg bg-white border border-slate-200/80 text-[11px] font-mono space-y-1">
-                                            {claim.coordinatorUpiId && (
-                                              <div className="flex items-center justify-between gap-2">
-                                                <span className="text-slate-500">UPI ID:</span>
-                                                <span className="text-[#FF6B00] font-semibold truncate">{claim.coordinatorUpiId}</span>
-                                              </div>
+                                      )}
+
+                                      {/* Expanded payout info drawer */}
+                                      {hasSettlementInfo && isClaimInfoOpen && (
+                                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] font-mono space-y-1">
+                                          {claim.coordinatorUpiId && (
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="text-slate-500">UPI:</span>
+                                              <span className="text-[#FF6B00] font-semibold truncate">{claim.coordinatorUpiId}</span>
+                                            </div>
+                                          )}
+                                          {claim.coordinatorBankDetails?.accountNumberLast4 && (
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="text-slate-500">A/C:</span>
+                                              <span className="text-slate-800 font-semibold">
+                                                ••••{claim.coordinatorBankDetails.accountNumberLast4}
+                                                {claim.coordinatorBankDetails.ifscCode ? ` (${claim.coordinatorBankDetails.ifscCode})` : ''}
+                                              </span>
+                                            </div>
+                                          )}
+                                          {isReimbursed && claim.settlementTransactionId && (
+                                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
+                                              <span className="text-emerald-600 font-medium">UTR:</span>
+                                              <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
+                                            </div>
+                                          )}
+                                        </div>
+                                      )}
+
+                                      {/* Compact action bar */}
+                                      {(hasSettlementInfo || (isRejected && rejectReason) || isPreApproved || hasBill || isRejected) && (
+                                        <div className="flex items-center justify-between gap-2 pt-1.5">
+                                          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                            {isRejected && rejectReason && (
+                                              <button
+                                                type="button"
+                                                onClick={toggleReason}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors cursor-pointer whitespace-nowrap"
+                                              >
+                                                <span>{isReasonOpen ? 'Hide Reason' : 'View Reason'}</span>
+                                                {isReasonOpen ? (
+                                                  <ChevronUp className="w-3 h-3" />
+                                                ) : (
+                                                  <ChevronDown className="w-3 h-3" />
+                                                )}
+                                              </button>
                                             )}
-                                            {claim.coordinatorBankDetails?.accountNumberLast4 && (
-                                              <div className="flex items-center justify-between gap-2">
-                                                <span className="text-slate-500">Bank A/C:</span>
-                                                <span className="text-slate-800 font-semibold">
-                                                  ••••{claim.coordinatorBankDetails.accountNumberLast4}
-                                                </span>
-                                              </div>
-                                            )}
-                                            {claim.coordinatorBankDetails?.ifscCode && (
-                                              <div className="flex items-center justify-between gap-2">
-                                                <span className="text-slate-500">IFSC:</span>
-                                                <span className="text-slate-800 font-semibold">
-                                                  {claim.coordinatorBankDetails.ifscCode}
-                                                </span>
-                                              </div>
-                                            )}
-                                            {isReimbursed && claim.settlementTransactionId && (
-                                              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
-                                                <span className="text-emerald-600 font-medium">Bank UTR:</span>
-                                                <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
-                                              </div>
+                                            {hasSettlementInfo && (
+                                              <button
+                                                type="button"
+                                                onClick={toggleClaimInfo}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer whitespace-nowrap"
+                                              >
+                                                <Eye className="w-3 h-3 text-[#FF6B00]" />
+                                                <span>{isClaimInfoOpen ? 'Hide Payout' : 'Payout Info'}</span>
+                                              </button>
                                             )}
                                           </div>
-                                        )}
-                                      </div>
-                                    )}
+
+                                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                                            {isPreApproved && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setUploadingBillForRequest(claim);
+                                                  setFileClaimModalOpen(true);
+                                                }}
+                                                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap shadow-xs"
+                                              >
+                                                <Plus className="w-3.5 h-3.5" />
+                                                <span>Upload Bill</span>
+                                              </button>
+                                            )}
+
+                                            {hasBill && (
+                                              <button
+                                                type="button"
+                                                onClick={() => setInspectingClaim(claim)}
+                                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                                              >
+                                                <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                                <span>Receipt</span>
+                                              </button>
+                                            )}
+
+                                            {isRejected && (
+                                              <button
+                                                type="button"
+                                                disabled={deletingClaimId === claimIdKey}
+                                                onClick={() => handleDeleteRejectedClaim(claim)}
+                                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-red-50 text-red-600 border border-red-200/90 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                                <span>{deletingClaimId === claimIdKey ? 'Deleting...' : 'Delete'}</span>
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
-
-                                  {isPreApproved && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setUploadingBillForRequest(claim);
-                                        setFileClaimModalOpen(true);
-                                      }}
-                                      className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                                    >
-                                      <Plus className="w-3.5 h-3.5" />
-                                      <span>Upload Bill</span>
-                                    </button>
-                                  )}
-
-                                  {hasBill && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setInspectingClaim(claim)}
-                                      className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                                    >
-                                      <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                      <span>View Receipt</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
+                      );
+                    })()}
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -3070,12 +3554,12 @@ export default function StudentDashboard({
                   </p>
                   <div className="pt-3 flex items-center justify-center gap-2 flex-wrap">
                     <button
-      type="button"
-      onClick={() => setActiveTab('explore')}
-      className="px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-    >
-      Browse Campus Events
-    </button>
+                      type="button"
+                      onClick={() => setActiveTab('explore')}
+                      className="px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                    >
+                      Browse Campus Events
+                    </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('explore')}
@@ -3254,29 +3738,37 @@ export default function StudentDashboard({
               </div>
 
               {/* College ID Card Verification Card */}
-              <div className="p-6 sm:p-7 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-slate-900 tracking-tight">
-                        College Student ID Card
-                      </h3>
-                      {currentIdCard ? (
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                          Verified
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
-                          <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
-                          Not Uploaded
-                        </span>
-                      )}
-                    </div>
+              <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
+                <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+                  <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                    <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+                      College Student ID Card
+                    </h3>
+                    {currentIdCard ? (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1 whitespace-nowrap">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        Verified
+                      </span>
+                    ) : (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 inline-flex items-center gap-1 whitespace-nowrap">
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-600" />
+                        Not Uploaded
+                      </span>
+                    )}
                   </div>
 
-                  {!currentIdCard && (
-                    <div className="flex items-center gap-2">
+                  {currentIdCard ? (
+                    <button
+                      type="button"
+                      onClick={() => setIdCardPreviewModal(true)}
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap flex-shrink-0"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">View Full Card</span>
+                      <span className="sm:hidden">View</span>
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2 flex-shrink-0">
                       <input
                         id="profile-idcard-upload"
                         type="file"
@@ -3287,7 +3779,7 @@ export default function StudentDashboard({
                       />
                       <label
                         htmlFor="profile-idcard-upload"
-                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#FF6B00] hover:bg-[#EA5E00] text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#FF6B00] hover:bg-[#EA5E00] text-white shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                       >
                         {isUploadingIdCard ? (
                           <>
@@ -3306,57 +3798,74 @@ export default function StudentDashboard({
                 </div>
 
                 {/* ID Card Display or Empty State */}
-                <div className="pt-2">
-                  {currentIdCard ? (
-                    <div className="flex flex-col sm:flex-row items-center gap-5 p-4 rounded-xl bg-slate-50/80 border border-slate-200">
-                      <div
-                        onClick={() => setIdCardPreviewModal(true)}
-                        className="w-full sm:w-48 h-32 rounded-lg border border-slate-300 bg-white shadow-xs overflow-hidden flex items-center justify-center relative group cursor-pointer"
-                        title="Click to view ID card"
-                      >
-                        <img
-                          src={currentIdCard}
-                          alt="College ID Card"
-                          className="w-full h-full object-cover transition-transform group-hover:scale-105"
-                        />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-semibold transition-opacity gap-1">
-                          <Eye className="w-4 h-4" />
-                          <span>Preview</span>
+                {currentIdCard ? (
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 sm:gap-5 p-3.5 sm:p-4 rounded-xl bg-slate-50/70 border border-slate-200">
+                    {/* Uncropped preview frame */}
+                    <button
+                      type="button"
+                      onClick={() => setIdCardPreviewModal(true)}
+                      className="w-full sm:w-52 h-44 sm:h-36 rounded-xl border border-slate-200 bg-white p-2 overflow-hidden flex items-center justify-center relative group cursor-pointer flex-shrink-0 shadow-2xs"
+                    >
+                      <img
+                        src={currentIdCard}
+                        alt="College ID Card"
+                        className="w-full h-full object-contain transition-transform group-hover:scale-[1.03]"
+                      />
+                      <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-semibold transition-opacity gap-1.5">
+                        <Eye className="w-4 h-4" />
+                        <span>Expand</span>
+                      </div>
+                    </button>
+
+                    {/* Details */}
+                    <div className="flex-1 min-w-0 space-y-3">
+                      <div className="space-y-0.5">
+                        <p className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                          {student.name}
+                        </p>
+                        <p className="text-xs text-slate-500 font-medium truncate">
+                          {String(student.collegename || '').toUpperCase()}
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="px-3 py-2 rounded-lg bg-white border border-slate-200/80 min-w-0">
+                          <span className="block text-[10px] font-mono uppercase text-slate-400 font-semibold">
+                            Department
+                          </span>
+                          <span className="text-xs font-bold text-slate-800 truncate block mt-0.5">
+                            {student.department || '—'}
+                          </span>
+                        </div>
+                        <div className="px-3 py-2 rounded-lg bg-white border border-slate-200/80 min-w-0">
+                          <span className="block text-[10px] font-mono uppercase text-slate-400 font-semibold">
+                            {student.usn ? 'USN / ID' : 'Status'}
+                          </span>
+                          <span className={`text-xs font-bold truncate block mt-0.5 ${student.usn ? 'font-mono text-[#FF6B00]' : 'text-emerald-700'}`}>
+                            {student.usn || 'Auto-Verified'}
+                          </span>
                         </div>
                       </div>
 
-                      <div className="space-y-1.5 flex-1 min-w-0">
-                        <p className="text-sm font-bold text-slate-800">
-                          {student.name} • {student.collegename.toUpperCase()}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          Department: <span className="font-semibold text-slate-700">{student.department}</span>
-                        </p>
-                        {student.usn && (
-                          <p className="text-xs text-slate-500 font-mono">
-                            USN / College ID: <span className="font-bold text-[#FF6B00]">{student.usn}</span>
-                          </p>
-                        )}
-                        <p className="text-[11px] text-emerald-600 font-medium pt-1 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          Linked to profile. Auto-verified for all event registrations.
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="p-6 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 text-center">
-                      <div className="w-10 h-10 rounded-full bg-orange-100 text-[#FF6B00] flex items-center justify-center mx-auto mb-2">
-                        <CreditCard className="w-5 h-5" />
-                      </div>
-                      <p className="text-xs font-bold text-slate-800">
-                        No College ID Card Uploaded Yet
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-1 max-w-sm mx-auto">
-                        Upload your student ID card image once. It will be securely stored and linked to your profile for all campus event rosters.
+                      <p className="text-[11px] text-emerald-700 font-medium flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" />
+                        <span>Linked to profile and automatically used for event registrations.</span>
                       </p>
                     </div>
-                  )}
-                </div>
+                  </div>
+                ) : (
+                  <div className="p-6 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/50 text-center">
+                    <div className="w-10 h-10 rounded-full bg-orange-100 text-[#FF6B00] flex items-center justify-center mx-auto mb-2">
+                      <CreditCard className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold text-slate-800">
+                      No College ID Card Uploaded Yet
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-1 max-w-sm mx-auto">
+                      Upload your student ID card image once. It will be securely stored and linked to your profile for all campus event rosters.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Account & Activity Summary */}
@@ -3444,8 +3953,6 @@ export default function StudentDashboard({
                 </div>
               </div>
 
-              <ThemeModeCard />
-
               <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-4 min-w-0">
@@ -3462,9 +3969,6 @@ export default function StudentDashboard({
                     </div>
                     <div className="min-w-0">
                       <h3 className="text-sm font-bold text-slate-900 tracking-tight">Profile Picture</h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        JPG, PNG, or WebP (max 200 KB) • Limit: <strong>once every 14 days</strong>
-                      </p>
                     </div>
                   </div>
                   <label
@@ -3492,9 +3996,6 @@ export default function StudentDashboard({
                     setTimeout(() => setUpdateFeedback(''), 3500);
                   }}
                 />
-                <p className="text-[11px] text-slate-500 px-1">
-                  Security limit: Password changes &amp; resets are limited to <strong>2 times per day</strong>.
-                </p>
               </div>
 
               <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
@@ -3794,13 +4295,22 @@ export default function StudentDashboard({
         }}
       />
 
+      <ConfirmDeleteModal
+        isOpen={Boolean(claimPendingDelete)}
+        title="Delete Rejected Claim?"
+        itemLabel={claimPendingDelete?.title || ''}
+        loading={Boolean(deletingClaimId)}
+        onCancel={() => !deletingClaimId && setClaimPendingDelete(null)}
+        onConfirm={confirmDeleteRejectedClaim}
+      />
+
       <ToastAlert
         alert={
           updateFeedback
             ? {
-                message: updateFeedback,
-                type: /fail|error|invalid|required/i.test(updateFeedback) ? 'error' : 'success',
-              }
+              message: updateFeedback,
+              type: /fail|error|invalid|required/i.test(updateFeedback) ? 'error' : 'success',
+            }
             : null
         }
         onClose={() => setUpdateFeedback('')}

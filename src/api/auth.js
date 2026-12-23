@@ -285,6 +285,22 @@ export async function updateUserProfile(profileData) {
 }
 
 /**
+ * Sync read / dismissed notification IDs to MongoDB (cross-device persistence).
+ * Returned automatically via GET /api/v1/users/me (0 extra reads on load).
+ */
+export async function updateNoticeStateApi({ readIds = [], unreadIds = [], dismissedIds = [] } = {}) {
+  return safeFetch(`${BASE_URL}/notices/state`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({ readIds, unreadIds, dismissedIds }),
+  });
+}
+
+/**
  * Update student/faculty profile picture (/api/v1/users/avatar)
  */
 export async function updateProfilePicture(fileOrFormData) {

@@ -9,8 +9,11 @@ import {
   CheckCircle2,
   Calendar,
   User,
-  Tag
+  Tag,
+  Download,
+  Loader2
 } from 'lucide-react';
+import { fetchExpenseBillBlobApi } from '../../api/expenses';
 
 export default function InspectReceiptModal({
   isOpen,
@@ -26,12 +29,52 @@ export default function InspectReceiptModal({
   const [showRejectBox, setShowRejectBox] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejectErr, setRejectErr] = useState('');
+  const [billLoading, setBillLoading] = useState(false);
+  const [billError, setBillError] = useState('');
+  const [showAllChecks, setShowAllChecks] = useState(false);
 
   useEffect(() => {
     setShowRejectBox(false);
     setRejectReason('');
     setRejectErr('');
+    setBillLoading(false);
+    setBillError('');
+    setShowAllChecks(false);
   }, [isOpen, expense?._id, expense?.id]);
+
+  const handleOpenBill = async ({ download = false } = {}) => {
+    const expenseId = expense?._id || expense?.id;
+    if (!expenseId) return;
+    setBillError('');
+    setBillLoading(true);
+    try {
+      const { blob, filename } = await fetchExpenseBillBlobApi(expenseId, { download });
+      const blobUrl = URL.createObjectURL(blob);
+      if (download) {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } else {
+        const win = window.open(blobUrl, '_blank', 'noopener,noreferrer');
+        if (!win) {
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }
+      }
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+    } catch (err) {
+      setBillError(err?.message || 'Unable to load the bill PDF. Please try again.');
+    } finally {
+      setBillLoading(false);
+    }
+  };
 
   if (!isOpen || !expense) return null;
 
@@ -215,33 +258,53 @@ export default function InspectReceiptModal({
                   </div>
                 )}
 
-                {Array.isArray(billAnalysis.checks) && billAnalysis.checks.length > 0 && (
-                  <div className="pt-2 border-t border-slate-300/40 space-y-1.5">
-                    <span className="block text-[10px] font-mono uppercase opacity-70 font-bold">Check Breakdown</span>
-                    {billAnalysis.checks.map((c, idx) => (
-                      <div key={c.key || idx} className="flex items-start justify-between gap-2 bg-white/75 rounded-lg px-2.5 py-1.5 border border-slate-200/70">
-                        <div className="min-w-0">
-                          <span className="font-semibold text-slate-900">{c.label}</span>
-                          <p className="text-[10.5px] text-slate-600">{c.detail}</p>
-                        </div>
-                        <span className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-bold whitespace-nowrap flex-shrink-0 ${
-                          c.status === 'PASS' ? 'bg-emerald-100 text-emerald-700' :
-                          c.status === 'FAIL' ? 'bg-rose-100 text-rose-700' :
-                          c.status === 'WARN' ? 'bg-amber-100 text-amber-700' :
-                          'bg-slate-100 text-slate-600'
-                        }`}>
-                          {c.points}/{c.maxPoints} {c.status}
+                {Array.isArray(billAnalysis.checks) && billAnalysis.checks.length > 0 && (() => {
+                  const failedChecks = billAnalysis.checks.filter((c) => String(c.status || '').toUpperCase() === 'FAIL');
+                  const visibleChecks = showAllChecks ? billAnalysis.checks : failedChecks;
+                  const hiddenCount = billAnalysis.checks.length - failedChecks.length;
+
+                  return (
+                    <div className="pt-2 border-t border-slate-300/40 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="block text-[10px] font-mono uppercase opacity-70 font-bold">
+                          {showAllChecks ? 'All Checks' : 'Failed Checks'}
                         </span>
+                        {hiddenCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAllChecks((v) => !v)}
+                            className="text-[10.5px] font-semibold underline opacity-80 hover:opacity-100 cursor-pointer"
+                          >
+                            {showAllChecks ? 'Show failed only' : `Show all (${billAnalysis.checks.length})`}
+                          </button>
+                        )}
                       </div>
-                    ))}
-                    {Array.isArray(billAnalysis.penalties) && billAnalysis.penalties.map((p, idx) => (
-                      <div key={`pen-${idx}`} className="flex items-center justify-between gap-2 bg-rose-50 rounded-lg px-2.5 py-1 border border-rose-200 text-rose-800 text-[10.5px]">
-                        <span>Penalty: {p.label}</span>
-                        <span className="font-mono font-bold">{p.points} pts</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+
+                      {visibleChecks.length === 0 ? (
+                        <div className="px-2.5 py-2 rounded-lg bg-emerald-50/80 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                          ✓ No failed checks found.
+                        </div>
+                      ) : (
+                        visibleChecks.map((c, idx) => (
+                          <div key={c.key || idx} className="flex items-start justify-between gap-2 bg-white/75 rounded-lg px-2.5 py-1.5 border border-slate-200/70">
+                            <div className="min-w-0">
+                              <span className="font-semibold text-slate-900">{c.label}</span>
+                              <p className="text-[10.5px] text-slate-600">{c.detail}</p>
+                            </div>
+                            <span className={`font-mono text-[10px] px-1.5 py-0.5 rounded font-bold whitespace-nowrap flex-shrink-0 ${
+                              c.status === 'PASS' ? 'bg-emerald-100 text-emerald-700' :
+                              c.status === 'FAIL' ? 'bg-rose-100 text-rose-700' :
+                              c.status === 'WARN' ? 'bg-amber-100 text-amber-700' :
+                              'bg-slate-100 text-slate-600'
+                            }`}>
+                              {c.points}/{c.maxPoints} {c.status}
+                            </span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             );
           })() : aiFraud && aiFraud.hasOcr ? (
@@ -295,17 +358,27 @@ export default function InspectReceiptModal({
                 Attached Receipt
               </span>
               {expense.bill?.url && (
-                <a
-                  href={expense.bill.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-semibold text-[#FF6B00] hover:underline flex items-center gap-1 cursor-pointer"
+                <button
+                  type="button"
+                  disabled={billLoading}
+                  onClick={() => handleOpenBill({ download: false })}
+                  className="text-xs font-semibold text-[#FF6B00] hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-60"
                 >
-                  <span>Open Full Size</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+                  {billLoading ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <ExternalLink className="w-3 h-3" />
+                  )}
+                  <span>{billLoading ? 'Loading...' : 'Open Full Size'}</span>
+                </button>
               )}
             </div>
+
+            {billError && (
+              <div className="px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                {billError}
+              </div>
+            )}
 
             <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-100 min-h-[220px] max-h-[380px] flex items-center justify-center p-2">
               {expense.bill?.url ? (
@@ -320,16 +393,34 @@ export default function InspectReceiptModal({
                     <FileText className="w-12 h-12 text-[#FF6B00] mx-auto" />
                     <div>
                       <p className="text-sm font-bold text-slate-800">PDF Receipt</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Served securely via EventHub
+                      </p>
                     </div>
-                    <a
-                      href={expense.bill.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-semibold hover:bg-[#EA5E00] shadow-xs transition-colors"
-                    >
-                      <span>View PDF Receipt</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        disabled={billLoading}
+                        onClick={() => handleOpenBill({ download: false })}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B00] text-white text-xs font-semibold hover:bg-[#EA5E00] shadow-xs transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        {billLoading ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        )}
+                        <span>{billLoading ? 'Opening...' : 'View PDF Receipt'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={billLoading}
+                        onClick={() => handleOpenBill({ download: true })}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-60"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
+                      </button>
+                    </div>
                   </div>
                 )
               ) : (

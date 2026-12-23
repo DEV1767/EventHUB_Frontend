@@ -568,6 +568,7 @@ export default function App() {
             pendingEventTitle={pendingRegisterEvent?.title || ''}
             onOpenHost={() => handleNavigateHost('top')}
             onOpenPrivacyPolicy={() => handleOpenInfoPage('privacy')}
+            onOpenInfoPage={handleOpenInfoPage}
             onBack={() => {
               setPendingRegisterEvent(null);
               setResetPasswordTokenFromUrl(null);
