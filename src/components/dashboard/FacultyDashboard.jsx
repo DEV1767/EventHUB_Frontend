@@ -3512,7 +3512,9 @@ export default function FacultyDashboard({
                   </div>
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                     <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Registered Teams</p>
-                    <p className="text-lg font-bold text-slate-900 mt-0.5 font-mono">{teams.length} Verified Rosters</p>
+                    <p className="text-lg font-bold text-slate-900 mt-0.5 font-mono">
+                      {teams.length} {teams.length === 1 ? 'Verified Roster' : 'Verified Rosters'}
+                    </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                     <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Organiser Email</p>
@@ -3555,25 +3557,6 @@ export default function FacultyDashboard({
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
                     <p className="text-[10px] font-mono uppercase text-slate-500 font-semibold">Access Status</p>
                     <p className="text-xs font-bold text-emerald-700 mt-1.5">✓ Active Organiser</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center gap-2.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-emerald-900">Verified Institutional Account</p>
-                      <p className="text-[11px] text-emerald-700 font-mono truncate">{faculty.email}</p>
-                    </div>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-orange-50/70 border border-orange-200 flex items-center gap-2.5">
-                    <Building2 className="w-4 h-4 text-[#FF6B00] flex-shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-bold text-slate-900">Department &amp; Employee ID</p>
-                      <p className="text-[11px] text-slate-600 truncate">
-                        {faculty.department} • {faculty.employeeId}
-                      </p>
-                    </div>
                   </div>
                 </div>
               </div>
