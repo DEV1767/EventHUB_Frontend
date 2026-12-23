@@ -376,6 +376,7 @@ export default function StudentDashboard({
 
 
   const [inspectingClaim, setInspectingClaim] = useState(null);
+  const [expandedClaimIds, setExpandedClaimIds] = useState({});
 
   // ========================================================
   // COORDINATOR EVENT DELEGATION & EXPIRATION LOGIC
@@ -2798,6 +2799,18 @@ export default function StudentDashboard({
                                   ? 'bg-red-50 text-red-700 border border-red-200'
                                   : 'bg-amber-50 text-amber-700 border border-amber-200';
                             const hasBill = Boolean(claim.bill?.url);
+                            const claimIdKey = String(claim._id || claim.id || '');
+                            const hasSettlementInfo = Boolean(
+                              claim.coordinatorUpiId ||
+                              claim.coordinatorBankDetails?.accountNumberLast4 ||
+                              claim.settlementTransactionId
+                            );
+                            const isClaimInfoOpen = Boolean(expandedClaimIds[claimIdKey]);
+                            const toggleClaimInfo = () =>
+                              setExpandedClaimIds((prev) => ({
+                                ...prev,
+                                [claimIdKey]: !prev[claimIdKey],
+                              }));
 
                             return (
                               <div
@@ -2830,13 +2843,42 @@ export default function StudentDashboard({
                                           Note: {claim.preApprovalNote}
                                         </p>
                                       )}
-                                      {(claim.coordinatorUpiId || claim.coordinatorBankDetails?.accountNumberLast4) && (
-                                        <p className="text-[11px] font-mono text-[#FF6B00] mt-0.5">
-                                          {claim.coordinatorUpiId ? `Receiving UPI: ${claim.coordinatorUpiId}` : ''}
-                                          {claim.coordinatorBankDetails?.accountNumberLast4
-                                            ? `${claim.coordinatorUpiId ? ' • ' : ''}Settlement A/C: ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
-                                            : ''}
-                                        </p>
+                                      {hasSettlementInfo && (
+                                        <div className="mt-1 space-y-1">
+                                          <button
+                                            type="button"
+                                            onClick={toggleClaimInfo}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors cursor-pointer"
+                                          >
+                                            <Eye className="w-3 h-3" />
+                                            <span>{isClaimInfoOpen ? 'Hide Payout Info' : 'View Payout Info'}</span>
+                                          </button>
+                                          {isClaimInfoOpen && (
+                                            <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono space-y-0.5 max-w-md">
+                                              {claim.coordinatorUpiId && (
+                                                <div className="flex items-center justify-between gap-3">
+                                                  <span className="text-slate-500">UPI ID:</span>
+                                                  <span className="text-[#FF6B00] font-semibold">{claim.coordinatorUpiId}</span>
+                                                </div>
+                                              )}
+                                              {claim.coordinatorBankDetails?.accountNumberLast4 && (
+                                                <div className="flex items-center justify-between gap-3">
+                                                  <span className="text-slate-500">Bank A/C:</span>
+                                                  <span className="text-slate-800 font-semibold">
+                                                    ••••{claim.coordinatorBankDetails.accountNumberLast4}
+                                                    {claim.coordinatorBankDetails.ifscCode ? ` (${claim.coordinatorBankDetails.ifscCode})` : ''}
+                                                  </span>
+                                                </div>
+                                              )}
+                                              {isReimbursed && claim.settlementTransactionId && (
+                                                <div className="flex items-center justify-between gap-3">
+                                                  <span className="text-emerald-600">Bank UTR:</span>
+                                                  <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
+                                                </div>
+                                              )}
+                                            </div>
+                                          )}
+                                        </div>
                                       )}
                                       {isRejected && rejectReason && (
                                         <div className="mt-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700">
@@ -2923,26 +2965,56 @@ export default function StudentDashboard({
                                     </div>
                                   )}
 
-                                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
-                                    <div className="flex items-center justify-between text-[11px]">
+                                  <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1.5">
+                                    <div className="flex items-center justify-between gap-2 text-[11px]">
                                       <span className="text-slate-500">Event:</span>
                                       <span className="font-medium text-slate-800 truncate max-w-[180px]">{claim.eventName || 'Campus Event'}</span>
                                     </div>
-                                    {(claim.coordinatorUpiId || claim.coordinatorBankDetails?.accountNumberLast4) && (
-                                      <div className="flex items-center justify-between text-[11px]">
-                                        <span className="text-slate-500">Settlement:</span>
-                                        <span className="font-mono font-semibold text-[#FF6B00] text-right">
-                                          {claim.coordinatorUpiId || ''}
-                                          {claim.coordinatorBankDetails?.accountNumberLast4
-                                            ? `${claim.coordinatorUpiId ? ' • ' : ''}A/C ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
-                                            : ''}
-                                        </span>
-                                      </div>
-                                    )}
-                                    {isReimbursed && claim.settlementTransactionId && (
-                                      <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/60">
-                                        <span className="text-emerald-600 font-medium">Bank UTR:</span>
-                                        <span className="font-mono text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
+                                    {hasSettlementInfo && (
+                                      <div className="pt-1 border-t border-slate-200/60 space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                                          <span className="text-slate-500">Settlement:</span>
+                                          <button
+                                            type="button"
+                                            onClick={toggleClaimInfo}
+                                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors cursor-pointer"
+                                          >
+                                            <Eye className="w-3 h-3" />
+                                            <span>{isClaimInfoOpen ? 'Hide' : 'View'}</span>
+                                          </button>
+                                        </div>
+                                        {isClaimInfoOpen && (
+                                          <div className="p-2 rounded-lg bg-white border border-slate-200/80 text-[11px] font-mono space-y-1">
+                                            {claim.coordinatorUpiId && (
+                                              <div className="flex items-center justify-between gap-2">
+                                                <span className="text-slate-500">UPI ID:</span>
+                                                <span className="text-[#FF6B00] font-semibold truncate">{claim.coordinatorUpiId}</span>
+                                              </div>
+                                            )}
+                                            {claim.coordinatorBankDetails?.accountNumberLast4 && (
+                                              <div className="flex items-center justify-between gap-2">
+                                                <span className="text-slate-500">Bank A/C:</span>
+                                                <span className="text-slate-800 font-semibold">
+                                                  ••••{claim.coordinatorBankDetails.accountNumberLast4}
+                                                </span>
+                                              </div>
+                                            )}
+                                            {claim.coordinatorBankDetails?.ifscCode && (
+                                              <div className="flex items-center justify-between gap-2">
+                                                <span className="text-slate-500">IFSC:</span>
+                                                <span className="text-slate-800 font-semibold">
+                                                  {claim.coordinatorBankDetails.ifscCode}
+                                                </span>
+                                              </div>
+                                            )}
+                                            {isReimbursed && claim.settlementTransactionId && (
+                                              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
+                                                <span className="text-emerald-600 font-medium">Bank UTR:</span>
+                                                <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
+                                              </div>
+                                            )}
+                                          </div>
+                                        )}
                                       </div>
                                     )}
                                   </div>

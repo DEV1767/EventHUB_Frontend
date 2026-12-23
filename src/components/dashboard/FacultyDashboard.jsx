@@ -346,6 +346,7 @@ export default function FacultyDashboard({
   const [expenseStatusFilter, setExpenseStatusFilter] = useState('all');
   const [expenseCategoryFilter, setExpenseCategoryFilter] = useState('All');
   const [inspectingExpense, setInspectingExpense] = useState(null);
+  const [expandedExpenseIds, setExpandedExpenseIds] = useState({});
   const [settlingExpense, setSettlingExpense] = useState(null);
   const [rejectingExpense, setRejectingExpense] = useState(null);
   const [rejectReasonInput, setRejectReasonInput] = useState('');
@@ -3278,17 +3279,56 @@ export default function FacultyDashboard({
                                   {claim.coordinator?.name || claim.coordinatorId?.name || 'Coordinator'} ({claim.coordinator?.department || claim.coordinatorId?.department || 'AIML'})
                                 </span>
                               </div>
-                              {(claim.coordinatorUpiId || claim.coordinatorBankDetails?.accountNumberLast4) && (
-                                <div className="flex items-center justify-between text-[11px]">
-                                  <span className="text-slate-500">Receiving Payout:</span>
-                                  <span className="font-mono font-semibold text-[#FF6B00] text-right">
-                                    {claim.coordinatorUpiId || ''}
-                                    {claim.coordinatorBankDetails?.accountNumberLast4
-                                      ? `${claim.coordinatorUpiId ? ' • ' : ''}A/C ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
-                                      : ''}
-                                  </span>
-                                </div>
-                              )}
+                              {(claim.coordinatorUpiId || claim.coordinatorBankDetails?.accountNumberLast4) && (() => {
+                                const expKey = String(claim._id || claim.id || '');
+                                const isOpen = Boolean(expandedExpenseIds[expKey]);
+                                return (
+                                  <div className="pt-1 border-t border-slate-200/60 space-y-1.5">
+                                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                                      <span className="text-slate-500">Receiving Payout:</span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedExpenseIds((prev) => ({
+                                            ...prev,
+                                            [expKey]: !prev[expKey],
+                                          }))
+                                        }
+                                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors cursor-pointer"
+                                      >
+                                        <Eye className="w-3 h-3" />
+                                        <span>{isOpen ? 'Hide' : 'View'}</span>
+                                      </button>
+                                    </div>
+                                    {isOpen && (
+                                      <div className="p-2 rounded-lg bg-white border border-slate-200/80 text-[11px] font-mono space-y-1">
+                                        {claim.coordinatorUpiId && (
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className="text-slate-500">UPI ID:</span>
+                                            <span className="text-[#FF6B00] font-semibold truncate">{claim.coordinatorUpiId}</span>
+                                          </div>
+                                        )}
+                                        {claim.coordinatorBankDetails?.accountNumberLast4 && (
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className="text-slate-500">Bank A/C:</span>
+                                            <span className="text-slate-800 font-semibold">
+                                              ••••{claim.coordinatorBankDetails.accountNumberLast4}
+                                            </span>
+                                          </div>
+                                        )}
+                                        {claim.coordinatorBankDetails?.ifscCode && (
+                                          <div className="flex items-center justify-between gap-2">
+                                            <span className="text-slate-500">IFSC:</span>
+                                            <span className="text-slate-800 font-semibold">
+                                              {claim.coordinatorBankDetails.ifscCode}
+                                            </span>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                               {isReimbursed && claim.settlementTransactionId && (
                                 <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/60">
                                   <span className="text-emerald-600 font-medium">Bank UTR:</span>

@@ -241,7 +241,7 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
               </div>
 
               {/* BOTTOM SECTION: Mini Metadata Grid, Barcode & "Flip for more" Pill */}
-              <div className="preserve-light-surface px-2.5 sm:px-5 pb-2 sm:pb-3 pt-1.5 sm:pt-2.5 bg-[#FBFBFC] border-t border-gray-100">
+              <div className="px-2.5 sm:px-5 pb-2 sm:pb-3 pt-1.5 sm:pt-2.5 bg-[#FBFBFC] border-t border-gray-100">
                 {/* Metadata Grid */}
                 <div className="grid grid-cols-3 gap-1 sm:gap-2 pb-1.5 sm:pb-2.5 border-b border-gray-200/70 font-mono uppercase">
                   <div>
@@ -261,7 +261,7 @@ export default function HangingLanyardCard({ scrollProgress = 0, isMobile = fals
                 {/* Barcode & Flip Indicator Row */}
                 <div className="flex items-center justify-between pt-1 sm:pt-2">
                   {/* Decorative Barcode */}
-                  <div className="flex items-center gap-[1.5px] sm:gap-[2.5px] opacity-80" title="Pass Barcode">
+                  <div className="eh-lanyard-barcode flex items-center gap-[1.5px] sm:gap-[2.5px] opacity-80" title="Pass Barcode">
                     <div className="w-[1.2px] sm:w-[2px] h-3.5 sm:h-6 bg-gray-900"></div>
                     <div className="w-[1px] h-3.5 sm:h-6 bg-gray-900"></div>
                     <div className="w-[2.5px] sm:w-[3.5px] h-3.5 sm:h-6 bg-gray-900"></div>

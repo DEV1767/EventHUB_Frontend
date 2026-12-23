@@ -802,7 +802,11 @@ export default function StudentRagChat({
       {/* ========================================================
           1. FLOATING ACTION TRIGGER BUTTON (Bottom-Right)
          ======================================================== */}
-      <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2">
+      <div
+        className={`fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-50 items-center gap-2 ${
+          isOpen ? 'hidden sm:flex' : 'flex'
+        }`}
+      >
         {/* Help tooltip pill (visible on desktop when chat closed) */}
         {!isOpen && (
           <button
@@ -851,12 +855,14 @@ export default function StudentRagChat({
          ======================================================== */}
       {isOpen && (
         <div
-          className={`fixed bottom-24 right-4 sm:right-6 z-50 w-[calc(100vw-32px)] sm:w-[420px] max-w-[420px] ${
-            isMinimized ? 'h-[64px]' : 'h-[600px] max-h-[82vh]'
-          } rounded-2xl shadow-2xl border border-slate-200 bg-white/95 text-slate-900 flex flex-col overflow-hidden transition-all duration-200 backdrop-blur-xl animate-view-fade`}
+          className={`fixed inset-0 sm:inset-auto sm:bottom-24 sm:right-6 z-[80] sm:z-50 w-full sm:w-[420px] sm:max-w-[420px] ${
+            isMinimized
+              ? 'h-[100dvh] sm:h-[64px]'
+              : 'h-[100dvh] sm:h-[600px] sm:max-h-[82vh]'
+          } rounded-none sm:rounded-2xl shadow-2xl border-0 sm:border border-slate-200 bg-white sm:bg-white/95 text-slate-900 flex flex-col overflow-hidden transition-all duration-200 backdrop-blur-xl animate-view-fade`}
         >
           {/* Header Bar */}
-          <div className="p-3.5 border-b border-slate-200 bg-white flex items-center justify-between flex-shrink-0">
+          <div className="px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-3.5 border-b border-slate-200 bg-white flex items-center justify-between flex-shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
                 src="/eventhub-logo.png"
@@ -890,7 +896,7 @@ export default function StudentRagChat({
                 type="button"
                 onClick={() => setIsMinimized(!isMinimized)}
                 title={isMinimized ? 'Expand' : 'Minimize'}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                className="hidden sm:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
                 {isMinimized ? (
                   <Maximize2 className="w-3.5 h-3.5" />
@@ -902,9 +908,10 @@ export default function StudentRagChat({
                 type="button"
                 onClick={onToggle}
                 title="Close Chat"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                aria-label="Close EventHub Assistant"
+                className="p-2 sm:p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5 sm:w-4 sm:h-4" />
               </button>
             </div>
           </div>
@@ -980,7 +987,7 @@ export default function StudentRagChat({
               )}
 
               {/* Message Thread */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-3.5 text-xs leading-relaxed no-scrollbar bg-white">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 pb-5 space-y-3.5 text-[13px] sm:text-xs leading-relaxed no-scrollbar bg-white">
                 {messages.map((msg, msgIdx) => {
                   const isUser = msg.sender === 'user';
                   const isLatestBot = !isUser && msgIdx === messages.length - 1;
@@ -1072,35 +1079,40 @@ export default function StudentRagChat({
                 ))}
               </div>
 
-              {/* Chat Input Box */}
-              <form
-                onSubmit={onSubmit}
-                className="p-3 border-t border-slate-200 bg-white flex items-center gap-2 flex-shrink-0"
-              >
-                <input
-                  type="text"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder={
-                    currentScopeEvent
-                      ? `Ask about ${currentScopeEvent.title || 'this event'}...`
-                      : "Ask about schedules, gate locations, passes..."
-                  }
-                  className="flex-1 px-3 py-2 rounded-xl text-xs border border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF6B00]"
-                />
-                <button
-                  type="submit"
-                  disabled={!input.trim() || isTyping || rpmCooldownSec > 0}
-                  className="w-9 h-9 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] disabled:opacity-40 disabled:hover:bg-[#FF6B00] text-white flex items-center justify-center cursor-pointer transition-colors shadow-md shadow-orange-500/20 flex-shrink-0"
-                  title={rpmCooldownSec > 0 ? `Wait ${rpmCooldownSec}s (30 req/min limit)` : 'Send'}
+              {/* Chat Input Box + AI Disclaimer */}
+              <div className="border-t border-slate-200 bg-white flex-shrink-0 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                <form
+                  onSubmit={onSubmit}
+                  className="px-3 pt-2.5 pb-1.5 flex items-center gap-2"
                 >
-                  {rpmCooldownSec > 0 ? (
-                    <span className="text-[10px] font-mono font-bold">{rpmCooldownSec}s</span>
-                  ) : (
-                    <Send className="w-4 h-4" />
-                  )}
-                </button>
-              </form>
+                  <input
+                    type="text"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    placeholder={
+                      currentScopeEvent
+                        ? `Ask about ${currentScopeEvent.title || 'this event'}...`
+                        : "Ask about schedules, gate locations, passes..."
+                    }
+                    className="flex-1 min-w-0 px-3.5 py-2.5 sm:py-2 rounded-xl text-[15px] sm:text-xs border border-slate-200 bg-slate-50 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#FF6B00]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!input.trim() || isTyping || rpmCooldownSec > 0}
+                    className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] disabled:opacity-40 disabled:hover:bg-[#FF6B00] text-white flex items-center justify-center cursor-pointer transition-colors shadow-md shadow-orange-500/20 flex-shrink-0"
+                    title={rpmCooldownSec > 0 ? `Wait ${rpmCooldownSec}s (30 req/min limit)` : 'Send'}
+                  >
+                    {rpmCooldownSec > 0 ? (
+                      <span className="text-[10px] font-mono font-bold">{rpmCooldownSec}s</span>
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                  </button>
+                </form>
+                <p className="px-3 pb-1 text-center text-[10px] text-slate-400 leading-tight">
+                  AI can make mistakes. Please verify important event details with the organiser.
+                </p>
+              </div>
             </>
           )}
         </div>

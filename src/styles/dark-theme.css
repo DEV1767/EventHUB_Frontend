@@ -548,6 +548,11 @@ html.dark .group\/box button[aria-label="Next event banner"] {
   color: #111827 !important;
 }
 
+/* Crisp white barcode lines on OLED lanyard card bottom strip */
+html.dark div.eh-lanyard-barcode > div.bg-gray-900:not(.preserve-light-surface *) {
+  background-color: rgba(255, 255, 255, 0.88) !important;
+}
+
 /* Dedicated theme toggle button styling */
 html.dark .eh-theme-toggle {
   background-color: #16161A !important;
