@@ -78,6 +78,7 @@ import ExportEventModal from './ExportEventModal';
 import {
   fetchApproverQueueApi,
   fetchEventExpensesApi,
+  decidePreApprovalApi,
   decideExpenseApi,
   settleExpenseApi,
 } from '../../api/expenses';
@@ -475,7 +476,11 @@ export default function FacultyDashboard({
   const remainingBudget = Math.max(0, totalAllocated - totalSpent);
   const overallUtilization = totalAllocated > 0 ? Number(((totalSpent / totalAllocated) * 100).toFixed(1)) : 0;
   const isBudgetAlarmTriggered = overallUtilization >= 90;
-  const pendingClaims = relevantClaims.filter((c) => c.approvalStatus === 'pending');
+  const pendingClaims = relevantClaims.filter((c) =>
+    c.requestStage === 'pre_approval'
+      ? c.preApprovalStatus === 'pending'
+      : c.approvalStatus === 'pending'
+  );
   const pendingClaimsCount = pendingClaims.length;
 
   const categoryAllocations = useMemo(() => {
@@ -539,22 +544,59 @@ export default function FacultyDashboard({
     setTimeout(() => setToastNotice(''), 4500);
   };
 
-  // Reject claim handler
-  const handleRejectExpense = async (expenseId, reason) => {
+  // Approve purchase pre-approval request handler
+  const handleApprovePreApproval = async (expenseId) => {
     try {
-      await decideExpenseApi(expenseId, { action: 'reject', rejectionReason: reason });
+      await decidePreApprovalApi(expenseId, { action: 'approve' });
       setExpenseClaims((prev) =>
         prev.map((c) =>
           (c._id === expenseId || c.id === expenseId)
-            ? { ...c, approvalStatus: 'rejected', rejectionReason: reason }
+            ? { ...c, preApprovalStatus: 'approved', preApprovalRejectionReason: '' }
             : c
         )
       );
-      setToastNotice('Claim marked as rejected.');
+      setToastNotice('Purchase request approved! Coordinator can now upload the bill.');
+      refreshBudgetExpenses(events);
+    } catch (err) {
+      setToastNotice(err.message || 'Failed to approve purchase request.');
+    }
+    setTimeout(() => setToastNotice(''), 4500);
+  };
+
+  // Reject claim or purchase request handler
+  const handleRejectExpense = async (expenseId, reason, isPreApproval = false) => {
+    try {
+      if (isPreApproval) {
+        await decidePreApprovalApi(expenseId, { action: 'reject', rejectionReason: reason });
+        setExpenseClaims((prev) =>
+          prev.map((c) =>
+            (c._id === expenseId || c.id === expenseId)
+              ? {
+                  ...c,
+                  preApprovalStatus: 'rejected',
+                  preApprovalRejectionReason: reason,
+                  approvalStatus: 'rejected',
+                  rejectionReason: reason,
+                }
+              : c
+          )
+        );
+        setToastNotice('Purchase request rejected with reason sent to coordinator.');
+      } else {
+        await decideExpenseApi(expenseId, { action: 'reject', rejectionReason: reason });
+        setExpenseClaims((prev) =>
+          prev.map((c) =>
+            (c._id === expenseId || c.id === expenseId)
+              ? { ...c, approvalStatus: 'rejected', rejectionReason: reason }
+              : c
+          )
+        );
+        setToastNotice('Bill claim rejected with reason sent to coordinator.');
+      }
       setInspectingExpense(null);
       refreshBudgetExpenses(events);
     } catch (err) {
-      setToastNotice(err.message || 'Failed to reject expense claim.');
+      setToastNotice(err.message || 'Failed to reject request.');
     }
     setTimeout(() => setToastNotice(''), 4500);
   };
@@ -639,15 +681,22 @@ export default function FacultyDashboard({
 
   const filteredExpenseClaims = useMemo(() => {
     return relevantClaims.filter((c) => {
-      const isPaid = c.paymentStatus === 'paid' || c.approvalStatus === 'reimbursed' || c.status === 'Reimbursed';
+      const isPreStage = c.requestStage === 'pre_approval';
+      const isPaid = !isPreStage && (c.paymentStatus === 'paid' || c.approvalStatus === 'reimbursed' || c.status === 'Reimbursed');
+      const isPrePend = isPreStage && c.preApprovalStatus === 'pending';
+      const isPreAppr = isPreStage && c.preApprovalStatus === 'approved';
+      const isPreRej = isPreStage && c.preApprovalStatus === 'rejected';
       const matchStatus =
         expenseStatusFilter === 'all' ||
         (expenseStatusFilter === 'reimbursed'
           ? isPaid
           : expenseStatusFilter === 'approved'
-            ? c.approvalStatus === 'approved' && !isPaid
-            : c.approvalStatus?.toLowerCase() === expenseStatusFilter.toLowerCase() ||
-              c.status?.toLowerCase() === expenseStatusFilter.toLowerCase());
+            ? (isPreAppr || (!isPreStage && c.approvalStatus === 'approved' && !isPaid))
+            : expenseStatusFilter === 'pending'
+              ? (isPrePend || (!isPreStage && c.approvalStatus === 'pending'))
+              : expenseStatusFilter === 'rejected'
+                ? (isPreRej || c.approvalStatus === 'rejected')
+                : c.approvalStatus?.toLowerCase() === expenseStatusFilter.toLowerCase());
       const matchCat =
         expenseCategoryFilter === 'All' ||
         (c.category || '').toLowerCase() === expenseCategoryFilter.toLowerCase();
@@ -2877,18 +2926,53 @@ export default function FacultyDashboard({
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {filteredExpenseClaims.map((claim) => {
-                            const isReimbursed = claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed' || claim.status === 'Reimbursed';
-                            const isPending = claim.approvalStatus === 'pending' || claim.status === 'Pending';
-                            const isApproved = !isReimbursed && (claim.approvalStatus === 'approved' || claim.status === 'Approved');
-                            const isRejected = claim.approvalStatus === 'rejected' || claim.status === 'Rejected';
+                            const isPreStage = claim.requestStage === 'pre_approval';
+                            const isPrePending = isPreStage && claim.preApprovalStatus === 'pending';
+                            const isPreApproved = isPreStage && claim.preApprovalStatus === 'approved';
+                            const isPreRejected = isPreStage && claim.preApprovalStatus === 'rejected';
+                            const isReimbursed = !isPreStage && (claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed' || claim.status === 'Reimbursed');
+                            const isPending = !isPreStage && (claim.approvalStatus === 'pending' || claim.status === 'Pending');
+                            const isApproved = !isPreStage && !isReimbursed && (claim.approvalStatus === 'approved' || claim.status === 'Approved');
+                            const isRejected = isPreRejected || claim.approvalStatus === 'rejected' || claim.status === 'Rejected';
+                            const rejectReason = isPreRejected
+                              ? (claim.preApprovalRejectionReason || claim.rejectionReason)
+                              : claim.rejectionReason;
+                            const statusText = isPrePending
+                              ? 'Buy Approval Pending'
+                              : isPreApproved
+                                ? 'Approved to Buy'
+                                : isPreRejected
+                                  ? 'Purchase Rejected'
+                                  : isReimbursed
+                                    ? 'Reimbursed'
+                                    : isRejected
+                                      ? 'Bill Rejected'
+                                      : (claim.approvalStatus || claim.status || 'Pending');
 
                             return (
                               <tr key={claim._id || claim.id} className="hover:bg-slate-50/60 transition-colors">
                                 <td className="py-3.5 px-4">
-                                  <p className="font-bold text-slate-900 leading-tight">{claim.title}</p>
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <p className="font-bold text-slate-900 leading-tight">{claim.title}</p>
+                                    {isPreStage && (
+                                      <span className="text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200">
+                                        BUY REQUEST
+                                      </span>
+                                    )}
+                                  </div>
                                   <p className="text-[11px] text-slate-500 mt-0.5 font-mono">
                                     {claim.eventName || 'Fest Event'} • {new Date(claim.createdAt || Date.now()).toLocaleDateString()}
                                   </p>
+                                  {isPreStage && claim.preApprovalNote && (
+                                    <p className="text-[10.5px] text-slate-600 italic mt-0.5">
+                                      Note: {claim.preApprovalNote}
+                                    </p>
+                                  )}
+                                  {isRejected && rejectReason && (
+                                    <p className="text-[10.5px] text-red-600 font-medium mt-1">
+                                      Reason: {rejectReason}
+                                    </p>
+                                  )}
                                 </td>
                                 <td className="py-3.5 px-4 font-mono font-semibold text-slate-700">
                                   <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px]">
@@ -2916,6 +3000,13 @@ export default function FacultyDashboard({
                                 </td>
                                 <td className="py-3.5 px-4 text-center">
                                   {(() => {
+                                    if (isPreStage) {
+                                      return (
+                                        <span className="inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200 uppercase">
+                                          No Bill Yet
+                                        </span>
+                                      );
+                                    }
                                     const ba = claim.billAnalysis;
                                     if (ba && typeof ba.correctnessScore === 'number') {
                                       const lvl = ba.confidenceLevel || 'SCORED';
@@ -2956,7 +3047,7 @@ export default function FacultyDashboard({
                                 </td>
                                 <td className="py-3.5 px-4 text-center">
                                   <span
-                                    className={`inline-flex items-center gap-1 text-[10.5px] font-mono px-2.5 py-1 rounded-full font-semibold uppercase ${isReimbursed
+                                    className={`inline-flex items-center gap-1 text-[10.5px] font-mono px-2.5 py-1 rounded-full font-semibold uppercase ${isReimbursed || isPreApproved
                                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                       : isApproved
                                         ? 'bg-blue-50 text-blue-700 border border-blue-200'
@@ -2965,7 +3056,7 @@ export default function FacultyDashboard({
                                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                                       }`}
                                   >
-                                    {isReimbursed ? 'Reimbursed' : (claim.approvalStatus || claim.status || 'Pending')}
+                                    {statusText}
                                   </span>
                                   {isReimbursed && claim.settlementTransactionId && (
                                     <p className="text-[9.5px] font-mono text-emerald-600 mt-0.5">
@@ -2975,14 +3066,41 @@ export default function FacultyDashboard({
                                 </td>
                                 <td className="py-3.5 px-4 text-right">
                                   <div className="flex items-center justify-end gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setInspectingExpense(claim)}
-                                      className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer shadow-2xs"
-                                      title="Inspect Receipt & AI OCR Data"
-                                    >
-                                      <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                    </button>
+                                    {!isPreStage && claim.bill?.url && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setInspectingExpense(claim)}
+                                        className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer shadow-2xs"
+                                        title="Inspect Receipt & AI OCR Data"
+                                      >
+                                        <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                      </button>
+                                    )}
+
+                                    {isPrePending && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleApprovePreApproval(claim._id || claim.id)}
+                                          className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-semibold text-xs border border-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+                                          title="Allow coordinator to buy & upload bill"
+                                        >
+                                          Approve to Buy
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setRejectingExpense(claim);
+                                            setRejectReasonInput('');
+                                            setRejectReasonError('');
+                                          }}
+                                          className="px-2 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs border border-red-200 transition-colors cursor-pointer"
+                                          title="Reject Purchase Request"
+                                        >
+                                          Reject
+                                        </button>
+                                      </>
+                                    )}
 
                                     {isPending && (
                                       <>
@@ -3032,10 +3150,28 @@ export default function FacultyDashboard({
                     {/* Mobile View: Dedicated Structured Card List (Zero Mess, Crisp Readability) */}
                     <div className="block md:hidden space-y-3">
                       {filteredExpenseClaims.map((claim) => {
-                        const isReimbursed = claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed' || claim.status === 'Reimbursed';
-                        const isPending = claim.approvalStatus === 'pending' || claim.status === 'Pending';
-                        const isApproved = !isReimbursed && (claim.approvalStatus === 'approved' || claim.status === 'Approved');
-                        const isRejected = claim.approvalStatus === 'rejected' || claim.status === 'Rejected';
+                        const isPreStage = claim.requestStage === 'pre_approval';
+                        const isPrePending = isPreStage && claim.preApprovalStatus === 'pending';
+                        const isPreApproved = isPreStage && claim.preApprovalStatus === 'approved';
+                        const isPreRejected = isPreStage && claim.preApprovalStatus === 'rejected';
+                        const isReimbursed = !isPreStage && (claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed' || claim.status === 'Reimbursed');
+                        const isPending = !isPreStage && (claim.approvalStatus === 'pending' || claim.status === 'Pending');
+                        const isApproved = !isPreStage && !isReimbursed && (claim.approvalStatus === 'approved' || claim.status === 'Approved');
+                        const isRejected = isPreRejected || claim.approvalStatus === 'rejected' || claim.status === 'Rejected';
+                        const rejectReason = isPreRejected
+                          ? (claim.preApprovalRejectionReason || claim.rejectionReason)
+                          : claim.rejectionReason;
+                        const statusText = isPrePending
+                          ? 'Buy Approval Pending'
+                          : isPreApproved
+                            ? 'Approved to Buy'
+                            : isPreRejected
+                              ? 'Purchase Rejected'
+                              : isReimbursed
+                                ? 'Reimbursed'
+                                : isRejected
+                                  ? 'Bill Rejected'
+                                  : (claim.approvalStatus || claim.status || 'Pending');
 
                         return (
                           <div
@@ -3049,8 +3185,13 @@ export default function FacultyDashboard({
                                   <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono font-semibold text-slate-700">
                                     {claim.category}
                                   </span>
+                                  {isPreStage && (
+                                    <span className="px-2 py-0.5 rounded bg-orange-50 border border-orange-200 text-[9.5px] font-mono font-bold text-[#FF6B00]">
+                                      BUY REQUEST
+                                    </span>
+                                  )}
                                   <span
-                                    className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase ${isReimbursed
+                                    className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase ${isReimbursed || isPreApproved
                                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                       : isApproved
                                         ? 'bg-blue-50 text-blue-700 border border-blue-200'
@@ -3059,9 +3200,9 @@ export default function FacultyDashboard({
                                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                                       }`}
                                   >
-                                    {isReimbursed ? 'Reimbursed' : (claim.approvalStatus || claim.status || 'Pending')}
+                                    {statusText}
                                   </span>
-                                  {claim.billAnalysis && typeof claim.billAnalysis.correctnessScore === 'number' ? (
+                                  {!isPreStage && (claim.billAnalysis && typeof claim.billAnalysis.correctnessScore === 'number' ? (
                                     <span
                                       className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-bold border ${
                                         claim.billAnalysis.confidenceLevel === 'HIGH'
@@ -3077,11 +3218,14 @@ export default function FacultyDashboard({
                                     <span className="inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
                                       {claim.aiProcessingStatus === 'failed' ? 'OCR Failed' : 'OCR Pending'}
                                     </span>
-                                  )}
+                                  ))}
                                 </div>
                                 <h4 className="text-sm font-bold text-slate-900 leading-snug">
                                   {claim.title}
                                 </h4>
+                                {isPreStage && claim.preApprovalNote && (
+                                  <p className="text-[11px] text-slate-600 italic mt-0.5">Note: {claim.preApprovalNote}</p>
+                                )}
                               </div>
                               <div className="text-right flex-shrink-0">
                                 <p className="text-base font-extrabold text-slate-900 font-mono">
@@ -3093,6 +3237,12 @@ export default function FacultyDashboard({
                               </div>
                             </div>
 
+                            {isRejected && rejectReason && (
+                              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-700">
+                                <strong>Rejection Reason:</strong> {rejectReason}
+                              </div>
+                            )}
+
                             {/* Card Middle: Coordinator & UPI info */}
                             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1.5">
                               <div className="flex items-center justify-between text-[11px]">
@@ -3101,15 +3251,17 @@ export default function FacultyDashboard({
                                   {claim.coordinator?.name || claim.coordinatorId?.name || 'Coordinator'} ({claim.coordinator?.department || claim.coordinatorId?.department || 'AIML'})
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between text-[11px]">
-                                <span className="text-slate-500">Receiving Payout:</span>
-                                <span className="font-mono font-semibold text-[#FF6B00] text-right">
-                                  {claim.coordinatorUpiId || ''}
-                                  {claim.coordinatorBankDetails?.accountNumberLast4
-                                    ? `${claim.coordinatorUpiId ? ' • ' : ''}A/C ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
-                                    : ''}
-                                </span>
-                              </div>
+                              {(claim.coordinatorUpiId || claim.coordinatorBankDetails?.accountNumberLast4) && (
+                                <div className="flex items-center justify-between text-[11px]">
+                                  <span className="text-slate-500">Receiving Payout:</span>
+                                  <span className="font-mono font-semibold text-[#FF6B00] text-right">
+                                    {claim.coordinatorUpiId || ''}
+                                    {claim.coordinatorBankDetails?.accountNumberLast4
+                                      ? `${claim.coordinatorUpiId ? ' • ' : ''}A/C ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
+                                      : ''}
+                                  </span>
+                                </div>
+                              )}
                               {isReimbursed && claim.settlementTransactionId && (
                                 <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/60">
                                   <span className="text-emerald-600 font-medium">Bank UTR:</span>
@@ -3122,14 +3274,39 @@ export default function FacultyDashboard({
 
                             {/* Card Actions */}
                             <div className="flex items-center gap-2 pt-0.5">
-                              <button
-                                type="button"
-                                onClick={() => setInspectingExpense(claim)}
-                                className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer border border-slate-200"
-                              >
-                                <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                <span>View Receipt</span>
-                              </button>
+                              {!isPreStage && claim.bill?.url && (
+                                <button
+                                  type="button"
+                                  onClick={() => setInspectingExpense(claim)}
+                                  className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer border border-slate-200"
+                                >
+                                  <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                  <span>View Receipt</span>
+                                </button>
+                              )}
+
+                              {isPrePending && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleApprovePreApproval(claim._id || claim.id)}
+                                    className="flex-1 py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs border border-emerald-200 transition-colors cursor-pointer"
+                                  >
+                                    Approve to Buy
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectingExpense(claim);
+                                      setRejectReasonInput('');
+                                      setRejectReasonError('');
+                                    }}
+                                    className="py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs border border-red-200 transition-colors cursor-pointer"
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              )}
 
                               {isPending && (
                                 <>
@@ -3758,7 +3935,11 @@ export default function FacultyDashboard({
           >
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Reject Expense Claim</h3>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {rejectingExpense.requestStage === 'pre_approval'
+                    ? 'Reject Purchase Request'
+                    : 'Reject Expense Claim'}
+                </h3>
                 <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[300px]">
                   {rejectingExpense.title} • ₹{Number(rejectingExpense.requestedAmount || rejectingExpense.amount || 0).toLocaleString('en-IN')}
                 </p>
@@ -3776,15 +3957,16 @@ export default function FacultyDashboard({
               onSubmit={(e) => {
                 e.preventDefault();
                 const trimmed = rejectReasonInput.trim();
-                if (!trimmed) {
-                  setRejectReasonError('Please enter a reason for rejecting this claim.');
+                if (trimmed.length < 3) {
+                  setRejectReasonError('Please enter a clear rejection reason (at least 3 characters).');
                   return;
                 }
                 const targetId = rejectingExpense._id || rejectingExpense.id;
+                const isPreReq = rejectingExpense.requestStage === 'pre_approval';
                 setRejectingExpense(null);
                 setRejectReasonInput('');
                 setRejectReasonError('');
-                handleRejectExpense(targetId, trimmed);
+                handleRejectExpense(targetId, trimmed, isPreReq);
               }}
               className="p-5 space-y-3"
             >

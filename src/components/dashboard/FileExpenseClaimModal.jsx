@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Tag
 } from 'lucide-react';
-import { submitExpenseClaimApi } from '../../api/expenses';
+import { submitExpenseClaimApi, uploadBillForApprovedRequestApi } from '../../api/expenses';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
 
 const EXPENSE_CATEGORIES = [
@@ -35,29 +35,39 @@ export default function FileExpenseClaimModal({
   events = [],
   defaultEventId = null,
   user = null,
+  approvedRequest = null,
   onClaimSuccess = () => {},
 }) {
   if (!isOpen) return null;
+
+  const isUploadForApproved = Boolean(approvedRequest && (approvedRequest._id || approvedRequest.id));
 
   const availableEvents = React.useMemo(() => {
     return Array.isArray(events) ? [...events] : [];
   }, [events]);
 
   const [selectedEventId, setSelectedEventId] = useState(
-    defaultEventId || (availableEvents[0] ? availableEvents[0]._id || availableEvents[0].id : '')
+    approvedRequest?.eventId?._id ||
+      approvedRequest?.eventId ||
+      defaultEventId ||
+      (availableEvents[0] ? availableEvents[0]._id || availableEvents[0].id : '')
   );
 
   useEffect(() => {
-    if (defaultEventId) {
+    if (approvedRequest?.eventId) {
+      setSelectedEventId(approvedRequest.eventId?._id || approvedRequest.eventId);
+    } else if (defaultEventId) {
       setSelectedEventId(defaultEventId);
     } else if (availableEvents[0]) {
       setSelectedEventId(availableEvents[0]._id || availableEvents[0].id);
     }
-  }, [defaultEventId, isOpen, availableEvents]);
-  const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Printing');
-  const [otherDetails, setOtherDetails] = useState('');
-  const [amount, setAmount] = useState('');
+  }, [approvedRequest, defaultEventId, isOpen, availableEvents]);
+  const [title, setTitle] = useState(approvedRequest?.title || '');
+  const [category, setCategory] = useState(approvedRequest?.category || 'Printing');
+  const [otherDetails, setOtherDetails] = useState(approvedRequest?.otherCategoryDetails || '');
+  const [amount, setAmount] = useState(
+    approvedRequest?.requestedAmount ? String(approvedRequest.requestedAmount) : ''
+  );
   const [coordinatorUpiId, setCoordinatorUpiId] = useState(
     user?.upiId || (user?.phonenumber ? `${user.phonenumber}@upi` : '')
   );
@@ -183,7 +193,9 @@ export default function FileExpenseClaimModal({
       }
       formData.append('bill', billFile);
 
-      const res = await submitExpenseClaimApi(selectedEventId, formData);
+      const res = isUploadForApproved
+        ? await uploadBillForApprovedRequestApi(approvedRequest._id || approvedRequest.id, formData)
+        : await submitExpenseClaimApi(selectedEventId, formData);
       const createdClaim = res?.data || res;
       if (!createdClaim || (!createdClaim._id && !createdClaim.id)) {
         throw new Error('Database did not return a valid expense claim record.');
@@ -215,8 +227,13 @@ export default function FileExpenseClaimModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-slate-900 tracking-tight">
-                File Expense Claim
+                {isUploadForApproved ? 'Upload Bill for Approved Purchase' : 'File Expense Claim'}
               </h3>
+              {isUploadForApproved && (
+                <p className="text-[11px] text-emerald-700 font-medium">
+                  Approved to buy • OCR will run automatically after upload
+                </p>
+              )}
             </div>
           </div>
           <button

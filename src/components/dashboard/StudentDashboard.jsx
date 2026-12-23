@@ -3,6 +3,7 @@ import StudentRagChat from './StudentRagChat';
 import TeamRegistrationModal from './TeamRegistrationModal';
 import EventDetailsModal from './EventDetailsModal';
 import FileExpenseClaimModal from './FileExpenseClaimModal';
+import PurchaseRequestModal from './PurchaseRequestModal';
 import InspectReceiptModal from './InspectReceiptModal';
 import EventKnowledgeBaseModal from './EventKnowledgeBaseModal';
 import AssignMentorModal from './AssignMentorModal';
@@ -368,6 +369,8 @@ export default function StudentDashboard({
   const [coordTeamPageSize, setCoordTeamPageSize] = useState(10);
   const [expandedCoordTeamIds, setExpandedCoordTeamIds] = useState({});
   const [fileClaimModalOpen, setFileClaimModalOpen] = useState(false);
+  const [purchaseRequestModalOpen, setPurchaseRequestModalOpen] = useState(false);
+  const [uploadingBillForRequest, setUploadingBillForRequest] = useState(null);
 
 
   const [inspectingClaim, setInspectingClaim] = useState(null);
@@ -2399,11 +2402,11 @@ export default function StudentDashboard({
 
                         <button
                           type="button"
-                          onClick={() => setFileClaimModalOpen(true)}
+                          onClick={() => setPurchaseRequestModalOpen(true)}
                           className="px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap self-start sm:self-auto flex-shrink-0"
                         >
                           <Plus className="w-4 h-4" />
-                          <span>Upload Bill & File Claim</span>
+                          <span>Request Purchase Approval</span>
                         </button>
                       </div>
 
@@ -2760,10 +2763,37 @@ export default function StudentDashboard({
                       ) : (
                         <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl bg-white overflow-hidden">
                           {coordinatorClaims.map((claim) => {
-                            const isPending = claim.approvalStatus === 'pending';
-                            const isApproved = claim.approvalStatus === 'approved';
-                            const isReimbursed = claim.approvalStatus === 'reimbursed';
-                            const isRejected = claim.approvalStatus === 'rejected';
+                            const isPreStage = claim.requestStage === 'pre_approval';
+                            const isPrePending = isPreStage && claim.preApprovalStatus === 'pending';
+                            const isPreApproved = isPreStage && claim.preApprovalStatus === 'approved';
+                            const isPreRejected = isPreStage && claim.preApprovalStatus === 'rejected';
+                            const isReimbursed = !isPreStage && (claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed');
+                            const isApproved = !isPreStage && !isReimbursed && claim.approvalStatus === 'approved';
+                            const isRejected = isPreRejected || claim.approvalStatus === 'rejected';
+                            const rejectReason = isPreRejected
+                              ? (claim.preApprovalRejectionReason || claim.rejectionReason)
+                              : claim.rejectionReason;
+                            const statusLabel = isPrePending
+                              ? 'Awaiting Buy Approval'
+                              : isPreApproved
+                                ? 'Approved to Buy'
+                                : isPreRejected
+                                  ? 'Purchase Rejected'
+                                  : isReimbursed
+                                    ? '✓ Reimbursed'
+                                    : isApproved
+                                      ? 'Approved'
+                                      : isRejected
+                                        ? 'Bill Rejected'
+                                        : 'Bill Under Review';
+                            const statusClass = isPreApproved || isReimbursed
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : isApproved
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                : isRejected
+                                  ? 'bg-red-50 text-red-700 border border-red-200'
+                                  : 'bg-amber-50 text-amber-700 border border-amber-200';
+                            const hasBill = Boolean(claim.bill?.url);
 
                             return (
                               <div
@@ -2782,35 +2812,45 @@ export default function StudentDashboard({
                                         <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
                                           {claim.category}
                                         </span>
+                                        {isPreStage && (
+                                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-bold">
+                                            BUY REQUEST
+                                          </span>
+                                        )}
                                       </div>
                                       <p className="text-xs text-slate-500 mt-1 font-mono">
-                                        {claim.eventName || 'Campus Event'} • Filed on {new Date(claim.createdAt || Date.now()).toLocaleDateString()}
+                                        {claim.eventName || 'Campus Event'} • {isPreStage ? 'Requested on' : 'Filed on'} {new Date(claim.createdAt || Date.now()).toLocaleDateString()}
                                       </p>
-                                      <p className="text-[11px] font-mono text-[#FF6B00] mt-0.5">
-                                        {claim.coordinatorUpiId ? `Receiving UPI: ${claim.coordinatorUpiId}` : ''}
-                                        {claim.coordinatorBankDetails?.accountNumberLast4
-                                          ? `${claim.coordinatorUpiId ? ' • ' : ''}Settlement A/C: ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
-                                          : ''}
-                                      </p>
+                                      {isPreStage && claim.preApprovalNote && (
+                                        <p className="text-[11px] text-slate-600 mt-0.5 italic">
+                                          Note: {claim.preApprovalNote}
+                                        </p>
+                                      )}
+                                      {(claim.coordinatorUpiId || claim.coordinatorBankDetails?.accountNumberLast4) && (
+                                        <p className="text-[11px] font-mono text-[#FF6B00] mt-0.5">
+                                          {claim.coordinatorUpiId ? `Receiving UPI: ${claim.coordinatorUpiId}` : ''}
+                                          {claim.coordinatorBankDetails?.accountNumberLast4
+                                            ? `${claim.coordinatorUpiId ? ' • ' : ''}Settlement A/C: ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
+                                            : ''}
+                                        </p>
+                                      )}
+                                      {isRejected && rejectReason && (
+                                        <div className="mt-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700">
+                                          <strong>Rejection Reason:</strong> {rejectReason}
+                                        </div>
+                                      )}
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-4 flex-shrink-0">
+                                  <div className="flex items-center gap-3 flex-shrink-0">
                                     <div className="text-right">
                                       <p className="text-base font-extrabold text-slate-900 font-mono">
                                         ₹{(claim.approvedAmount || claim.requestedAmount || 0).toLocaleString()}
                                       </p>
                                       <span
-                                        className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase mt-0.5 ${isReimbursed
-                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                          : isApproved
-                                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                            : isRejected
-                                              ? 'bg-red-50 text-red-700 border border-red-200'
-                                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                                          }`}
+                                        className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase mt-0.5 ${statusClass}`}
                                       >
-                                        {isReimbursed ? '✓ Reimbursed' : isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Under Review'}
+                                        {statusLabel}
                                       </span>
                                       {isReimbursed && claim.settlementTransactionId && (
                                         <p className="text-[9.5px] font-mono text-emerald-600 mt-0.5">
@@ -2819,15 +2859,31 @@ export default function StudentDashboard({
                                       )}
                                     </div>
 
-                                    <button
-                                      type="button"
-                                      onClick={() => setInspectingClaim(claim)}
-                                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer shadow-2xs flex items-center gap-1"
-                                      title="Inspect attached receipt"
-                                    >
-                                      <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                      <span>Receipt</span>
-                                    </button>
+                                    {isPreApproved && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setUploadingBillForRequest(claim);
+                                          setFileClaimModalOpen(true);
+                                        }}
+                                        className="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
+                                      >
+                                        <Plus className="w-3.5 h-3.5" />
+                                        <span>Upload Bill</span>
+                                      </button>
+                                    )}
+
+                                    {hasBill && (
+                                      <button
+                                        type="button"
+                                        onClick={() => setInspectingClaim(claim)}
+                                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer shadow-2xs flex items-center gap-1"
+                                        title="Inspect attached receipt"
+                                      >
+                                        <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                        <span>Receipt</span>
+                                      </button>
+                                    )}
                                   </div>
                                 </div>
 
@@ -2840,16 +2896,9 @@ export default function StudentDashboard({
                                           {claim.category}
                                         </span>
                                         <span
-                                          className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase ${isReimbursed
-                                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                            : isApproved
-                                              ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                              : isRejected
-                                                ? 'bg-red-50 text-red-700 border border-red-200'
-                                                : 'bg-amber-50 text-amber-700 border border-amber-200'
-                                            }`}
+                                          className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase ${statusClass}`}
                                         >
-                                          {isReimbursed ? '✓ Reimbursed' : isApproved ? 'Approved' : isRejected ? 'Rejected' : 'Under Review'}
+                                          {statusLabel}
                                         </span>
                                       </div>
                                       <h4 className="text-sm font-bold text-slate-900 leading-snug">{claim.title}</h4>
@@ -2864,20 +2913,28 @@ export default function StudentDashboard({
                                     </div>
                                   </div>
 
+                                  {isRejected && rejectReason && (
+                                    <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-700">
+                                      <strong>Rejection Reason:</strong> {rejectReason}
+                                    </div>
+                                  )}
+
                                   <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1">
                                     <div className="flex items-center justify-between text-[11px]">
                                       <span className="text-slate-500">Event:</span>
                                       <span className="font-medium text-slate-800 truncate max-w-[180px]">{claim.eventName || 'Campus Event'}</span>
                                     </div>
-                                    <div className="flex items-center justify-between text-[11px]">
-                                      <span className="text-slate-500">Settlement:</span>
-                                      <span className="font-mono font-semibold text-[#FF6B00] text-right">
-                                        {claim.coordinatorUpiId || ''}
-                                        {claim.coordinatorBankDetails?.accountNumberLast4
-                                          ? `${claim.coordinatorUpiId ? ' • ' : ''}A/C ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
-                                          : ''}
-                                      </span>
-                                    </div>
+                                    {(claim.coordinatorUpiId || claim.coordinatorBankDetails?.accountNumberLast4) && (
+                                      <div className="flex items-center justify-between text-[11px]">
+                                        <span className="text-slate-500">Settlement:</span>
+                                        <span className="font-mono font-semibold text-[#FF6B00] text-right">
+                                          {claim.coordinatorUpiId || ''}
+                                          {claim.coordinatorBankDetails?.accountNumberLast4
+                                            ? `${claim.coordinatorUpiId ? ' • ' : ''}A/C ••••${claim.coordinatorBankDetails.accountNumberLast4} (${claim.coordinatorBankDetails.ifscCode})`
+                                            : ''}
+                                        </span>
+                                      </div>
+                                    )}
                                     {isReimbursed && claim.settlementTransactionId && (
                                       <div className="flex items-center justify-between text-[11px] pt-1 border-t border-slate-200/60">
                                         <span className="text-emerald-600 font-medium">Bank UTR:</span>
@@ -2886,14 +2943,30 @@ export default function StudentDashboard({
                                     )}
                                   </div>
 
-                                  <button
-                                    type="button"
-                                    onClick={() => setInspectingClaim(claim)}
-                                    className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                                  >
-                                    <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                    <span>View Receipt</span>
-                                  </button>
+                                  {isPreApproved && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setUploadingBillForRequest(claim);
+                                        setFileClaimModalOpen(true);
+                                      }}
+                                      className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                                    >
+                                      <Plus className="w-3.5 h-3.5" />
+                                      <span>Upload Bill</span>
+                                    </button>
+                                  )}
+
+                                  {hasBill && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setInspectingClaim(claim)}
+                                      className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                                    >
+                                      <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                      <span>View Receipt</span>
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             );
@@ -3323,10 +3396,36 @@ export default function StudentDashboard({
       {/* ========================================================
           7. FILE EXPENSE CLAIM MODAL (PRD ST-02, FR-07)
          ======================================================== */}
+      {purchaseRequestModalOpen && (
+        <PurchaseRequestModal
+          isOpen={purchaseRequestModalOpen}
+          onClose={() => setPurchaseRequestModalOpen(false)}
+          events={
+            assignedCoordinatorEvents.filter(
+              (e) => e.status !== 'Ended' && e.status !== 'Closed' && e.status !== 'Deleted'
+            ).length > 0
+              ? assignedCoordinatorEvents.filter(
+                (e) => e.status !== 'Ended' && e.status !== 'Closed' && e.status !== 'Deleted'
+              )
+              : directoryEvents
+          }
+          defaultEventId={currentCoordEvent?._id || currentCoordEvent?.id}
+          onRequestSuccess={(newReq) => {
+            setCoordinatorClaims((prev) => [newReq, ...prev]);
+            setUpdateFeedback('Purchase approval request sent to the event organiser!');
+            setTimeout(() => setUpdateFeedback(''), 3500);
+          }}
+        />
+      )}
+
       {fileClaimModalOpen && (
         <FileExpenseClaimModal
           isOpen={fileClaimModalOpen}
-          onClose={() => setFileClaimModalOpen(false)}
+          onClose={() => {
+            setFileClaimModalOpen(false);
+            setUploadingBillForRequest(null);
+          }}
+          approvedRequest={uploadingBillForRequest}
           events={
             assignedCoordinatorEvents.filter(
               (e) => e.status !== 'Ended' && e.status !== 'Closed' && e.status !== 'Deleted'
@@ -3338,8 +3437,18 @@ export default function StudentDashboard({
           }
           defaultEventId={currentCoordEvent?._id || currentCoordEvent?.id}
           user={student}
-          onClaimSuccess={(newClaim) => {
-            setCoordinatorClaims((prev) => [newClaim, ...prev]);
+          onClaimSuccess={(updatedOrNewClaim) => {
+            const updId = String(updatedOrNewClaim._id || updatedOrNewClaim.id || '');
+            setCoordinatorClaims((prev) => {
+              const exists = prev.some((c) => String(c._id || c.id || '') === updId);
+              if (exists) {
+                return prev.map((c) => (String(c._id || c.id || '') === updId ? updatedOrNewClaim : c));
+              }
+              return [updatedOrNewClaim, ...prev];
+            });
+            setUploadingBillForRequest(null);
+            setUpdateFeedback('Bill uploaded! Automatic verification has started.');
+            setTimeout(() => setUpdateFeedback(''), 3500);
           }}
         />
       )}

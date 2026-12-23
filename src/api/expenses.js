@@ -29,7 +29,60 @@ async function handleResponse(response) {
 }
 
 /**
- * File an out-of-pocket purchase expense claim (Coordinator / Faculty)
+ * Submit a pre-approval purchase request BEFORE buying / uploading bill
+ * POST /api/v1/expenses/events/:eventId/purchase-request
+ */
+export async function submitPurchaseRequestApi(eventId, payload) {
+  const response = await fetch(`${BASE_URL}/events/${eventId}/purchase-request`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Organiser approves or rejects a pre-approval purchase request
+ * PATCH /api/v1/expenses/:expenseId/pre-approval
+ */
+export async function decidePreApprovalApi(expenseId, { action, rejectionReason }) {
+  const response = await fetch(`${BASE_URL}/${expenseId}/pre-approval`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: JSON.stringify({
+      action,
+      rejectionReason,
+    }),
+  });
+  return handleResponse(response);
+}
+
+/**
+ * Upload the bill receipt for an APPROVED purchase request
+ * POST /api/v1/expenses/:expenseId/upload-bill
+ */
+export async function uploadBillForApprovedRequestApi(expenseId, formData) {
+  const response = await fetch(`${BASE_URL}/${expenseId}/upload-bill`, {
+    method: 'POST',
+    headers: {
+      ...getAuthHeaders(),
+    },
+    credentials: 'include',
+    body: formData,
+  });
+  return handleResponse(response);
+}
+
+/**
+ * File an out-of-pocket purchase expense claim (Organiser / Admin direct entry)
  * POST /api/v1/expenses/events/:eventId/claim
  */
 export async function submitExpenseClaimApi(eventId, formData) {
