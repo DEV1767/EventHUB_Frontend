@@ -351,10 +351,153 @@ export async function exportEventToPdf(payload, fallbackTitle = 'Event', rawOpti
   const allTeams = Array.isArray(payload?.teams) ? payload.teams : [];
   const exportTeams = filterTeamsByOptions(allTeams, opts);
   const questionLabels = opts.columns.customAnswers ? collectCustomQuestionLabels(exportTeams) : [];
-  const studentRows = flattenStudentRows(exportTeams);
-  const colDefs = buildSelectedColumns(opts.columns, questionLabels);
 
-  const isCompact = colDefs.length <= 8;
+  // Build member-level column definitions (Team Name & Reg # are merged ONCE on the left per team)
+  const showTeamCol = opts.columns.teamName !== false || opts.columns.regNo !== false;
+  const memberColDefs = [];
+  if (opts.columns.role !== false) {
+    memberColDefs.push({ key: 'role', header: 'Role', align: 'center', get: (m) => m.role });
+  }
+  memberColDefs.push({ key: 'studentName', header: 'Student Name', get: (m) => m.studentName });
+  if (opts.columns.usn) {
+    memberColDefs.push({ key: 'usn', header: 'USN / ID', get: (m) => m.usn });
+  }
+  if (opts.columns.department) {
+    memberColDefs.push({ key: 'department', header: 'Dept', get: (m) => m.department });
+  }
+  if (opts.columns.phone) {
+    memberColDefs.push({ key: 'phone', header: 'Phone', get: (m) => m.phone });
+  }
+  if (opts.columns.email) {
+    memberColDefs.push({ key: 'email', header: 'Email', get: (m) => m.email });
+  }
+  if (opts.columns.track) {
+    memberColDefs.push({ key: 'track', header: 'Track', get: (m) => m.domainTrack });
+  }
+  if (opts.columns.payment) {
+    memberColDefs.push({ key: 'paymentStatus', header: 'Payment', get: (m) => m.paymentStatus });
+    memberColDefs.push({ key: 'transactionId', header: 'UTR / Txn ID', get: (m) => m.transactionId });
+  }
+  if (opts.columns.checkin) {
+    memberColDefs.push({
+      key: 'checkin',
+      header: 'Check-In / Sign',
+      align: 'center',
+      get: (m) => (m.checkedIn === 'Yes' ? 'Checked In' : '[   ]'),
+    });
+  }
+  if (opts.columns.customAnswers && questionLabels.length > 0) {
+    for (const qLabel of questionLabels) {
+      memberColDefs.push({
+        key: `q:${qLabel}`,
+        header: qLabel,
+        get: (m) => m.customMap[qLabel] ?? '-',
+      });
+    }
+  }
+
+  const headCols = [
+    '#',
+    ...(showTeamCol ? ['Team & Reg #'] : []),
+    ...memberColDefs.map((c) => c.header),
+  ];
+
+  let totalStudentsCount = 0;
+  const teamGroupMeta = []; // track team row index + color tint per row
+  const tableBody = [];
+
+  if (exportTeams.length === 0) {
+    tableBody.push(headCols.map((_, i) => (i === 1 ? 'No matching teams registered yet.' : '-')));
+  } else {
+    exportTeams.forEach((t, tIdx) => {
+      const customMap = {};
+      if (Array.isArray(t?.customAnswers)) {
+        for (const ca of t.customAnswers) {
+          const lbl = String(ca?.questionLabel || '').trim();
+          if (lbl) customMap[lbl] = ca?.answer ?? '';
+        }
+      }
+
+      const teamBase = {
+        registrationNumber: t.registrationNumber || '-',
+        teamName: t.teamName || 'Individual Entry',
+        domainTrack: t.domainTrack || '-',
+        paymentStatus: t.paymentStatus || '-',
+        transactionId: t.transactionId || '-',
+        checkedIn: t.checkedIn ? 'Yes' : 'No',
+        customMap,
+      };
+
+      const rawMembers = Array.isArray(t.members) ? t.members : [];
+      const memberEntries =
+        rawMembers.length > 0 && t.detailsUnlocked !== false
+          ? rawMembers.map((m, mIdx) => {
+              const isLeader = mIdx === 0;
+              return {
+                ...teamBase,
+                role: isLeader ? 'Leader' : 'Member',
+                studentName: m.name || (isLeader ? t.leaderName : '') || '-',
+                usn: m.usn || m.collegeId || (isLeader ? t.leaderUsn : '') || '-',
+                department: m.department || (isLeader ? t.department : '') || '-',
+                email: m.email || (isLeader ? t.leaderEmail : '') || '-',
+                phone: m.phone || m.phonenumber || (isLeader ? t.leaderPhone : '') || '-',
+              };
+            })
+          : [
+              {
+                ...teamBase,
+                role: t.detailsUnlocked === false ? 'Locked' : 'Participant',
+                studentName: t.leaderName || '-',
+                usn: t.leaderUsn || '-',
+                department: t.department || '-',
+                email: t.leaderEmail || '-',
+                phone: t.leaderPhone || '-',
+              },
+            ];
+
+      totalStudentsCount += memberEntries.length;
+      const span = memberEntries.length;
+      const teamLabelParts = [];
+      if (opts.columns.teamName !== false) teamLabelParts.push(teamBase.teamName);
+      if (opts.columns.regNo !== false) teamLabelParts.push(teamBase.registrationNumber);
+      const teamCellText = teamLabelParts.join('\n');
+      const teamBg = tIdx % 2 === 1 ? [255, 247, 237] : [255, 255, 255];
+
+      memberEntries.forEach((m, mIdx) => {
+        const isFirst = mIdx === 0;
+        const isLast = mIdx === span - 1;
+        const row = [];
+        if (isFirst) {
+          row.push({
+            content: String(tIdx + 1),
+            rowSpan: span,
+            styles: { halign: 'center', valign: 'middle', fontStyle: 'bold', fillColor: teamBg },
+          });
+          if (showTeamCol) {
+            row.push({
+              content: teamCellText,
+              rowSpan: span,
+              styles: { valign: 'middle', fontStyle: 'bold', fillColor: teamBg, cellPadding: { top: 2.5, bottom: 2.5, left: 2.5, right: 2.5 } },
+            });
+          }
+        }
+        for (const c of memberColDefs) {
+          row.push({
+            content: c.get(m),
+            styles: {
+              fillColor: teamBg,
+              ...(c.align ? { halign: c.align } : {}),
+            },
+          });
+        }
+        teamGroupMeta.push({ isFirst, isLast, teamBg });
+        tableBody.push(row);
+      });
+    });
+  }
+
+  const totalCols = headCols.length;
+  const isCompact = totalCols <= 8;
   const doc = new jsPDF({
     orientation: isCompact ? 'portrait' : 'landscape',
     unit: 'mm',
@@ -406,44 +549,54 @@ export async function exportEventToPdf(payload, fallbackTitle = 'Event', rawOpti
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   const scopeLabel = opts.confirmedOnly ? 'Confirmed Only' : 'All Registrations';
-  const summaryLine = `${scopeLabel}   •   Teams: ${exportTeams.length}   •   Students: ${studentRows.length}   •   Generated: ${formatDateShort(payload?.exportedAt || new Date())}`;
+  const summaryLine = `${scopeLabel}   •   Teams: ${exportTeams.length}   •   Students: ${totalStudentsCount}   •   Generated: ${formatDateShort(payload?.exportedAt || new Date())}`;
   doc.text(summaryLine, 12, 30);
 
-  const tableHead = [colDefs.map((c) => c.header)];
-  const tableBody =
-    studentRows.length > 0
-      ? studentRows.map((r) => colDefs.map((c) => c.get(r)))
-      : [[...colDefs.map((_, i) => (i === 1 ? 'No matching students registered yet.' : '-'))]];
-
-  const columnStyles = {};
-  colDefs.forEach((c, idx) => {
-    columnStyles[idx] = {
-      ...(c.align ? { halign: c.align } : {}),
-    };
-  });
+  const columnStyles = {
+    0: { cellWidth: 9, halign: 'center' },
+    ...(showTeamCol ? { 1: { cellWidth: isCompact ? 36 : 42 } } : {}),
+  };
 
   autoTable(doc, {
     startY: 34,
-    head: tableHead,
+    head: [headCols],
     body: tableBody,
     theme: 'grid',
     styles: {
-      fontSize: colDefs.length > 10 ? 7 : 8,
-      cellPadding: 2,
+      fontSize: totalCols > 9 ? 7 : 8,
+      cellPadding: 2.2,
       textColor: [30, 41, 59],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
       overflow: 'linebreak',
+      valign: 'middle',
     },
     headStyles: {
       fillColor: [17, 24, 39],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: colDefs.length > 10 ? 7 : 8,
-    },
-    alternateRowStyles: {
-      fillColor: [255, 249, 243],
+      fontSize: totalCols > 9 ? 7 : 8,
     },
     columnStyles,
     margin: { top: 34, left: 12, right: 12, bottom: 15 },
+    didDrawCell: (data) => {
+      // Draw a stronger horizontal divider under each team box (including merged rowSpan cells)
+      if (data.section === 'body') {
+        const meta = teamGroupMeta[data.row.index];
+        const endsTeamBlock =
+          meta?.isLast || (data.cell.rowSpan > 1 && teamGroupMeta[data.row.index + data.cell.rowSpan - 1]?.isLast);
+        if (endsTeamBlock) {
+          doc.setDrawColor(148, 163, 184);
+          doc.setLineWidth(0.5);
+          doc.line(
+            data.cell.x,
+            data.cell.y + data.cell.height,
+            data.cell.x + data.cell.width,
+            data.cell.y + data.cell.height
+          );
+        }
+      }
+    },
     didDrawPage: (data) => {
       const pageCount = doc.internal.getNumberOfPages();
       doc.setFontSize(8);
@@ -460,7 +613,7 @@ export async function exportEventToPdf(payload, fallbackTitle = 'Event', rawOpti
   const dateTag = new Date().toISOString().slice(0, 10);
   doc.save(`EventHub_${safeTitle}_Roster_${dateTag}.pdf`);
 
-  return { studentCount: studentRows.length, teamCount: exportTeams.length };
+  return { studentCount: totalStudentsCount, teamCount: exportTeams.length };
 }
 
 export function exportEventToCsv(payload, fallbackTitle = 'Event', rawOptions = {}) {

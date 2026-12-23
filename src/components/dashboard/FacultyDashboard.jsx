@@ -2210,6 +2210,30 @@ export default function FacultyDashboard({
                   </button>
                   <button
                     type="button"
+                    onClick={() => {
+                      const targetEv =
+                        rosterEventFilter !== 'All'
+                          ? events.find(
+                              (ev) =>
+                                String(ev._id || ev.id) === String(rosterEventFilter) ||
+                                ev.title === rosterEventFilter
+                            )
+                          : events[0];
+                      if (!targetEv) {
+                        setToastNotice('No event selected to export.');
+                        setTimeout(() => setToastNotice(''), 3000);
+                        return;
+                      }
+                      setExportModalState({ event: targetEv, markForDelete: false });
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-white hover:bg-orange-50 text-[#FF6B00] text-xs font-bold border border-orange-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    title="Export team-wise PDF, Excel, or CSV roster"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>Export PDF / Excel</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleExportRoster(rosterEventFilter)}
                     className="px-3.5 py-1.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
                     title="Download CSV spreadsheet"
