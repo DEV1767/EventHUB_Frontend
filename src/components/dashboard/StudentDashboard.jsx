@@ -3370,13 +3370,56 @@ export default function StudentDashboard({
                 </div>
               </div>
 
-              <ProfilePasswordCard
-                email={student.email || user?.email || ''}
-                onNotify={(msg) => {
-                  setUpdateFeedback(msg);
-                  setTimeout(() => setUpdateFeedback(''), 3500);
-                }}
-              />
+              <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="w-16 h-16 rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 flex-shrink-0">
+                      <img
+                        src={currentAvatar || '/default-avatar.png'}
+                        alt={currentName}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = '/default-avatar.png';
+                        }}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-900 tracking-tight">Profile Picture</h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        JPG, PNG, or WebP (max 200 KB) • Limit: <strong>once every 14 days</strong>
+                      </p>
+                    </div>
+                  </div>
+                  <label
+                    htmlFor="settings-student-avatar-upload"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap self-start sm:self-auto"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Change Photo</span>
+                  </label>
+                  <input
+                    id="settings-student-avatar-upload"
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleAvatarUpload}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <ProfilePasswordCard
+                  email={student.email || user?.email || ''}
+                  onNotify={(msg) => {
+                    setUpdateFeedback(msg);
+                    setTimeout(() => setUpdateFeedback(''), 3500);
+                  }}
+                />
+                <p className="text-[11px] text-slate-500 px-1">
+                  Security limit: Password changes &amp; resets are limited to <strong>2 times per day</strong>.
+                </p>
+              </div>
 
               <div className="p-5 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-4">
                 <div>
