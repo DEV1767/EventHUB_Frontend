@@ -543,16 +543,6 @@ export default function PptShortlistReviewPanel({
                       )}
                     </div>
                   )}
-
-                  <div className="pl-0 sm:pl-8">
-                    <input
-                      type="text"
-                      value={reviewNotes[teamId] ?? team.submissionReview?.feedback ?? ''}
-                      onChange={(e) => setReviewNotes((prev) => ({ ...prev, [teamId]: e.target.value }))}
-                      placeholder="Optional reviewer feedback note (saved when clicking Shortlist/Reject)..."
-                      className="w-full px-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-700 focus:outline-none focus:border-[#FF6B00]"
-                    />
-                  </div>
                 </div>
               );
             })}

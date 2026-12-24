@@ -36,19 +36,28 @@ async function handleResponse(response) {
   return data;
 }
 
+let inFlightMyRegistrations = null;
+
 /**
  * Fetch all event registrations & passes for the authenticated student (/api/v1/teams/my-registrations)
  */
 export async function fetchMyRegistrations() {
-  const response = await fetch(`${BASE_URL}/my-registrations`, {
+  if (inFlightMyRegistrations) {
+    return inFlightMyRegistrations;
+  }
+  inFlightMyRegistrations = fetch(`${BASE_URL}/my-registrations`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
       ...getAuthHeaders(),
     },
     credentials: 'include',
-  });
-  return handleResponse(response);
+  })
+    .then(handleResponse)
+    .finally(() => {
+      inFlightMyRegistrations = null;
+    });
+  return inFlightMyRegistrations;
 }
 
 /**

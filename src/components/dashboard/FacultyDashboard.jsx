@@ -320,6 +320,27 @@ export default function FacultyDashboard({
     }
   }, []);
 
+  // Silent tab-focus refresh (60s cooldown, zero polling, zero idle server hours)
+  useEffect(() => {
+    let lastFocusRefreshAt = Date.now();
+    let active = true;
+    const handleVisibilityChange = async () => {
+      if (!active || document.visibilityState !== 'visible') return;
+      if (Date.now() - lastFocusRefreshAt < 60 * 1000) return;
+      lastFocusRefreshAt = Date.now();
+      try {
+        await fetchFacultyEvents();
+      } catch {
+        // Silent background refresh never blocks
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   // Sync live teams across faculty events from backend
   useEffect(() => {
     let isMounted = true;

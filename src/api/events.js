@@ -8,6 +8,20 @@ import { getApiBaseUrl } from './config';
 
 const BASE_URL = getApiBaseUrl('events');
 
+const EVENTS_BUST_WINDOW_MS = 2 * 60 * 1000;
+let eventsStaleVersion = 0;
+let eventsStaleUntil = 0;
+const inFlightEventsRequests = new Map();
+
+export function markEventsStale() {
+  eventsStaleVersion = Date.now();
+  eventsStaleUntil = eventsStaleVersion + EVENTS_BUST_WINDOW_MS;
+}
+
+function getActiveEventsVersion() {
+  return eventsStaleVersion > 0 && Date.now() < eventsStaleUntil ? eventsStaleVersion : 0;
+}
+
 async function handleResponse(response) {
   const contentType = response.headers.get('content-type');
   const isJson = contentType && contentType.includes('application/json');
@@ -39,24 +53,41 @@ export async function fetchAllEvents(params = {}) {
   if (params.category) query.set('category', params.category);
   if (params.search) query.set('search', params.search);
   if (params.collegename) query.set('collegename', params.collegename);
+  const activeVersion = params.fresh ? Date.now() : getActiveEventsVersion();
+  if (activeVersion) query.set('_v', String(activeVersion));
 
   const qs = query.toString() ? `?${query.toString()}` : '';
-  const response = await fetch(`${BASE_URL}${qs}`, {
+  const dedupKey = `${BASE_URL}${qs}`;
+  if (!params.fresh && inFlightEventsRequests.has(dedupKey)) {
+    return inFlightEventsRequests.get(dedupKey);
+  }
+
+  const reqPromise = fetch(dedupKey, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
       ...getAuthHeaders(),
     },
     credentials: 'include',
-  });
-  return handleResponse(response);
+  })
+    .then(handleResponse)
+    .finally(() => {
+      inFlightEventsRequests.delete(dedupKey);
+    });
+
+  if (!params.fresh) {
+    inFlightEventsRequests.set(dedupKey, reqPromise);
+  }
+  return reqPromise;
 }
 
 /**
  * Fetch single event details by ID
  */
 export async function fetchEventById(eventId) {
-  const response = await fetch(`${BASE_URL}/${eventId}`, {
+  const activeVersion = getActiveEventsVersion();
+  const qs = activeVersion ? `?_v=${activeVersion}` : '';
+  const response = await fetch(`${BASE_URL}/${eventId}${qs}`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
@@ -83,7 +114,9 @@ export async function createEventApi(eventData) {
     credentials: 'include',
     body: isFormData ? eventData : JSON.stringify(eventData),
   });
-  return handleResponse(response);
+  const data = await handleResponse(response);
+  markEventsStale();
+  return data;
 }
 
 /**
@@ -102,7 +135,9 @@ export async function updateEventApi(eventId, eventData) {
     credentials: 'include',
     body: isFormData ? eventData : JSON.stringify(eventData),
   });
-  return handleResponse(response);
+  const data = await handleResponse(response);
+  markEventsStale();
+  return data;
 }
 
 /**
@@ -132,7 +167,9 @@ export async function deleteEventApi(eventId) {
     },
     credentials: 'include',
   });
-  return handleResponse(response);
+  const data = await handleResponse(response);
+  markEventsStale();
+  return data;
 }
 
 /**

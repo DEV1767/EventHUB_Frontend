@@ -822,6 +822,37 @@ export default function StudentDashboard({
     };
   }, []);
 
+  // Silent tab-focus refresh (60s cooldown, zero polling, zero idle server hours)
+  useEffect(() => {
+    let lastFocusRefreshAt = Date.now();
+    let active = true;
+    const handleVisibilityChange = async () => {
+      if (!active || document.visibilityState !== 'visible') return;
+      if (Date.now() - lastFocusRefreshAt < 60 * 1000) return;
+      lastFocusRefreshAt = Date.now();
+      try {
+        const [evRes, regRes] = await Promise.allSettled([
+          fetchAllEvents({ limit: 50 }),
+          fetchMyRegistrations(),
+        ]);
+        if (!active) return;
+        if (evRes.status === 'fulfilled' && evRes.value?.data?.events) {
+          setDirectoryEvents(evRes.value.data.events.map(mapBackendEvent).filter(Boolean));
+        }
+        if (regRes.status === 'fulfilled' && Array.isArray(regRes.value?.data)) {
+          setTeams(regRes.value.data.filter(isTeamForActiveEvent));
+        }
+      } catch {
+        // Silent background refresh never blocks or alerts
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
+
   // Dynamic Coordinator Delegations: Sync real events from directory
   useEffect(() => {
     if (!Array.isArray(directoryEvents) || directoryEvents.length === 0) return;

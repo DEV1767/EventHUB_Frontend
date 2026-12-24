@@ -15,7 +15,7 @@ const normalizeOrigin = (raw) =>
  * Priority:
  *  1) VITE_API_URLS (comma-separated multi-server pool)
  *  2) VITE_API_URL (single external Load Balancer / custom origin)
- *  3) Production Render server pool (https://eventhub-47wh.onrender.com, https://eventhub-zwpd.onrender.com)
+ *  3) Production Render server pool (https://eventhub-1-nefc.onrender.com, https://eventhub-1-ofnv.onrender.com)
  *  4) Empty in dev so Vite local proxy (/api/v1) is used
  */
 export function getBackendOriginPool() {
