@@ -3,6 +3,7 @@ import Auth from './Auth';
 import GlobalHomePage from './components/global/GlobalHomePage';
 import EventDetailPage from './components/global/EventDetailPage';
 import HostGuidePage from './components/global/HostGuidePage';
+import PricingPage from './components/global/PricingPage';
 import InfoLegalPage from './components/global/InfoLegalPage';
 import MaintenancePage from './components/global/MaintenancePage';
 import ReportIssueModal from './components/global/ReportIssueModal';
@@ -68,6 +69,9 @@ function getRouteContext() {
   if (sharedEventId) {
     return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId, resetToken: null, infoPage: null };
   }
+  if (/^\/(pricing|plans)\b/i.test(lowerPath)) {
+    return { view: 'pricing', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
+  }
   if (/^\/host\/(signup|register)\b/i.test(path)) {
     return { view: 'auth', authMode: 'signup', hostMode: true, sharedEventId: null, resetToken: null, infoPage: null };
   }
@@ -102,6 +106,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState(() => {
     if (initialRoute.resetToken) return 'auth';
     if (initialRoute.view === 'info') return 'info';
+    if (initialRoute.view === 'pricing') return 'pricing';
     if (isFacultyRole(user) && !initialRoute.sharedEventId) return 'dashboard';
     if (initialRoute.view === 'dashboard' && user) return 'dashboard';
     if (initialRoute.view === 'auth' && !user) return 'auth';
@@ -194,7 +199,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentPath = (window.location.pathname || '/').toLowerCase();
-    if (isFacultyRole(user) && !sharedEventIdFromUrl && viewMode !== 'info') {
+    if (isFacultyRole(user) && !sharedEventIdFromUrl && viewMode !== 'info' && viewMode !== 'pricing') {
       if (viewMode !== 'dashboard') {
         setViewMode('dashboard');
       }
@@ -227,6 +232,10 @@ export default function App() {
       if (ctx.view === 'info') {
         setInfoPage(ctx.infoPage || 'about');
         setViewMode('info');
+        return;
+      }
+      if (ctx.view === 'pricing') {
+        setViewMode('pricing');
         return;
       }
       if (isFacultyRole(user) && !ctx.sharedEventId) {
@@ -498,6 +507,14 @@ export default function App() {
     }, 60);
   };
 
+  const handleOpenPricing = () => {
+    setSharedEvent(null);
+    setSharedEventIdFromUrl(null);
+    setViewMode('pricing');
+    navigateToPath('/pricing');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleOpenInfoPage = (pageKey = 'about') => {
     const cleanKey = INFO_PAGE_PATHS[pageKey] ? pageKey : 'about';
     setSharedEvent(null);
@@ -509,6 +526,14 @@ export default function App() {
   };
 
   const handleBackFromHost = (targetSection = 'top') => {
+    if (targetSection === 'pricing') {
+      handleOpenPricing();
+      return;
+    }
+    if (targetSection === 'host') {
+      handleNavigateHost('top');
+      return;
+    }
     setViewMode('global');
     navigateToPath('/');
     setTimeout(() => {
@@ -630,6 +655,7 @@ export default function App() {
           onBack={handleCloseSharedEvent}
           onOpenAuth={handleOpenAuth}
           onOpenInfoPage={handleOpenInfoPage}
+          onOpenPricing={handleOpenPricing}
           onOpenDashboard={() => {
             setSharedEvent(null);
             setSharedEventIdFromUrl(null);
@@ -715,6 +741,29 @@ export default function App() {
           onBackHome={handleBackFromHost}
           onOpenAuth={handleOpenAuth}
           onOpenInfoPage={handleOpenInfoPage}
+          onOpenPricing={handleOpenPricing}
+          onOpenDashboard={() => {
+            if (user) {
+              setViewMode('dashboard');
+              navigateToPath('/dashboard');
+            } else {
+              handleOpenAuth('signin');
+            }
+          }}
+          onLogout={handleLogout}
+        />
+      );
+    }
+
+    if (viewMode === 'pricing') {
+      return (
+        <PricingPage
+          user={user}
+          onBackHome={handleBackFromHost}
+          onNavigateHost={handleNavigateHost}
+          onOpenAuth={handleOpenAuth}
+          onOpenInfoPage={handleOpenInfoPage}
+          onOpenHostAuth={(mode = 'signup') => handleOpenAuth(mode, { hostMode: true })}
           onOpenDashboard={() => {
             if (user) {
               setViewMode('dashboard');
@@ -736,6 +785,7 @@ export default function App() {
           onBackHome={handleBackFromHost}
           onOpenAuth={handleOpenAuth}
           onOpenInfoPage={handleOpenInfoPage}
+          onOpenPricing={handleOpenPricing}
           onOpenHostAuth={(mode = 'signup') => handleOpenAuth(mode, { hostMode: true })}
           onOpenDashboard={() => {
             if (user) {
@@ -763,6 +813,7 @@ export default function App() {
         onRegisterEvent={handleRegisterFromGlobal}
         onOpenAuth={handleOpenAuth}
         onNavigateHost={handleNavigateHost}
+        onOpenPricing={handleOpenPricing}
         onOpenInfoPage={handleOpenInfoPage}
         onOpenDashboard={() => {
           if (user) {

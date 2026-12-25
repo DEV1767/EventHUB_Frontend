@@ -10,6 +10,7 @@ import {
 
 export default function GlobalNavBar({
   user,
+  activeLink = '',
   onOpenAuth,
   onNavigateSection,
   onOpenDashboard,
@@ -22,6 +23,7 @@ export default function GlobalNavBar({
   const navLinks = [
     { id: 'events-section', label: 'Events' },
     ...(!isStudentLoggedIn ? [{ id: 'host', label: 'Host' }] : []),
+    { id: 'pricing', label: 'Pricing' },
     { id: 'directory-section', label: 'Resources' },
   ];
 
@@ -50,16 +52,23 @@ export default function GlobalNavBar({
           </div>
 
           <nav className="hidden md:flex items-center gap-1 lg:gap-1.5 bg-[#F8F9FA] p-1 lg:p-1.5 rounded-full border border-[#E5E7EB]/80">
-            {navLinks.map((link) => (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => handleLinkClick(link.id)}
-                className="px-2.5 lg:px-4 py-1 lg:py-1.5 rounded-full text-xs lg:text-[15px] font-bold text-[#4B5563] hover:text-[#FF6B00] hover:bg-white hover:shadow-2xs transition-all cursor-pointer whitespace-nowrap"
-              >
-                {link.label}
-              </button>
-            ))}
+            {navLinks.map((link) => {
+              const isActive = activeLink === link.id;
+              return (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => handleLinkClick(link.id)}
+                  className={`px-2.5 lg:px-4 py-1 lg:py-1.5 rounded-full text-xs lg:text-[15px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'text-[#FF6B00] bg-white shadow-2xs'
+                      : 'text-[#4B5563] hover:text-[#FF6B00] hover:bg-white hover:shadow-2xs'
+                  }`}
+                >
+                  {link.label}
+                </button>
+              );
+            })}
           </nav>
         </div>
 
@@ -144,16 +153,23 @@ export default function GlobalNavBar({
       {mobileMenuOpen && (
         <div className="md:hidden absolute left-4 right-4 top-full mt-2 z-50 max-w-7xl mx-auto rounded-3xl bg-white/95 backdrop-blur-xl border border-[#E5E7EB] px-4 py-4 space-y-3 shadow-snow-xl">
           <div className="flex flex-col space-y-1">
-            {navLinks.map((link) => (
-              <button
-                key={link.id}
-                type="button"
-                onClick={() => handleLinkClick(link.id)}
-                className="text-left py-2.5 px-4 text-sm font-bold text-[#111827] hover:text-[#FF6B00] hover:bg-[#FFF7ED] rounded-2xl transition-colors cursor-pointer"
-              >
-                {link.label}
-              </button>
-            ))}
+            {navLinks.map((link) => {
+              const isActive = activeLink === link.id;
+              return (
+                <button
+                  key={link.id}
+                  type="button"
+                  onClick={() => handleLinkClick(link.id)}
+                  className={`text-left py-2.5 px-4 text-sm font-bold rounded-2xl transition-colors cursor-pointer ${
+                    isActive
+                      ? 'text-[#FF6B00] bg-[#FFF7ED]'
+                      : 'text-[#111827] hover:text-[#FF6B00] hover:bg-[#FFF7ED]'
+                  }`}
+                >
+                  {link.label}
+                </button>
+              );
+            })}
           </div>
 
           <div className="pt-3 border-t border-[#F3F4F6] space-y-2.5">

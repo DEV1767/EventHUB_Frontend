@@ -20,6 +20,7 @@ export default function GlobalHomePage({
   onOpenAuth,
   onOpenDashboard,
   onNavigateHost,
+  onOpenPricing,
   onOpenInfoPage,
   onLogout
 }) {
@@ -72,6 +73,10 @@ export default function GlobalHomePage({
   const handleNavigateSection = (sectionId) => {
     if (sectionId === 'host') {
       onNavigateHost?.('top');
+      return;
+    }
+    if (sectionId === 'pricing') {
+      onOpenPricing?.();
       return;
     }
     if (sectionId === 'top') {
@@ -144,6 +149,7 @@ export default function GlobalHomePage({
           }
         }}
         onNavigateHost={!isStudentLoggedIn ? () => onNavigateHost?.('top') : undefined}
+        onOpenPricing={onOpenPricing}
         onNavigateSection={handleNavigateSection}
         onOpenInfoPage={onOpenInfoPage}
       />

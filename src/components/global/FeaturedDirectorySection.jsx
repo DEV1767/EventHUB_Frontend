@@ -4,6 +4,7 @@ export default function FeaturedDirectorySection({
   isLoggedIn = false,
   onLaunchPortal,
   onNavigateHost,
+  onOpenPricing,
   onNavigateSection,
   onOpenInfoPage,
 }) {
@@ -78,6 +79,17 @@ export default function FeaturedDirectorySection({
                     className="text-left hover:text-[#FF6B00] transition-colors cursor-pointer"
                   >
                     Host an Event
+                  </button>
+                </li>
+              )}
+              {onOpenPricing && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onOpenPricing}
+                    className="text-left hover:text-[#FF6B00] transition-colors cursor-pointer"
+                  >
+                    Pricing
                   </button>
                 </li>
               )}

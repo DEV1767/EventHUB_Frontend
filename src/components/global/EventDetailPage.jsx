@@ -37,6 +37,7 @@ export default function EventDetailPage({
   onOpenAuth,
   onOpenDashboard,
   onOpenInfoPage,
+  onOpenPricing,
   onLogout,
   onRegisterRequireAuth,
   onRegistrationSuccess,
@@ -80,13 +81,21 @@ export default function EventDetailPage({
     };
   }, [event?._id, event?.id]);
 
+  const handleDetailNav = (sectionId) => {
+    if (sectionId === 'pricing' && onOpenPricing) {
+      onOpenPricing();
+      return;
+    }
+    onBack?.();
+  };
+
   if ((isLoading || isFetchingDetails) && !detailedEvent) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#FFF3E6] via-[#FFFAF5] to-[#FFF5EB] flex flex-col">
         <GlobalNavBar
           user={user}
           onOpenAuth={onOpenAuth}
-          onNavigateSection={() => onBack?.()}
+          onNavigateSection={handleDetailNav}
           onOpenDashboard={onOpenDashboard}
           onLogout={onLogout}
         />
@@ -103,7 +112,7 @@ export default function EventDetailPage({
         <GlobalNavBar
           user={user}
           onOpenAuth={onOpenAuth}
-          onNavigateSection={() => onBack?.()}
+          onNavigateSection={handleDetailNav}
           onOpenDashboard={onOpenDashboard}
           onLogout={onLogout}
         />
@@ -228,7 +237,7 @@ export default function EventDetailPage({
       <GlobalNavBar
         user={user}
         onOpenAuth={onOpenAuth}
-        onNavigateSection={() => onBack?.()}
+        onNavigateSection={handleDetailNav}
         onOpenDashboard={onOpenDashboard}
         onLogout={onLogout}
       />

@@ -112,6 +112,7 @@ export default function HostGuidePage({
   onOpenHostAuth = null,
   onOpenDashboard,
   onOpenInfoPage,
+  onOpenPricing,
   onLogout,
 }) {
   const [activeRoleTab, setActiveRoleTab] = useState('faculty');
@@ -192,6 +193,10 @@ export default function HostGuidePage({
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    if (sectionId === 'pricing') {
+      onOpenPricing?.();
+      return;
+    }
     onBackHome?.(sectionId);
   };
 
@@ -208,6 +213,7 @@ export default function HostGuidePage({
     <div className="min-h-screen bg-gradient-to-b from-[#FFF3E6] via-[#FFFAF5] to-[#FFF5EB] text-[#111827] flex flex-col font-sans selection:bg-[#FFF7ED] selection:text-[#FF6B00] w-full max-w-[100vw] overflow-x-clip">
       <GlobalNavBar
         user={user}
+        activeLink="host"
         onOpenAuth={onOpenAuth}
         onNavigateSection={handleNavFromHost}
         onOpenDashboard={onOpenDashboard}
@@ -267,7 +273,7 @@ export default function HostGuidePage({
 
               <button
                 type="button"
-                onClick={() => scrollToEl('subscriptions-section')}
+                onClick={() => (onOpenPricing ? onOpenPricing() : scrollToEl('subscriptions-section'))}
                 className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-3.5 rounded-full bg-[#0D1017] hover:bg-black text-white text-sm sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer"
               >
                 View Pricing
