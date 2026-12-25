@@ -5,6 +5,7 @@ import EventDetailPage from './components/global/EventDetailPage';
 import HostGuidePage from './components/global/HostGuidePage';
 import PricingPage from './components/global/PricingPage';
 import InfoLegalPage from './components/global/InfoLegalPage';
+import NotFoundPage from './components/global/NotFoundPage';
 import MaintenancePage from './components/global/MaintenancePage';
 import ReportIssueModal from './components/global/ReportIssueModal';
 import { ToastAlert, BackendActivityIndicator } from './components/global/EventHubLoader';
@@ -87,7 +88,10 @@ function getRouteContext() {
   if (lowerPath.startsWith('/dashboard')) {
     return { view: 'dashboard', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
   }
-  return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
+  if (lowerPath === '/' || lowerPath === '' || lowerPath === '/index.html') {
+    return { view: 'global', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
+  }
+  return { view: 'notfound', authMode: 'signin', hostMode: false, sharedEventId: null, resetToken: null, infoPage: null };
 }
 
 export default function App() {
@@ -107,6 +111,7 @@ export default function App() {
     if (initialRoute.resetToken) return 'auth';
     if (initialRoute.view === 'info') return 'info';
     if (initialRoute.view === 'pricing') return 'pricing';
+    if (initialRoute.view === 'notfound') return 'notfound';
     if (isFacultyRole(user) && !initialRoute.sharedEventId) return 'dashboard';
     if (initialRoute.view === 'dashboard' && user) return 'dashboard';
     if (initialRoute.view === 'auth' && !user) return 'auth';
@@ -199,7 +204,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const currentPath = (window.location.pathname || '/').toLowerCase();
-    if (isFacultyRole(user) && !sharedEventIdFromUrl && viewMode !== 'info' && viewMode !== 'pricing') {
+    if (isFacultyRole(user) && !sharedEventIdFromUrl && viewMode !== 'info' && viewMode !== 'pricing' && viewMode !== 'notfound') {
       if (viewMode !== 'dashboard') {
         setViewMode('dashboard');
       }
@@ -236,6 +241,10 @@ export default function App() {
       }
       if (ctx.view === 'pricing') {
         setViewMode('pricing');
+        return;
+      }
+      if (ctx.view === 'notfound') {
+        setViewMode('notfound');
         return;
       }
       if (isFacultyRole(user) && !ctx.sharedEventId) {
@@ -755,6 +764,24 @@ export default function App() {
       );
     }
 
+    if (viewMode === 'notfound') {
+      const goToOrganiserDashboard = isFacultyRole(user);
+      return (
+        <NotFoundPage
+          isDashboardPrimary={goToOrganiserDashboard}
+          primaryLabel={goToOrganiserDashboard ? 'Go to Dashboard' : 'Explore Events'}
+          onGoHome={(target) => {
+            if (target === 'dashboard' || goToOrganiserDashboard) {
+              setViewMode('dashboard');
+              navigateToPath('/dashboard');
+              return;
+            }
+            handleBackFromHost(target);
+          }}
+        />
+      );
+    }
+
     if (viewMode === 'pricing') {
       return (
         <PricingPage
@@ -841,9 +868,11 @@ export default function App() {
 
   return (
     <>
-      <BackendActivityIndicator initialLoading={!maintenanceState.checked || (isLoadingBackend && events.length === 0)} />
+      {viewMode !== 'notfound' && (
+        <BackendActivityIndicator initialLoading={!maintenanceState.checked || (isLoadingBackend && events.length === 0)} />
+      )}
       {renderContent()}
-      <ReportIssueModal />
+      {viewMode !== 'notfound' && <ReportIssueModal />}
       <ToastAlert alert={appAlert} onClose={() => setAppAlert(null)} />
     </>
   );
