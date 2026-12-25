@@ -56,62 +56,74 @@ export default function TeamPaymentVerificationControls({
     }
   };
 
+  const statusPillClass = (status) =>
+    status === 'verified'
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      : status === 'rejected'
+        ? 'bg-red-50 text-red-700 border-red-200'
+        : 'bg-amber-50 text-amber-700 border-amber-200';
+
+  const bothVisible = hasInitialPayment && hasFinalPayment;
+
   return (
-    <div className={`space-y-2 ${compact ? 'pt-2 border-t border-slate-100' : ''}`}>
+    <div
+      className={`grid grid-cols-1 ${bothVisible ? 'md:grid-cols-2' : ''} gap-2 ${
+        compact ? 'pt-2.5 border-t border-slate-100' : ''
+      }`}
+    >
       {hasInitialPayment && (
-        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Receipt className="w-3.5 h-3.5 text-[#FF6B00] flex-shrink-0" />
-              <span className="font-bold text-slate-900">
-                Initial Payment {initialAmount > 0 ? `(₹${initialAmount})` : ''}
+        <div className="px-3 py-2.5 rounded-xl bg-slate-50/90 border border-slate-200 flex flex-col justify-between gap-2 text-xs min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Receipt className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+              <span className="font-bold text-slate-800 truncate">
+                Initial Fee{initialAmount > 0 ? ` · ₹${initialAmount}` : ''}
               </span>
-              <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase ${
-                  initialPayStatus === 'verified'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : initialPayStatus === 'rejected'
-                      ? 'bg-red-50 text-red-700 border-red-200'
-                      : 'bg-amber-50 text-amber-700 border-amber-200'
-                }`}
+            </div>
+            <span
+              className={`text-[9.5px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase flex-shrink-0 ${statusPillClass(
+                initialPayStatus
+              )}`}
+            >
+              {initialPayStatus}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
+            <span className="min-w-0 truncate">
+              {team.transactionId ? `UTR: ${team.transactionId}` : 'No UTR'}
+            </span>
+            {initialShotUrl && (
+              <a
+                href={initialShotUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#FF6B00] font-sans font-semibold hover:underline inline-flex items-center gap-1 flex-shrink-0 whitespace-nowrap"
               >
-                {initialPayStatus}
-              </span>
-            </div>
-            <div className="flex items-center gap-3 flex-wrap text-[11px] font-mono text-slate-600">
-              {team.transactionId && <span>UTR: {team.transactionId}</span>}
-              {initialShotUrl && (
-                <a
-                  href={initialShotUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#FF6B00] font-semibold hover:underline inline-flex items-center gap-1"
-                >
-                  <span>View Screenshot</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-            </div>
+                <span>Proof</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
 
           {initialPayStatus === 'pending' && (
-            <div className="flex items-center gap-1.5 flex-shrink-0">
+            <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-200/70">
               <button
                 type="button"
                 disabled={Boolean(busyStage)}
                 onClick={() => handleVerifyInitial('verified')}
-                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className="flex-1 sm:flex-none justify-center px-2.5 py-1.5 sm:py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{busyStage === 'initial-verified' ? 'Verifying...' : 'Verify Payment'}</span>
+                <CheckCircle2 className="w-3 h-3" />
+                <span>{busyStage === 'initial-verified' ? 'Verifying...' : 'Verify'}</span>
               </button>
               <button
                 type="button"
                 disabled={Boolean(busyStage)}
                 onClick={() => handleVerifyInitial('rejected')}
-                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 disabled:opacity-50 text-red-600 border border-red-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className="flex-1 sm:flex-none justify-center px-2.5 py-1.5 sm:py-1 rounded-lg bg-white hover:bg-red-50 disabled:opacity-50 text-red-600 border border-red-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
               >
-                <XCircle className="w-3.5 h-3.5" />
+                <XCircle className="w-3 h-3" />
                 <span>Reject</span>
               </button>
             </div>
@@ -120,63 +132,60 @@ export default function TeamPaymentVerificationControls({
       )}
 
       {hasFinalPayment && (
-        <div className="p-3 rounded-xl bg-orange-50/50 border border-orange-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
+        <div className="px-3 py-2.5 rounded-xl bg-orange-50/40 border border-orange-200/80 flex flex-col justify-between gap-2 text-xs min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
               <ShieldCheck className="w-3.5 h-3.5 text-[#FF6B00] flex-shrink-0" />
-              <span className="font-bold text-slate-900">
-                Final / PPT Selection Fee {finalAmount > 0 ? `(₹${finalAmount})` : ''}
+              <span className="font-bold text-slate-800 truncate">
+                Final Fee{finalAmount > 0 ? ` · ₹${finalAmount}` : ''}
               </span>
-              <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase ${
-                  finalPayStatus === 'verified'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : finalPayStatus === 'rejected'
-                      ? 'bg-red-50 text-red-700 border-red-200'
-                      : 'bg-amber-50 text-amber-700 border-amber-200'
-                }`}
+            </div>
+            <span
+              className={`text-[9.5px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase flex-shrink-0 ${statusPillClass(
+                finalPayStatus
+              )}`}
+            >
+              {finalPayStatus}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-600">
+            <span className="min-w-0 truncate">
+              {team.finalPayment?.transactionId
+                ? `UTR: ${team.finalPayment.transactionId}`
+                : 'Awaiting proof'}
+            </span>
+            {finalShotUrl && (
+              <a
+                href={finalShotUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#FF6B00] font-sans font-semibold hover:underline inline-flex items-center gap-1 flex-shrink-0 whitespace-nowrap"
               >
-                {finalPayStatus}
-              </span>
-            </div>
-            <div className="flex items-center gap-3 flex-wrap text-[11px] font-mono text-slate-600">
-              {team.finalPayment?.transactionId ? (
-                <span>UTR: {team.finalPayment.transactionId}</span>
-              ) : (
-                <span className="text-slate-400">Awaiting student proof</span>
-              )}
-              {finalShotUrl && (
-                <a
-                  href={finalShotUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[#FF6B00] font-semibold hover:underline inline-flex items-center gap-1"
-                >
-                  <span>View Screenshot</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
-              )}
-            </div>
+                <span>Proof</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
           </div>
 
           {finalPayStatus === 'pending' && Boolean(team.finalPayment?.transactionId || finalShotUrl) && (
-            <div className="flex items-center gap-1.5 flex-shrink-0">
+            <div className="flex items-center gap-1.5 pt-1.5 border-t border-orange-200/70">
               <button
                 type="button"
                 disabled={Boolean(busyStage)}
                 onClick={() => handleVerifyFinal('verified')}
-                className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className="flex-1 sm:flex-none justify-center px-2.5 py-1.5 sm:py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{busyStage === 'final-verified' ? 'Verifying...' : 'Verify Final Fee'}</span>
+                <CheckCircle2 className="w-3 h-3" />
+                <span>{busyStage === 'final-verified' ? 'Verifying...' : 'Verify'}</span>
               </button>
               <button
                 type="button"
                 disabled={Boolean(busyStage)}
                 onClick={() => handleVerifyFinal('rejected')}
-                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 disabled:opacity-50 text-red-600 border border-red-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                className="flex-1 sm:flex-none justify-center px-2.5 py-1.5 sm:py-1 rounded-lg bg-white hover:bg-red-50 disabled:opacity-50 text-red-600 border border-red-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
               >
-                <XCircle className="w-3.5 h-3.5" />
+                <XCircle className="w-3 h-3" />
                 <span>Reject</span>
               </button>
             </div>

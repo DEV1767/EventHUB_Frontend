@@ -13,6 +13,7 @@ import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import TeamPostRegistrationActions from './TeamPostRegistrationActions';
 import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import PaginationControls from './PaginationControls';
+import IdCardPreviewModal from './IdCardPreviewModal';
 import { teamMatchesSearch } from '../../utils/teamFilters';
 import { EventCardSkeleton, ToastAlert } from '../global/EventHubLoader';
 import { ThemeMenuItem } from '../global/ThemeToggleButton';
@@ -71,7 +72,8 @@ import {
   Trash2,
   Copy,
   Mail,
-  Settings
+  Settings,
+  IdCard,
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture, uploadIdCard, updateNoticeStateApi } from '../../api/auth';
 import { prepareConstrainedImage } from '../../utils/imageCompressor';
@@ -287,6 +289,7 @@ export default function StudentDashboard({
 
   // Copied registration ID indicator
   const [copiedRegId, setCopiedRegId] = useState(null);
+  const [previewIdCard, setPreviewIdCard] = useState(null);
 
   // Floating RAG Chatbot state (Bottom-Right Floating Popover)
   const [ragChatOpen, setRagChatOpen] = useState(false);
@@ -1274,18 +1277,18 @@ export default function StudentDashboard({
       updated[id] = true;
     });
     setReadNotices(updated);
-    updateNoticeStateApi({ readIds: ids }).catch(() => {});
+    updateNoticeStateApi({ readIds: ids }).catch(() => { });
   };
 
   const handleToggleNoticeRead = (id) => {
     const nextIsRead = !readNotices[id];
     setReadNotices((prev) => ({ ...prev, [id]: nextIsRead }));
-    updateNoticeStateApi(nextIsRead ? { readIds: [id] } : { unreadIds: [id] }).catch(() => {});
+    updateNoticeStateApi(nextIsRead ? { readIds: [id] } : { unreadIds: [id] }).catch(() => { });
   };
 
   const handleDeleteNotice = (id) => {
     setDeletedNotices((prev) => ({ ...prev, [id]: true }));
-    updateNoticeStateApi({ dismissedIds: [id] }).catch(() => {});
+    updateNoticeStateApi({ dismissedIds: [id] }).catch(() => { });
   };
 
   const handleClearAllNotices = () => {
@@ -1296,7 +1299,7 @@ export default function StudentDashboard({
       updated[id] = true;
     });
     setDeletedNotices(updated);
-    updateNoticeStateApi({ dismissedIds: ids }).catch(() => {});
+    updateNoticeStateApi({ dismissedIds: ids }).catch(() => { });
   };
 
   const handleStudentTeamUpdated = (updatedTeam) => {
@@ -1326,7 +1329,16 @@ export default function StudentDashboard({
     try {
       const res = await resendTeamHallPassApi(tid);
       const sentTo = res?.data?.sentTo || 'team leader email';
-      setUpdateFeedback(`Hall Pass resent to ${sentTo} for "${cTeam.teamName || cTeam.name || 'team'}".`);
+      const nextCount = res?.data?.resendCount ?? (Number(cTeam?.hallPassResendCount || 0) + 1);
+      const limit = res?.data?.resendLimit ?? 3;
+      setCoordTeams((prev) =>
+        prev.map((t) =>
+          String(t._id || t.id) === String(tid)
+            ? { ...t, hallPassResendCount: nextCount, hallPassResendLimit: limit }
+            : t
+        )
+      );
+      setUpdateFeedback(`Hall Pass resent to ${sentTo} (${nextCount}/${limit}) for "${cTeam.teamName || cTeam.name || 'team'}".`);
     } catch (err) {
       setUpdateFeedback(err?.message || 'Failed to resend Hall Pass email.');
     } finally {
@@ -1404,16 +1416,10 @@ export default function StudentDashboard({
           {/* Navigation Groups */}
           <div className="mt-5 flex-1 space-y-5">
             <div>
-              <nav className="space-y-2">
+              <nav className="space-y-1.5">
                 {[
                   { id: 'explore', label: 'Home', icon: Home },
                   { id: 'overview', label: 'Overview', icon: LayoutGrid },
-                  ...(isStudentCoordinator ? [
-                    { id: 'coordinator', label: 'Coordinator Desk', icon: Receipt },
-                    { id: 'scan', label: 'Gate Scanner', icon: QrCode, badge: 'Gate' }
-                  ] : []),
-                  { id: 'profile', label: 'Profile', icon: User },
-                  { id: 'settings', label: 'Settings', icon: Settings },
                 ].map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
@@ -1422,13 +1428,8 @@ export default function StudentDashboard({
                       key={item.id}
                       type="button"
                       onClick={() => {
-                        if (item.id === 'scan') {
-                          setQrScannerOpen(true);
-                          setMobileSidebarOpen(false);
-                        } else {
-                          setActiveTab(item.id);
-                          setMobileSidebarOpen(false);
-                        }
+                        setActiveTab(item.id);
+                        setMobileSidebarOpen(false);
                       }}
                       className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all cursor-pointer overflow-hidden ${isActive
                         ? 'bg-orange-50 text-[#FF6B00] font-bold border-l-4 border-[#FF6B00] shadow-xs'
@@ -1439,14 +1440,108 @@ export default function StudentDashboard({
                         <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-[#FF6B00] stroke-[2.4]' : 'text-slate-400 stroke-[2]'}`} />
                         <span className="text-sm font-semibold truncate block leading-none">{item.label}</span>
                       </div>
-                      {item.badge && (
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold flex-shrink-0 ml-1.5 whitespace-nowrap ${isActive
-                          ? 'bg-orange-100 text-[#FF6B00]'
-                          : 'bg-slate-100 text-slate-600'
-                          }`}>
-                          {item.badge}
-                        </span>
-                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {isStudentCoordinator && (() => {
+              const pendingPayCount = coordTeams.filter(
+                (t) => t.paymentStatus === 'pending' || t.finalPayment?.status === 'pending'
+              ).length;
+              const coordItems = [
+                { id: 'coord-claims', subTab: 'claims', label: 'Expense Claims', icon: Receipt },
+                {
+                  id: 'coord-payments',
+                  subTab: 'payments',
+                  label: 'Teams & Payments',
+                  icon: CheckCircle2,
+                  badge: pendingPayCount > 0 ? String(pendingPayCount) : '',
+                },
+                ...(isCoordPptRequired && coordCanReviewPpt
+                  ? [{ id: 'coord-ppt', subTab: 'ppt', label: 'PPT Review', icon: FileCheck2 }]
+                  : []),
+                { id: 'scan', label: 'Gate Scanner', icon: QrCode, badge: 'Gate' },
+              ];
+              return (
+                <div>
+                  <p className="px-3 mb-2 text-[10px] font-mono font-bold uppercase tracking-widest text-slate-400">
+                    Coordinator
+                  </p>
+                  <nav className="space-y-1.5">
+                    {coordItems.map((item) => {
+                      const Icon = item.icon;
+                      const isActive =
+                        item.subTab && activeTab === 'coordinator' && coordSubTab === item.subTab;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            if (item.id === 'scan') {
+                              setQrScannerOpen(true);
+                            } else {
+                              setActiveTab('coordinator');
+                              setCoordSubTab(item.subTab);
+                            }
+                            setMobileSidebarOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all cursor-pointer overflow-hidden ${isActive
+                            ? 'bg-orange-50 text-[#FF6B00] font-bold border-l-4 border-[#FF6B00] shadow-xs'
+                            : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100 font-semibold'
+                            }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
+                            <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-[#FF6B00] stroke-[2.4]' : 'text-slate-400 stroke-[2]'}`} />
+                            <span className="text-sm font-semibold truncate block leading-none">{item.label}</span>
+                          </div>
+                          {item.badge && (
+                            <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold flex-shrink-0 ml-1.5 whitespace-nowrap ${item.id === 'coord-payments'
+                              ? 'bg-[#FF6B00] text-white'
+                              : isActive
+                                ? 'bg-orange-100 text-[#FF6B00]'
+                                : 'bg-slate-100 text-slate-600'
+                              }`}>
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </nav>
+                </div>
+              );
+            })()}
+
+            <div>
+              <p className="px-3 mb-2 text-[10px] font-mono font-bold uppercase tracking-widest text-slate-400">
+                Account
+              </p>
+              <nav className="space-y-1.5">
+                {[
+                  { id: 'profile', label: 'Profile', icon: User },
+                  { id: 'settings', label: 'Settings', icon: Settings },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMobileSidebarOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl transition-all cursor-pointer overflow-hidden ${isActive
+                        ? 'bg-orange-50 text-[#FF6B00] font-bold border-l-4 border-[#FF6B00] shadow-xs'
+                        : 'text-slate-700 hover:text-slate-950 hover:bg-slate-100 font-semibold'
+                        }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1 overflow-hidden">
+                        <Icon className={`w-5 h-5 flex-shrink-0 ${isActive ? 'text-[#FF6B00] stroke-[2.4]' : 'text-slate-400 stroke-[2]'}`} />
+                        <span className="text-sm font-semibold truncate block leading-none">{item.label}</span>
+                      </div>
                     </button>
                   );
                 })}
@@ -1697,70 +1792,70 @@ export default function StudentDashboard({
 
               {profileMenuOpen && (
                 <div className="absolute right-0 mt-2 w-60 rounded-xl p-2 border border-slate-200 shadow-xl z-50 bg-white text-slate-800 animate-view-fade">
-                    <div className="px-2.5 py-2 border-b border-slate-200 flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-full overflow-hidden bg-black text-white font-mono text-xs font-bold flex items-center justify-center border border-orange-200 flex-shrink-0">
-                          <img
-                            src={student.avatar || '/default-avatar.png'}
-                            alt={student.name}
-                            className="w-full h-full object-cover"
-                            onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src = '/default-avatar.png';
-                            }}
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-semibold text-slate-900 truncate">{student.name}</p>
-                          {student.usn && <p className="text-[11px] font-mono text-slate-500 mt-0.5">{student.usn}</p>}
-                          <p className="text-[10px] text-slate-500 truncate mt-0.5">{student.department}</p>
-                        </div>
+                  <div className="px-2.5 py-2 border-b border-slate-200 flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-full overflow-hidden bg-black text-white font-mono text-xs font-bold flex items-center justify-center border border-orange-200 flex-shrink-0">
+                        <img
+                          src={student.avatar || '/default-avatar.png'}
+                          alt={student.name}
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/default-avatar.png';
+                          }}
+                        />
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setProfileMenuOpen(false)}
-                        className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer flex-shrink-0"
-                        title="Close menu"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-900 truncate">{student.name}</p>
+                        {student.usn && <p className="text-[11px] font-mono text-slate-500 mt-0.5">{student.usn}</p>}
+                        <p className="text-[10px] text-slate-500 truncate mt-0.5">{student.department}</p>
+                      </div>
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        setActiveTab('profile');
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded text-xs font-medium mt-1 text-slate-700 hover:bg-slate-100 flex items-center justify-between cursor-pointer transition-colors"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer flex-shrink-0"
+                      title="Close menu"
                     >
-                      <span>My Profile</span>
-                      <User className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        setActiveTab('overview');
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center justify-between cursor-pointer transition-colors"
-                    >
-                      <span>My Registrations</span>
-                      <CalendarCheck className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                    <div className="my-1 border-t border-slate-100" />
-                    <ThemeMenuItem />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setProfileMenuOpen(false);
-                        onLogout?.();
-                      }}
-                      className="w-full text-left px-2.5 py-1.5 rounded text-xs font-medium text-red-500 hover:bg-red-50 flex items-center justify-between cursor-pointer transition-colors"
-                    >
-                      <span>Sign Out</span>
-                      <LogOut className="w-3.5 h-3.5" />
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      setActiveTab('profile');
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded text-xs font-medium mt-1 text-slate-700 hover:bg-slate-100 flex items-center justify-between cursor-pointer transition-colors"
+                  >
+                    <span>My Profile</span>
+                    <User className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      setActiveTab('overview');
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center justify-between cursor-pointer transition-colors"
+                  >
+                    <span>My Registrations</span>
+                    <CalendarCheck className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <ThemeMenuItem />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      onLogout?.();
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded text-xs font-medium text-red-500 hover:bg-red-50 flex items-center justify-between cursor-pointer transition-colors"
+                  >
+                    <span>Sign Out</span>
+                    <LogOut className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -1768,262 +1863,231 @@ export default function StudentDashboard({
 
         {/* WORKSPACE BODY CONTENT */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-32 sm:pb-24 max-w-7xl mx-auto w-full space-y-6">
-          {activeTab === 'overview' && (
-            <>
-              {/* INSTITUTIONAL STUDENT GREETING BAR */}
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-1">
-                <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                    Welcome back!
+          {activeTab === 'overview' && (() => {
+            const hr = new Date().getHours();
+            const greeting = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+
+            return (
+            <div className="space-y-5 sm:space-y-6 animate-view-fade">
+              {/* WARM ORANGE HORIZON WELCOME CARD */}
+              <div className="relative overflow-hidden p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-orange-200/80 bg-gradient-to-br from-[#FFF4E6] via-[#FFF9F2] to-white shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="absolute -top-20 -right-16 w-60 h-60 rounded-full bg-orange-300/20 blur-3xl pointer-events-none" />
+                <div className="relative z-10 space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/90 border border-orange-200/80 text-[10px] font-extrabold uppercase tracking-wider text-[#FF6B00]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                    <span>Student Dashboard</span>
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">
+                    {greeting}!
                   </h1>
                 </div>
 
-                <div className="flex items-center gap-2.5 flex-wrap">
-
+                <div className="relative z-10 flex items-center gap-2 sm:gap-2.5">
                   <button
                     type="button"
                     onClick={() => setActiveTab('explore')}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer active:scale-[0.98]"
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-extrabold shadow-md shadow-orange-500/25 transition-all cursor-pointer active:scale-[0.98] whitespace-nowrap"
                   >
+                    <Compass className="w-3.5 h-3.5" />
                     <span>Explore Events</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRagChatOpen(true)}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl bg-white hover:bg-orange-50 text-slate-700 hover:text-[#FF6B00] text-xs font-bold border border-slate-200 hover:border-orange-200 transition-colors cursor-pointer shadow-2xs whitespace-nowrap"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-[#FF6B00]" />
+                    <span>Ask AI</span>
                   </button>
                 </div>
               </div>
 
-              {/* 2 PRODUCTION METRIC CARDS */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                {[
-                  {
-                    title: 'Confirmed Registrations',
-                    value: String(upcomingEvents.filter((e) => e.registrationStatus === 'confirmed').length).padStart(2, '0'),
-                    status: 'QR Hall Pass sent to email',
-                    tag: 'Confirmed',
-                    tagColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-                    icon: CheckCircle2,
-                  },
-                  {
-                    title: 'Enrolled Events',
-                    value: String(teams.length || upcomingEvents.length).padStart(2, '0'),
-                    status: 'Campus commitments',
-                    tag: 'Active',
-                    tagColor: 'bg-orange-50 text-[#FF6B00] border-orange-200',
-                    icon: CalendarCheck,
-                  },
-                ].map((metric, i) => {
-                  const Icon = metric.icon;
-                  return (
-                    <div
-                      key={i}
-                      className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200/90 bg-white hover:border-slate-300 shadow-xs transition-all flex flex-col justify-between"
-                    >
-                      {/* Top Row: Title + Tag Badge */}
-                      <div className="flex items-start justify-between gap-1.5 mb-2">
-                        <span className="text-[11px] font-medium text-slate-500 leading-tight">
-                          {metric.title}
-                        </span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold whitespace-nowrap border flex-shrink-0 ${metric.tagColor}`}
-                        >
-                          {metric.tag}
-                        </span>
-                      </div>
-
-                      {/* Middle Row: Large Value + Icon */}
-                      <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                        <span className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-slate-900">
-                          {metric.value}
-                        </span>
-                        <div className="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0 bg-slate-100 text-slate-600">
-                          <Icon className="w-3.5 h-3.5" />
-                        </div>
-                      </div>
-
-                      {/* Bottom Row: Clear Status Subtitle without horizontal squishing */}
-                      <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium truncate mt-auto">
-                        {metric.status}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-
               {/* REGISTERED EVENTS & PASSES SECTION */}
-              <div className="space-y-5">
-                <div className="space-y-5">
-                  {/* Card: My Event Registrations */}
-                  <div className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-                    <div className="flex items-start sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-200">
-                      <div className="min-w-0 flex-1">
-                        <h2 className="text-sm font-bold text-slate-900 tracking-tight">
-                          My Event Registrations
-                        </h2>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Your registered events, team details, and Registration IDs
-                        </p>
-                      </div>
+              <div className="p-4 sm:p-5 rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+                <div className="flex items-start sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                      My Event Registrations
+                    </h2>
+                    <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                      Your registered events, team details, and Registration IDs
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('explore')}
+                    className="text-xs font-bold text-[#FF6B00] hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap flex-shrink-0 pt-0.5 sm:pt-0"
+                  >
+                    <span>Browse Events</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {/* All Registered Events List */}
+                <div className="space-y-3">
+                  {upcomingEvents.length === 0 ? (
+                    <div className="text-center py-10 px-4 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50 space-y-2">
+                      <CalendarCheck className="w-9 h-9 text-slate-300 mx-auto" />
+                      <p className="text-sm font-bold text-slate-700">No event registrations yet</p>
+                      <p className="text-xs text-slate-500 max-w-xs mx-auto">
+                        Register for campus events to see your QR pass status and Registration IDs here.
+                      </p>
                       <button
                         type="button"
                         onClick={() => setActiveTab('explore')}
-                        className="text-xs font-semibold text-[#FF6B00] hover:underline flex items-center gap-1 cursor-pointer whitespace-nowrap flex-shrink-0 pt-0.5 sm:pt-0"
+                        className="mt-2 px-4 py-2 rounded-xl text-xs font-bold bg-[#FF6B00] text-white hover:bg-[#EA5E00] shadow-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <span>Browse Events</span>
-                        <ArrowUpRight className="w-3 h-3" />
+                        <span>Explore Campus Events</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                  ) : (
+                    upcomingEvents.map((event) => {
+                      const linkedEvent =
+                        directoryEvents.find(
+                          (de) => String(de._id || de.id) === String(event.eventId)
+                        ) || event;
+                      const memberList = Array.isArray(event.members) ? event.members : [];
+                      const trackLabel = event.rawTeam?.track || event.rawTeam?.domain;
 
-                    {/* All Registered Events List */}
-                    <div className="space-y-3">
-                      {upcomingEvents.length === 0 ? (
-                        <div className="text-center py-8 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
-                          <p className="text-xs font-semibold text-slate-600">No event registrations yet.</p>
-                          <p className="text-[11px] text-slate-400 mt-0.5">Register for campus events from Home to see your registrations and Registration IDs here.</p>
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('explore')}
-                            className="mt-3 px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FF6B00] text-white hover:bg-[#EA5E00] shadow-2xs inline-flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <span>Go to Home</span>
-                            <ArrowUpRight className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        upcomingEvents.map((event) => {
-                          const linkedEvent =
-                            directoryEvents.find(
-                              (de) => String(de._id || de.id) === String(event.eventId)
-                            ) || event;
-                          const memberList = Array.isArray(event.members) ? event.members : [];
-                          const trackLabel = event.rawTeam?.track || event.rawTeam?.domain;
-
-                          return (
-                            <div
-                              key={event.id}
-                              className="p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50/80 hover:border-slate-300 transition-colors flex flex-col gap-3.5"
-                            >
-                              {/* Main Row: Date Badge + Details */}
+                      return (
+                        <div
+                          key={event.id}
+                          className="p-4 rounded-2xl border border-slate-200 bg-white hover:border-orange-200 shadow-2xs transition-all flex flex-col gap-3.5"
+                        >
+                          {/* Main Row: Date Tile + Details + Vertically Centered Actions */}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+                            <div className="flex-1 min-w-0 space-y-2.5 sm:space-y-1.5">
                               <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
-                                <div className="w-[52px] h-[52px] min-w-[52px] min-h-[52px] aspect-square rounded-xl bg-orange-50 border border-orange-200 flex flex-col items-center justify-center flex-shrink-0 text-center shadow-xs">
-                                  <span className="text-base font-extrabold text-slate-900 leading-none tracking-tight">
+                                <div className="w-12 h-12 min-w-[48px] sm:w-14 sm:h-14 sm:min-w-[56px] rounded-2xl bg-gradient-to-br from-[#FF6B00] to-[#EA580C] text-white flex flex-col items-center justify-center flex-shrink-0 text-center shadow-sm shadow-orange-500/25">
+                                  <span className="text-base sm:text-lg font-black leading-none tracking-tight">
                                     {event.day}
                                   </span>
-                                  <span className="text-[10px] font-bold text-[#FF6B00] tracking-wider uppercase leading-none mt-1">
+                                  <span className="text-[9.5px] sm:text-[10px] font-bold tracking-wider uppercase leading-none mt-1 text-orange-100">
                                     {event.month}
                                   </span>
                                 </div>
 
-                                <div className="flex-1 min-w-0">
-                                  <h3
-                                    onClick={() => handleOpenEventDetails(linkedEvent)}
-                                    className="text-xs sm:text-sm font-bold text-slate-900 leading-snug break-words hover:text-[#FF6B00] cursor-pointer transition-colors"
-                                    title="Click to view full event details"
-                                  >
-                                    {event.title}
-                                  </h3>
-
-                                  <div className="text-[11px] text-slate-600 mt-1 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                                    <span className="flex items-center gap-1 text-slate-700 whitespace-nowrap">
-                                      <Clock className="w-3 h-3 text-[#FF6B00] flex-shrink-0" />
-                                      <span>{event.time}</span>
-                                    </span>
-                                    <span className="hidden sm:inline text-slate-400">•</span>
-                                    <span className="flex items-center gap-1 truncate text-slate-500">
-                                      <MapPin className="w-3 h-3 text-slate-400 flex-shrink-0" />
-                                      <span className="truncate">{event.venue}</span>
+                                <div className="flex-1 min-w-0 space-y-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <h3
+                                      onClick={() => handleOpenEventDetails(linkedEvent)}
+                                      className="text-[15px] sm:text-base font-black text-slate-900 leading-snug hover:text-[#FF6B00] cursor-pointer transition-colors tracking-tight"
+                                      title="Click to view full event details"
+                                    >
+                                      {event.title}
+                                    </h3>
+                                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold whitespace-nowrap">
+                                      {event.status}
                                     </span>
                                   </div>
 
-                                  <div className="mt-2 flex items-center gap-2 flex-wrap">
-                                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold whitespace-nowrap">
-                                      {event.status}
+                                  <div className="text-[11.5px] sm:text-xs text-slate-500 flex flex-wrap items-center gap-x-3 sm:gap-x-2.5 gap-y-1">
+                                    <span className="inline-flex items-center gap-1 text-slate-700 font-medium whitespace-nowrap">
+                                      <Clock className="w-3.5 h-3.5 text-[#FF6B00] flex-shrink-0" />
+                                      <span>{event.time}</span>
                                     </span>
-                                    {event.teamName && (
-                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 whitespace-nowrap">
-                                        Team: {event.teamName}
-                                      </span>
-                                    )}
-                                    {(trackLabel || event.domainTrack) && (
-                                      <span className="text-[10px] font-medium px-2 py-0.5 rounded bg-white text-slate-600 border border-slate-200 whitespace-nowrap">
-                                        {trackLabel || event.domainTrack}
-                                      </span>
-                                    )}
+                                    <span className="hidden sm:inline text-slate-300">•</span>
+                                    <span className="inline-flex items-center gap-1 min-w-0">
+                                      <MapPin className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                                      <span className="truncate">{event.venue}</span>
+                                    </span>
                                     {memberList.length > 0 && (
-                                      <span className="text-[10px] font-mono text-slate-500 whitespace-nowrap">
-                                        {memberList.length} {memberList.length === 1 ? 'Member' : 'Members'}
-                                      </span>
-                                    )}
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        navigator.clipboard?.writeText(event.ticketId).catch(() => { });
-                                        setCopiedRegId(event.id);
-                                        setTimeout(() => setCopiedRegId(null), 2000);
-                                      }}
-                                      title="Copy Registration ID"
-                                      className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-md bg-white text-slate-900 border border-slate-300 hover:border-[#FF6B00] cursor-pointer whitespace-nowrap shadow-2xs"
-                                    >
-                                      <span className="text-[#FF6B00]">Reg ID:</span>
-                                      <span>{event.ticketId}</span>
-                                      {copiedRegId === event.id ? (
-                                        <Check className="w-3 h-3 text-emerald-600" />
-                                      ) : (
-                                        <Copy className="w-3 h-3 text-slate-400" />
-                                      )}
-                                    </button>
-                                    {isTeamEligibleForHallPass(event, linkedEvent) && (
-                                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                                        Pass Sent to Email
-                                      </span>
+                                      <>
+                                        <span className="hidden sm:inline text-slate-300">•</span>
+                                        <span className="font-semibold text-slate-600 whitespace-nowrap">
+                                          {memberList.length} {memberList.length === 1 ? 'Member' : 'Members'}
+                                        </span>
+                                      </>
                                     )}
                                   </div>
                                 </div>
                               </div>
 
-                              <TeamPostRegistrationActions
-                                team={event}
-                                eventMeta={linkedEvent}
-                                onTeamUpdated={handleStudentTeamUpdated}
-                                onNotify={(msg) => {
-                                  setUpdateFeedback(msg);
-                                  setTimeout(() => setUpdateFeedback(''), 4000);
-                                }}
-                              />
-
-                              {/* Action Buttons Row */}
-                              <div className="flex items-center gap-2 pt-2.5 border-t border-slate-200 sm:border-t-0 sm:pt-0 sm:self-end flex-wrap">
+                              {/* Pills Row: Full card width on mobile, indented beside date tile on desktop */}
+                              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap sm:pl-[70px]">
+                                {event.teamName && (
+                                  <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200 whitespace-nowrap">
+                                    Team: {event.teamName}
+                                  </span>
+                                )}
+                                {(trackLabel || event.domainTrack) && (
+                                  <span className="text-[10.5px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                                    {trackLabel || event.domainTrack}
+                                  </span>
+                                )}
                                 <button
                                   type="button"
-                                  onClick={(e) => handleShareEvent(e, linkedEvent)}
-                                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-orange-50 text-slate-700 hover:text-[#FF6B00] border border-slate-300 hover:border-orange-300 transition-colors cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
-                                  title="Share event link"
+                                  onClick={() => {
+                                    navigator.clipboard?.writeText(event.ticketId).catch(() => { });
+                                    setCopiedRegId(event.id);
+                                    setTimeout(() => setCopiedRegId(null), 2000);
+                                  }}
+                                  title="Copy Registration ID"
+                                  className="inline-flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-50 text-slate-800 border border-slate-200 hover:border-[#FF6B00] cursor-pointer whitespace-nowrap transition-colors"
                                 >
-                                  {copiedEventId === (linkedEvent._id || linkedEvent.id || event.eventId) ? (
-                                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                  <span className="text-[#FF6B00]">ID:</span>
+                                  <span>{event.ticketId}</span>
+                                  {copiedRegId === event.id ? (
+                                    <Check className="w-3 h-3 text-emerald-600" />
                                   ) : (
-                                    <Share2 className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                    <Copy className="w-3 h-3 text-slate-400" />
                                   )}
-                                  <span>Share</span>
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEventDetails(linkedEvent)}
-                                  className="flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-orange-50 text-slate-700 hover:text-[#FF6B00] border border-slate-300 hover:border-orange-300 transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
-                                  title="View full event details"
-                                >
-                                  <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                  <span>Details</span>
-                                </button>
+                                {isTeamEligibleForHallPass(event, linkedEvent) && (
+                                  <span className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                                    Pass Sent to Email
+                                  </span>
+                                )}
                               </div>
                             </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
+
+                            {/* Vertically Centered Action Buttons */}
+                            <div className="flex items-center gap-2 pt-3 border-t border-slate-100 sm:border-t-0 sm:pt-0 flex-shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => handleShareEvent(e, linkedEvent)}
+                                className="flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-bold bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-[#FF6B00] border border-slate-200 hover:border-orange-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                                title="Share event link"
+                              >
+                                {copiedEventId === (linkedEvent._id || linkedEvent.id || event.eventId) ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Share2 className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                )}
+                                <span>Share</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEventDetails(linkedEvent)}
+                                className="flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs font-bold bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                                title="View full event details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Details</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <TeamPostRegistrationActions
+                            team={event}
+                            eventMeta={linkedEvent}
+                            onTeamUpdated={handleStudentTeamUpdated}
+                            onNotify={(msg) => {
+                              setUpdateFeedback(msg);
+                              setTimeout(() => setUpdateFeedback(''), 4000);
+                            }}
+                          />
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
-            </>
-          )}
+            </div>
+            );
+          })()}
 
           {/* HOME / CAMPUS EVENTS TAB */}
           {activeTab === 'explore' && (
@@ -2658,7 +2722,11 @@ export default function StudentDashboard({
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <h1 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
-                              Coordinator Expense Desk
+                              {coordSubTab === 'payments'
+                                ? 'Teams & Payments'
+                                : coordSubTab === 'ppt'
+                                  ? 'PPT Review'
+                                  : 'Expense Claims'}
                             </h1>
                             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200 font-semibold whitespace-nowrap">
                               Coordinator
@@ -2687,101 +2755,48 @@ export default function StudentDashboard({
                           )}
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => setPurchaseRequestModalOpen(true)}
-                          className="px-4 py-2.5 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap self-start sm:self-auto flex-shrink-0"
-                        >
-                          <Plus className="w-4 h-4" />
-                          <span>Request Purchase Approval</span>
-                        </button>
-                      </div>
-
-                      {/* Dedicated Section Tabs + Utility Actions */}
-                      <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => setCoordSubTab('claims')}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${coordSubTab === 'claims'
-                              ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
-                              : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
-                              }`}
-                            title="View expense claims & buy requests"
-                          >
-                            <Receipt className="w-4 h-4" />
-                            <span>Expense Claims</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => setCoordSubTab('payments')}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${coordSubTab === 'payments'
-                              ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
-                              : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
-                              }`}
-                            title="Verify team registration & final UPI payments"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                            <span>Teams &amp; Payments ({coordTeams.filter((t) => t.paymentStatus === 'pending' || t.finalPayment?.status === 'pending').length})</span>
-                          </button>
-
-                          {isCoordPptRequired && (
-                            coordCanReviewPpt ? (
-                              <button
-                                type="button"
-                                onClick={() => setCoordSubTab('ppt')}
-                                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap ${coordSubTab === 'ppt'
-                                  ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
-                                  : 'bg-white hover:bg-orange-50 text-slate-800 border-slate-300'
-                                  }`}
-                                title="Review PPT submissions & confirm shortlist emails"
-                              >
-                                <FileCheck2 className="w-4 h-4" />
-                                <span>PPT Review</span>
-                              </button>
-                            ) : (
-                              <span
-                                className="px-3 py-2 rounded-xl bg-slate-100 text-slate-500 text-[11px] font-semibold border border-slate-200 flex items-center gap-1.5 whitespace-nowrap"
-                                title="Only the organiser in-charge can grant PPT review access"
-                              >
-                                <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
-                                <span>PPT Review: Organiser Only</span>
-                              </span>
-                            )
+                        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto sm:flex-nowrap flex-shrink-0">
+                          {coordSubTab === 'claims' && (
+                            <button
+                              type="button"
+                              onClick={() => setPurchaseRequestModalOpen(true)}
+                              className="w-full sm:w-auto justify-center px-4 py-2 rounded-xl bg-[#FF6B00] hover:bg-[#EA5E00] text-white text-xs font-semibold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            >
+                              <Plus className="w-4 h-4" />
+                              <span>Request Purchase Approval</span>
+                            </button>
                           )}
 
-                          <div className="flex items-center gap-2 sm:ml-auto flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => setQrScannerOpen(true)}
-                              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
-                              title="Open Gate Check-In & Meal Pass QR Scanner"
-                            >
-                              <QrCode className="w-4 h-4 text-[#FF6B00]" />
-                              <span>Scanner</span>
-                            </button>
+                          <button
+                            type="button"
+                            onClick={() => setQrScannerOpen(true)}
+                            className="flex-1 sm:flex-none justify-center px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs whitespace-nowrap"
+                            title="Open Gate Check-In & Meal Pass QR Scanner"
+                          >
+                            <QrCode className="w-4 h-4 text-[#FF6B00]" />
+                            <span>Scanner</span>
+                          </button>
 
-                            <button
-                              type="button"
-                              onClick={() => setShowCoordMoreTools((prev) => !prev)}
-                              className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                                showCoordMoreTools
-                                  ? 'bg-orange-50 text-[#FF6B00] border-orange-200'
-                                  : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                          <button
+                            type="button"
+                            onClick={() => setShowCoordMoreTools((prev) => !prev)}
+                            className={`flex-1 sm:flex-none justify-center px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${showCoordMoreTools
+                              ? 'bg-orange-50 text-[#FF6B00] border-orange-200'
+                              : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                               }`}
-                            >
-                              <span>More Tools</span>
-                              {showCoordMoreTools ? (
-                                <ChevronUp className="w-3.5 h-3.5" />
-                              ) : (
-                                <ChevronDown className="w-3.5 h-3.5" />
-                              )}
-                            </button>
-                          </div>
+                          >
+                            <span>More Tools</span>
+                            {showCoordMoreTools ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                          </button>
                         </div>
+                      </div>
 
-                        {showCoordMoreTools && (
+                      {showCoordMoreTools && (
+                        <div className="pt-3 border-t border-slate-100">
                           <div className="p-2.5 rounded-xl bg-slate-50/90 border border-slate-200/80 flex items-center gap-2 flex-wrap">
                             <button
                               type="button"
@@ -2818,8 +2833,8 @@ export default function StudentDashboard({
                               <span>Export Sheet (Excel / PDF)</span>
                             </button>
                           </div>
-                        )}
-                      </div>
+                        </div>
+                      )}
                     </div>
 
                     {coordSubTab === 'payments' && currentCoordEvent && (
@@ -2831,46 +2846,81 @@ export default function StudentDashboard({
                                 ? `Registered Teams & Payments (${currentCoordEvent.title})`
                                 : `Registered Teams, Payments & Hall Pass Emails (${currentCoordEvent.title})`}
                             </h2>
-                            <p className="text-[11px] text-slate-500">
-                              {currentCoordEvent?.isPassGenerationEnabled === false
-                                ? 'Verify UPI payments and inspect registered team details.'
-                                : "Verify UPI payments, inspect team details, or resend a team's QR Hall Pass directly to their email."}
-                            </p>
                           </div>
                         </div>
 
-                        {coordTeams.length > 0 && (
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                            <div className="flex items-center gap-2 flex-wrap flex-1">
-                              <div className="relative flex-1 min-w-[190px] max-w-xs">
-                                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                        {(coordTeams.length > 0 || assignedCoordinatorEvents.length > 1) && (
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-2.5">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:flex-wrap flex-1 min-w-0">
+                              {assignedCoordinatorEvents.length > 1 && (
+                                <select
+                                  value={selectedCoordEventId || (currentCoordEvent?._id || currentCoordEvent?.id || '')}
+                                  onChange={(e) => {
+                                    setSelectedCoordEventId(e.target.value);
+                                    setCoordTeamPage(1);
+                                  }}
+                                  aria-label="Filter by event"
+                                  className="w-full sm:w-auto sm:max-w-[220px] truncate px-3 py-2 sm:py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 font-semibold focus:outline-none focus:border-[#FF6B00] cursor-pointer"
+                                >
+                                  {assignedCoordinatorEvents.map((ev) => (
+                                    <option key={ev._id || ev.id} value={ev._id || ev.id}>
+                                      {ev.title}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                              <div className="relative w-full sm:flex-1 sm:min-w-[190px] sm:max-w-xs">
+                                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                                 <input
                                   type="text"
                                   value={coordTeamSearch}
                                   onChange={(e) => setCoordTeamSearch(e.target.value)}
                                   placeholder="Search team, member, USN, or reg ID..."
-                                  className="pl-8 pr-7 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00] w-full"
+                                  className="pl-8 pr-7 py-2 sm:py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-[#FF6B00] w-full"
                                 />
                                 {coordTeamSearch && (
                                   <button
                                     type="button"
                                     onClick={() => setCoordTeamSearch('')}
-                                    className="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                                     title="Clear search"
                                   >
                                     <X className="w-3.5 h-3.5" />
                                   </button>
                                 )}
                               </div>
-                              <select
-                                value={coordTeamFilter}
-                                onChange={(e) => setCoordTeamFilter(e.target.value)}
-                                className="px-3 py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 font-semibold focus:outline-none focus:border-[#FF6B00] cursor-pointer"
-                              >
-                                <option value="all">All Teams ({coordTeams.length})</option>
-                                <option value="pending">Pending Payment</option>
-                                <option value="verified">Verified Payment</option>
-                              </select>
+                              <div className="flex items-center gap-2 w-full sm:w-auto">
+                                <select
+                                  value={coordTeamFilter}
+                                  onChange={(e) => setCoordTeamFilter(e.target.value)}
+                                  className="flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-xl text-xs bg-slate-50 border border-slate-200 text-slate-800 font-semibold focus:outline-none focus:border-[#FF6B00] cursor-pointer"
+                                >
+                                  <option value="all">All Teams ({coordTeams.length})</option>
+                                  <option value="pending">Pending Payment</option>
+                                  <option value="verified">Verified Payment</option>
+                                </select>
+                                {paginatedCoordTeams.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const keys = paginatedCoordTeams.map((t, i) => String(t._id || t.id || i));
+                                      const allOpen = keys.every((k) => expandedCoordTeamIds[k]);
+                                      setExpandedCoordTeamIds((prev) => {
+                                        const next = { ...prev };
+                                        keys.forEach((k) => {
+                                          next[k] = !allOpen;
+                                        });
+                                        return next;
+                                      });
+                                    }}
+                                    className="sm:hidden px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap flex-shrink-0"
+                                  >
+                                    {paginatedCoordTeams.every((t, i) => expandedCoordTeamIds[String(t._id || t.id || i)])
+                                      ? 'Collapse'
+                                      : 'Expand All'}
+                                  </button>
+                                )}
+                              </div>
                             </div>
                             {paginatedCoordTeams.length > 0 && (
                               <button
@@ -2886,11 +2936,11 @@ export default function StudentDashboard({
                                     return next;
                                   });
                                 }}
-                                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                                className="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                               >
                                 {paginatedCoordTeams.every((t, i) => expandedCoordTeamIds[String(t._id || t.id || i)])
                                   ? 'Collapse All Details'
-                                  : 'Expand All Details'}
+                                  : 'Expand All'}
                               </button>
                             )}
                           </div>
@@ -2907,36 +2957,99 @@ export default function StudentDashboard({
                                 const cKey = String(cTeam._id || cTeam.id || idx);
                                 const isExpanded = Boolean(expandedCoordTeamIds[cKey]);
                                 const hasPendingPay = cTeam.paymentStatus === 'pending' || cTeam.finalPayment?.status === 'pending';
+                                const displayTeamName = cTeam.teamName || cTeam.name || 'Team';
+                                const teamInitials = displayTeamName.trim().slice(0, 2).toUpperCase();
+                                const regStatus = String(cTeam.registrationStatus || 'pending').toLowerCase();
+                                const memberCount = Array.isArray(cTeam.members) ? cTeam.members.length : 1;
+                                const leaderLabel =
+                                  cTeam.leaderId?.name || cTeam.members?.[0]?.name || '';
+                                const totalFeeAmount =
+                                  Number(cTeam.amountPaid || 0) +
+                                  (cTeam.finalPayment?.status && cTeam.finalPayment.status !== 'not_required'
+                                    ? Number(cTeam.finalPayment?.amount || 0)
+                                    : 0);
                                 return (
-                                  <div key={cKey} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-2.5">
-                                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                                      <div className="min-w-0">
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                          <span className="text-xs font-bold text-slate-900">{cTeam.teamName || cTeam.name}</span>
-                                          <span className="text-[10px] font-mono text-slate-500">{cTeam.registrationNumber}</span>
-                                          {hasPendingPay && (
-                                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
-                                              Action Needed
+                                  <div
+                                    key={cKey}
+                                    className={`p-3.5 sm:p-4 rounded-2xl border bg-white shadow-2xs transition-colors ${hasPendingPay
+                                      ? 'border-amber-300 hover:border-amber-400'
+                                      : 'border-slate-200 hover:border-orange-200'
+                                      }`}
+                                  >
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-50 to-orange-100/80 text-[#FF6B00] border border-orange-200 font-black text-xs flex items-center justify-center flex-shrink-0">
+                                          {teamInitials}
+                                        </div>
+                                        <div className="min-w-0">
+                                          <div className="flex items-center gap-2 flex-wrap">
+                                            <h3 className="text-[15px] sm:text-base font-black text-slate-900 tracking-tight truncate">
+                                              {displayTeamName}
+                                            </h3>
+                                            <span
+                                              className={`text-[10px] font-mono px-2 py-0.5 rounded-full border font-bold uppercase ${regStatus === 'confirmed'
+                                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                : regStatus === 'cancelled'
+                                                  ? 'bg-red-50 text-red-700 border-red-200'
+                                                  : 'bg-amber-50 text-amber-700 border-amber-200'
+                                                }`}
+                                            >
+                                              {regStatus}
                                             </span>
-                                          )}
+                                            {hasPendingPay && (
+                                              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">
+                                                Verify Payment
+                                              </span>
+                                            )}
+                                          </div>
+                                          <div className="text-[11.5px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2.5 sm:gap-x-1.5 gap-y-0.5">
+                                            {leaderLabel ? (
+                                              <>
+                                                <span className="font-semibold text-slate-700 truncate max-w-[160px] sm:max-w-none">{leaderLabel}</span>
+                                                <span className="hidden sm:inline text-slate-300">·</span>
+                                              </>
+                                            ) : null}
+                                            <span className="font-mono text-[11px] whitespace-nowrap">{cTeam.registrationNumber || 'No Reg ID'}</span>
+                                            <span className="hidden sm:inline text-slate-300">·</span>
+                                            <span className="whitespace-nowrap">{memberCount} {memberCount === 1 ? 'member' : 'members'}</span>
+                                            {totalFeeAmount > 0 && (
+                                              <>
+                                                <span className="hidden sm:inline text-slate-300">·</span>
+                                                <span className="font-semibold text-slate-700 whitespace-nowrap">₹{totalFeeAmount}</span>
+                                              </>
+                                            )}
+                                          </div>
                                         </div>
                                       </div>
-                                      <div className="flex items-center gap-2 flex-wrap">
-                                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-slate-200 font-semibold text-slate-700">
-                                          Reg: {cTeam.registrationStatus || 'pending'}
-                                        </span>
-                                        {isTeamEligibleForHallPass(cTeam, currentCoordEvent) && (
-                                          <button
-                                            type="button"
-                                            disabled={resendingPassTeamId === cKey}
-                                            onClick={() => handleResendCoordHallPass(cTeam)}
-                                            title="Resend Hall Pass QR & Registration ID to team leader's email"
-                                            className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
-                                          >
-                                            <Mail className="w-3.5 h-3.5" />
-                                            <span>{resendingPassTeamId === cKey ? 'Sending...' : 'Resend Hall Pass'}</span>
-                                          </button>
-                                        )}
+
+                                      <div className={`${isTeamEligibleForHallPass(cTeam, currentCoordEvent) ? 'grid grid-cols-2' : 'flex'} w-full sm:w-auto sm:flex items-center gap-2 pt-2.5 border-t border-slate-100 sm:pt-0 sm:border-t-0 flex-shrink-0`}>
+                                        {isTeamEligibleForHallPass(cTeam, currentCoordEvent) && (() => {
+                                          const resendCount = Number(cTeam.hallPassResendCount || 0);
+                                          const resendLimit = Number(cTeam.hallPassResendLimit || 3);
+                                          const atResendLimit = resendCount >= resendLimit;
+                                          return (
+                                            <button
+                                              type="button"
+                                              disabled={resendingPassTeamId === cKey || atResendLimit}
+                                              onClick={() => handleResendCoordHallPass(cTeam)}
+                                              title={
+                                                atResendLimit
+                                                  ? `Resend limit reached (${resendCount}/${resendLimit}). Ask an admin to increase the limit.`
+                                                  : `Resend Hall Pass QR to team leader (${resendCount}/${resendLimit} used)`
+                                              }
+                                              className="w-full sm:w-auto justify-center px-2.5 py-2 sm:py-1.5 rounded-lg bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                                            >
+                                              <Mail className="w-3.5 h-3.5" />
+                                              <span>
+                                                {resendingPassTeamId === cKey
+                                                  ? 'Sending...'
+                                                  : atResendLimit
+                                                    ? `Pass Limit (${resendCount}/${resendLimit})`
+                                                    : `Resend (${resendCount}/${resendLimit})`}
+                                              </span>
+                                            </button>
+                                          );
+                                        })()}
                                         <button
                                           type="button"
                                           onClick={() =>
@@ -2945,39 +3058,78 @@ export default function StudentDashboard({
                                               [cKey]: !prev[cKey],
                                             }))
                                           }
-                                          className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                                          className={`w-full sm:w-auto justify-center px-3 py-2 sm:py-1.5 rounded-lg text-[11px] font-bold border flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${isExpanded
+                                            ? 'bg-slate-900 text-white border-slate-900'
+                                            : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+                                            }`}
                                         >
-                                          <span>{isExpanded ? 'Hide Details' : `Team Details (${cTeam.members?.length || 1})`}</span>
+                                          <span>{isExpanded ? 'Show Less' : 'See More'}</span>
                                           {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                                         </button>
                                       </div>
                                     </div>
 
-                                    {isExpanded && Array.isArray(cTeam.members) && cTeam.members.length > 0 && (
-                                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 pt-1">
-                                        {cTeam.members.map((m, mIdx) => (
-                                          <div key={mIdx} className="p-2.5 rounded-xl border border-slate-200 bg-white">
-                                            <div className="flex items-center justify-between gap-1">
-                                              <span className="text-[11px] font-bold text-slate-900 truncate">{m.name}</span>
-                                              <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-orange-100 text-[#FF6B00] font-semibold">
-                                                {m.role?.includes('Leader') || m.role?.includes('Lead') ? 'Lead' : 'Member'}
-                                              </span>
-                                            </div>
-                                            <p className="text-[10px] font-mono text-slate-500 mt-0.5 truncate">{m.usn || m.collegeId || '—'}</p>
-                                            <p className="text-[10px] text-slate-400 truncate">{m.department || 'Campus'}</p>
+                                    {isExpanded && (
+                                      <div className="mt-3 pt-3 border-t border-slate-100 space-y-3">
+                                        {Array.isArray(cTeam.members) && cTeam.members.length > 0 && (
+                                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+                                            {cTeam.members.map((m, mIdx) => {
+                                              const isLead =
+                                                mIdx === 0 ||
+                                                Boolean(m.role?.includes('Leader') || m.role?.includes('Lead'));
+                                              const memberCardUrl =
+                                                m.idCardUrl ||
+                                                m.userId?.idCard?.url ||
+                                                (isLead ? (cTeam.leaderIdCard?.url || cTeam.leaderId?.idCard?.url) : '');
+                                              return (
+                                                <div key={mIdx} className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-1.5">
+                                                  <div>
+                                                    <div className="flex items-center justify-between gap-1">
+                                                      <span className="text-[11px] font-bold text-slate-900 truncate">{m.name}</span>
+                                                      <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-orange-100 text-[#FF6B00] font-semibold">
+                                                        {isLead ? 'Lead' : 'Member'}
+                                                      </span>
+                                                    </div>
+                                                    <p className="text-[10px] font-mono text-slate-500 mt-0.5 truncate">{m.usn || m.collegeId || '—'}</p>
+                                                  </div>
+                                                  <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-200/70">
+                                                    <p className="text-[10px] text-slate-400 truncate">{m.department || 'Campus'}</p>
+                                                    {memberCardUrl && (
+                                                      <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                          setPreviewIdCard({
+                                                            url: memberCardUrl,
+                                                            name: m.name,
+                                                            role: isLead ? 'Team Leader' : 'Member',
+                                                            usn: m.usn || m.collegeId || '',
+                                                            teamName: cTeam.teamName || cTeam.name || '',
+                                                          })
+                                                        }
+                                                        className="px-2 py-0.5 rounded-md bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors flex-shrink-0"
+                                                        title="View College ID Card"
+                                                      >
+                                                        <IdCard className="w-3 h-3" />
+                                                        <span>ID</span>
+                                                      </button>
+                                                    )}
+                                                  </div>
+                                                </div>
+                                              );
+                                            })}
                                           </div>
-                                        ))}
+                                        )}
+
+                                        <TeamPaymentVerificationControls
+                                          team={cTeam}
+                                          onTeamUpdated={handleCoordTeamUpdated}
+                                          onNotify={(msg) => {
+                                            setUpdateFeedback(msg);
+                                            setTimeout(() => setUpdateFeedback(''), 4000);
+                                          }}
+                                        />
                                       </div>
                                     )}
-
-                                    <TeamPaymentVerificationControls
-                                      team={cTeam}
-                                      onTeamUpdated={handleCoordTeamUpdated}
-                                      onNotify={(msg) => {
-                                        setUpdateFeedback(msg);
-                                        setTimeout(() => setUpdateFeedback(''), 4000);
-                                      }}
-                                    />
                                   </div>
                                 );
                               })}
@@ -3022,547 +3174,598 @@ export default function StudentDashboard({
 
                     {coordSubTab === 'claims' && (
                       <>
-                    {/* 4 KPI Cards */}
-                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-                      <div className="p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
-                        <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-semibold truncate block">Assigned Event</span>
-                        <p className="text-sm sm:text-base font-bold text-slate-900 mt-1 truncate">
-                          {currentCoordEvent?.title || 'Selected Event'}
-                        </p>
-                        <p className="text-[10px] sm:text-[11px] text-[#FF6B00] font-semibold mt-0.5 truncate">
-                          {currentCoordEvent?.category || currentCoordEvent?.department || 'Coordination'} • {currentCoordEvent?.delegatedRole || 'Event Coordinator'}
-                        </p>
-                      </div>
-
-                      <div className="p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
-                        <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-semibold truncate block">Total Claims</span>
-                        {(() => {
-                          const activeClaims = coordinatorClaims.filter(
-                            (c) => c.preApprovalStatus !== 'rejected' && c.approvalStatus !== 'rejected'
-                          );
-                          const activeTotal = activeClaims.reduce(
-                            (s, c) => s + Number(c.approvedAmount || c.requestedAmount || 0),
-                            0
-                          );
-                          const rejectedCount = coordinatorClaims.length - activeClaims.length;
-                          return (
-                            <>
-                              <p className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-1 font-mono">
-                                ₹{activeTotal.toLocaleString()}
+                        {/* 4 Accent KPI Cards */}
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                          <div className="relative overflow-hidden p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs hover:shadow-sm transition-shadow">
+                            <span className="absolute inset-x-0 top-0 h-1 bg-[#FF6B00]" />
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-bold truncate">
+                                {assignedCoordinatorEvents.length > 1
+                                  ? `Assigned Events (${assignedCoordinatorEvents.length})`
+                                  : 'Assigned Event'}
+                              </span>
+                            </div>
+                            {assignedCoordinatorEvents.length > 1 ? (
+                              <select
+                                value={selectedCoordEventId || (currentCoordEvent?._id || currentCoordEvent?.id || '')}
+                                onChange={(e) => setSelectedCoordEventId(e.target.value)}
+                                aria-label="Switch assigned event"
+                                className="w-full mt-1.5 px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:border-orange-300 text-[11px] sm:text-sm font-extrabold text-slate-900 focus:outline-none focus:border-[#FF6B00] cursor-pointer truncate"
+                              >
+                                {assignedCoordinatorEvents.map((ev) => (
+                                  <option key={ev._id || ev.id} value={ev._id || ev.id}>
+                                    {ev.title}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <p className="text-sm sm:text-base font-extrabold text-slate-900 mt-1 truncate">
+                                {currentCoordEvent?.title || 'Selected Event'}
                               </p>
-                              <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">
-                                {activeClaims.length} active{rejectedCount > 0 ? ` • ${rejectedCount} rejected` : ''}
-                              </p>
-                            </>
-                          );
-                        })()}
-                      </div>
-
-                      <div className="p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
-                        <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-semibold truncate block">Reimbursed</span>
-                        <p className="text-lg sm:text-2xl font-extrabold text-emerald-600 mt-1 font-mono">
-                          ₹{coordinatorClaims.filter(c => c.approvalStatus === 'reimbursed').reduce((s, c) => s + (c.approvedAmount || c.requestedAmount || 0), 0).toLocaleString()}
-                        </p>
-                        <p className="text-[10px] sm:text-[11px] text-emerald-700 font-medium mt-0.5 truncate">Settled with UTR ✓</p>
-                      </div>
-
-                      <div className="p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
-                        <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-semibold truncate block">Under Review</span>
-                        <p className="text-lg sm:text-2xl font-extrabold text-amber-600 mt-1 font-mono">
-                          ₹{coordinatorClaims.filter(c => c.approvalStatus === 'pending').reduce((s, c) => s + (c.requestedAmount || 0), 0).toLocaleString()}
-                        </p>
-                        <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Awaiting Convener</p>
-                      </div>
-                    </div>
-
-                    {/* Claims History Card */}
-                    {(() => {
-                      const eventTitleMap = new Map();
-                      [...assignedCoordinatorEvents, ...directoryEvents].forEach((ev) => {
-                        const eid = String(ev?._id || ev?.id || '');
-                        if (eid && (ev?.title || ev?.name)) {
-                          eventTitleMap.set(eid, ev.title || ev.name);
-                        }
-                      });
-                      const resolveClaimEventName = (c) => {
-                        if (c.eventName) return c.eventName;
-                        if (c.eventId && typeof c.eventId === 'object' && c.eventId.title) return c.eventId.title;
-                        const eid = String(c.eventId?._id || c.eventId || '');
-                        if (eid && eventTitleMap.has(eid)) return eventTitleMap.get(eid);
-                        return currentCoordEvent?.title || 'Campus Event';
-                      };
-                      const getClaimBucket = (c) => {
-                        const pre = c.requestStage === 'pre_approval';
-                        if (pre && c.preApprovalStatus === 'approved') return 'approved_to_buy';
-                        if (pre && c.preApprovalStatus === 'rejected') return 'rejected';
-                        if (pre) return 'pending';
-                        if (c.paymentStatus === 'paid' || c.approvalStatus === 'reimbursed') return 'reimbursed';
-                        if (c.approvalStatus === 'rejected') return 'rejected';
-                        return 'pending';
-                      };
-                      const normalizedQuery = coordClaimSearch.trim().toLowerCase();
-                      const filteredClaims = coordinatorClaims.filter((c) => {
-                        if (coordClaimStatusFilter !== 'all' && getClaimBucket(c) !== coordClaimStatusFilter) {
-                          return false;
-                        }
-                        if (!normalizedQuery) return true;
-                        const evName = resolveClaimEventName(c);
-                        const hay = [
-                          c.title,
-                          c.category,
-                          c.otherCategoryDetails,
-                          c.preApprovalNote,
-                          c.rejectionReason,
-                          c.preApprovalRejectionReason,
-                          c.settlementTransactionId,
-                          c.coordinatorUpiId,
-                          String(c.approvedAmount || c.requestedAmount || ''),
-                          evName,
-                        ]
-                          .filter(Boolean)
-                          .join(' ')
-                          .toLowerCase();
-                        return hay.includes(normalizedQuery);
-                      });
-                      const hasActiveFilters = Boolean(normalizedQuery) || coordClaimStatusFilter !== 'all';
-                      const claimFilterOptions = [
-                        { id: 'all', label: 'All' },
-                        { id: 'approved_to_buy', label: 'Approved to Buy' },
-                        { id: 'pending', label: 'Pending' },
-                        { id: 'reimbursed', label: 'Reimbursed' },
-                        { id: 'rejected', label: 'Rejected' },
-                      ];
-
-                      return (
-                        <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3.5">
-                          {/* Header + Count */}
-                          <div className="flex items-center justify-between gap-2">
-                            <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-                              My Expense Claims
-                            </h3>
-                            <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 whitespace-nowrap">
-                              {hasActiveFilters
-                                ? `${filteredClaims.length} of ${coordinatorClaims.length}`
-                                : `${coordinatorClaims.length} ${coordinatorClaims.length === 1 ? 'Claim' : 'Claims'}`}
-                            </span>
+                            )}
+                            <p className="text-[10px] sm:text-[11px] text-[#FF6B00] font-semibold mt-1 truncate">
+                              {currentCoordEvent?.category || currentCoordEvent?.department || 'Event'}
+                            </p>
                           </div>
 
-                          {/* Search & Status Filters */}
-                          {coordinatorClaims.length > 0 && (
-                            <div className="space-y-2.5">
-                              <div className="relative">
-                                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                                <input
-                                  type="text"
-                                  value={coordClaimSearch}
-                                  onChange={(e) => setCoordClaimSearch(e.target.value)}
-                                  placeholder="Search claims by title, event, category, or amount..."
-                                  className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00] transition-colors"
-                                />
-                                {coordClaimSearch && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setCoordClaimSearch('')}
-                                    className="p-1 rounded-md text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
-                                    title="Clear search"
-                                  >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
+                          <div className="relative overflow-hidden p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs hover:shadow-sm transition-shadow">
+                            <span className="absolute inset-x-0 top-0 h-1 bg-blue-500" />
+                            <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-bold truncate block">Total Claims</span>
+                            {(() => {
+                              const activeClaims = coordinatorClaims.filter(
+                                (c) => c.preApprovalStatus !== 'rejected' && c.approvalStatus !== 'rejected'
+                              );
+                              const activeTotal = activeClaims.reduce(
+                                (s, c) => s + Number(c.approvedAmount || c.requestedAmount || 0),
+                                0
+                              );
+                              const rejectedCount = coordinatorClaims.length - activeClaims.length;
+                              return (
+                                <>
+                                  <p className="text-lg sm:text-2xl font-black text-slate-900 mt-1 font-mono">
+                                    ₹{activeTotal.toLocaleString()}
+                                  </p>
+                                  <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">
+                                    {activeClaims.length} active{rejectedCount > 0 ? ` • ${rejectedCount} rejected` : ''}
+                                  </p>
+                                </>
+                              );
+                            })()}
+                          </div>
+
+                          <div className="relative overflow-hidden p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs hover:shadow-sm transition-shadow">
+                            <span className="absolute inset-x-0 top-0 h-1 bg-emerald-500" />
+                            <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-bold truncate block">Reimbursed</span>
+                            <p className="text-lg sm:text-2xl font-black text-emerald-600 mt-1 font-mono">
+                              ₹{coordinatorClaims.filter(c => c.approvalStatus === 'reimbursed').reduce((s, c) => s + (c.approvedAmount || c.requestedAmount || 0), 0).toLocaleString()}
+                            </p>
+                            <p className="text-[10px] sm:text-[11px] text-emerald-700 font-medium mt-0.5 truncate">Settled with UTR ✓</p>
+                          </div>
+
+                          <div className="relative overflow-hidden p-3.5 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-xs hover:shadow-sm transition-shadow">
+                            <span className="absolute inset-x-0 top-0 h-1 bg-amber-500" />
+                            <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-500 font-bold truncate block">Under Review</span>
+                            <p className="text-lg sm:text-2xl font-black text-amber-600 mt-1 font-mono">
+                              ₹{coordinatorClaims.filter(c => c.approvalStatus === 'pending').reduce((s, c) => s + (c.requestedAmount || 0), 0).toLocaleString()}
+                            </p>
+                            <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 truncate">Awaiting Organiser</p>
+                          </div>
+                        </div>
+
+                        {/* Claims History Card */}
+                        {(() => {
+                          const eventTitleMap = new Map();
+                          [...assignedCoordinatorEvents, ...directoryEvents].forEach((ev) => {
+                            const eid = String(ev?._id || ev?.id || '');
+                            if (eid && (ev?.title || ev?.name)) {
+                              eventTitleMap.set(eid, ev.title || ev.name);
+                            }
+                          });
+                          const resolveClaimEventName = (c) => {
+                            if (c.eventName) return c.eventName;
+                            if (c.eventId && typeof c.eventId === 'object' && c.eventId.title) return c.eventId.title;
+                            const eid = String(c.eventId?._id || c.eventId || '');
+                            if (eid && eventTitleMap.has(eid)) return eventTitleMap.get(eid);
+                            return currentCoordEvent?.title || 'Campus Event';
+                          };
+                          const getClaimBucket = (c) => {
+                            const pre = c.requestStage === 'pre_approval';
+                            if (pre && c.preApprovalStatus === 'approved') return 'approved_to_buy';
+                            if (pre && c.preApprovalStatus === 'rejected') return 'rejected';
+                            if (pre) return 'pending';
+                            if (c.paymentStatus === 'paid' || c.approvalStatus === 'reimbursed') return 'reimbursed';
+                            if (c.approvalStatus === 'rejected') return 'rejected';
+                            return 'pending';
+                          };
+                          const normalizedQuery = coordClaimSearch.trim().toLowerCase();
+                          const filteredClaims = coordinatorClaims.filter((c) => {
+                            if (coordClaimStatusFilter !== 'all' && getClaimBucket(c) !== coordClaimStatusFilter) {
+                              return false;
+                            }
+                            if (!normalizedQuery) return true;
+                            const evName = resolveClaimEventName(c);
+                            const hay = [
+                              c.title,
+                              c.category,
+                              c.otherCategoryDetails,
+                              c.preApprovalNote,
+                              c.rejectionReason,
+                              c.preApprovalRejectionReason,
+                              c.settlementTransactionId,
+                              c.coordinatorUpiId,
+                              String(c.approvedAmount || c.requestedAmount || ''),
+                              evName,
+                            ]
+                              .filter(Boolean)
+                              .join(' ')
+                              .toLowerCase();
+                            return hay.includes(normalizedQuery);
+                          });
+                          const hasActiveFilters = Boolean(normalizedQuery) || coordClaimStatusFilter !== 'all';
+                          const claimFilterOptions = [
+                            { id: 'all', label: 'All' },
+                            { id: 'approved_to_buy', label: 'Approved to Buy' },
+                            { id: 'pending', label: 'Pending' },
+                            { id: 'reimbursed', label: 'Reimbursed' },
+                            { id: 'rejected', label: 'Rejected' },
+                          ];
+
+                          return (
+                            <div className="p-4 sm:p-6 rounded-2xl border border-slate-200 bg-white shadow-xs space-y-3.5">
+                              {/* Header + Count */}
+                              <div className="flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+                                  My Expense Claims
+                                </h3>
+                                <span className="text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 whitespace-nowrap">
+                                  {hasActiveFilters
+                                    ? `${filteredClaims.length} of ${coordinatorClaims.length}`
+                                    : `${coordinatorClaims.length} ${coordinatorClaims.length === 1 ? 'Claim' : 'Claims'}`}
+                                </span>
                               </div>
 
-                              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                                {claimFilterOptions.map((opt) => {
-                                  const isActive = coordClaimStatusFilter === opt.id;
-                                  return (
-                                    <button
-                                      key={opt.id}
-                                      type="button"
-                                      onClick={() => setCoordClaimStatusFilter(opt.id)}
-                                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
-                                        isActive
-                                          ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
-                                          : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
-                                      }`}
-                                    >
-                                      {opt.label}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
-
-                          {coordinatorClaims.length === 0 ? (
-                            <div className="p-10 text-center rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-                              <Receipt className="w-9 h-9 text-slate-300 mx-auto" />
-                              <h4 className="text-sm font-bold text-slate-800">No expense claims filed yet</h4>
-                            </div>
-                          ) : filteredClaims.length === 0 ? (
-                            <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 space-y-2">
-                              <Search className="w-7 h-7 text-slate-300 mx-auto" />
-                              <p className="text-xs font-semibold text-slate-700">No matching claims found</p>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCoordClaimSearch('');
-                                  setCoordClaimStatusFilter('all');
-                                }}
-                                className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
-                              >
-                                Clear filters
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl bg-white overflow-hidden">
-                              {filteredClaims.map((claim) => {
-                                const isPreStage = claim.requestStage === 'pre_approval';
-                                const isPrePending = isPreStage && claim.preApprovalStatus === 'pending';
-                                const isPreApproved = isPreStage && claim.preApprovalStatus === 'approved';
-                                const isPreRejected = isPreStage && claim.preApprovalStatus === 'rejected';
-                                const isReimbursed = !isPreStage && (claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed');
-                                const isApproved = !isPreStage && !isReimbursed && claim.approvalStatus === 'approved';
-                                const isRejected = isPreRejected || claim.approvalStatus === 'rejected';
-                                const rejectReason = isPreRejected
-                                  ? (claim.preApprovalRejectionReason || claim.rejectionReason)
-                                  : claim.rejectionReason;
-                                const statusLabel = isPrePending
-                                  ? 'Awaiting Buy Approval'
-                                  : isPreApproved
-                                    ? 'Approved to Buy'
-                                    : isPreRejected
-                                      ? 'Purchase Rejected'
-                                      : isReimbursed
-                                        ? '✓ Reimbursed'
-                                        : isApproved
-                                          ? 'Approved'
-                                          : isRejected
-                                            ? 'Bill Rejected'
-                                            : 'Bill Under Review';
-                                const statusClass = isPreApproved || isReimbursed
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : isApproved
-                                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                    : isRejected
-                                      ? 'bg-red-50 text-red-700 border border-red-200'
-                                      : 'bg-amber-50 text-amber-700 border border-amber-200';
-                                const hasBill = Boolean(claim.bill?.url);
-                                const claimIdKey = String(claim._id || claim.id || '');
-                                const claimEventName = resolveClaimEventName(claim);
-                                const claimDateLabel = new Date(claim.createdAt || Date.now()).toLocaleDateString();
-                                const claimAmountLabel = `₹${(claim.approvedAmount || claim.requestedAmount || 0).toLocaleString()}`;
-                                const hasSettlementInfo = Boolean(
-                                  claim.coordinatorUpiId ||
-                                  claim.coordinatorBankDetails?.accountNumberLast4 ||
-                                  claim.settlementTransactionId
-                                );
-                                const isClaimInfoOpen = Boolean(expandedClaimIds[claimIdKey]);
-                                const isReasonOpen = Boolean(expandedClaimIds[`reason-${claimIdKey}`]);
-                                const toggleClaimInfo = () =>
-                                  setExpandedClaimIds((prev) => ({
-                                    ...prev,
-                                    [claimIdKey]: !prev[claimIdKey],
-                                  }));
-                                const toggleReason = () =>
-                                  setExpandedClaimIds((prev) => ({
-                                    ...prev,
-                                    [`reason-${claimIdKey}`]: !prev[`reason-${claimIdKey}`],
-                                  }));
-
-                                return (
-                                  <div
-                                    key={claim._id || claim.id}
-                                    className="p-3.5 sm:p-5 hover:bg-slate-50/60 transition-colors"
-                                  >
-                                    {/* Desktop & Tablet Layout (sm:flex) */}
-                                    <div className="hidden sm:flex items-center justify-between gap-4">
-                                      <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                                        <div className="w-10 h-10 rounded-xl bg-orange-100 text-[#FF6B00] flex items-center justify-center flex-shrink-0 mt-0.5">
-                                          <Receipt className="w-5 h-5" />
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                          <div className="flex items-center gap-2 flex-wrap">
-                                            <h4 className="text-sm font-bold text-slate-900">{claim.title}</h4>
-                                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold whitespace-nowrap">
-                                              {claim.category}
-                                            </span>
-                                            {isPreStage && (
-                                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-bold whitespace-nowrap">
-                                                BUY REQUEST
-                                              </span>
-                                            )}
-                                            <span
-                                              className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase whitespace-nowrap ${statusClass}`}
-                                            >
-                                              {statusLabel}
-                                            </span>
-                                          </div>
-                                          <p className="text-xs text-slate-500 mt-1 font-mono">
-                                            {claimEventName} • {isPreStage ? 'Requested on' : 'Filed on'} {claimDateLabel}
-                                          </p>
-                                          {isPreStage && claim.preApprovalNote && (
-                                            <p className="text-[11px] text-slate-600 mt-0.5 italic">
-                                              Note: {claim.preApprovalNote}
-                                            </p>
-                                          )}
-                                          {hasSettlementInfo && (
-                                            <div className="mt-1 space-y-1">
-                                              <button
-                                                type="button"
-                                                onClick={toggleClaimInfo}
-                                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors cursor-pointer"
-                                              >
-                                                <Eye className="w-3 h-3" />
-                                                <span>{isClaimInfoOpen ? 'Hide Payout Info' : 'View Payout Info'}</span>
-                                              </button>
-                                              {isClaimInfoOpen && (
-                                                <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono space-y-0.5 max-w-md">
-                                                  {claim.coordinatorUpiId && (
-                                                    <div className="flex items-center justify-between gap-3">
-                                                      <span className="text-slate-500">UPI ID:</span>
-                                                      <span className="text-[#FF6B00] font-semibold">{claim.coordinatorUpiId}</span>
-                                                    </div>
-                                                  )}
-                                                  {claim.coordinatorBankDetails?.accountNumberLast4 && (
-                                                    <div className="flex items-center justify-between gap-3">
-                                                      <span className="text-slate-500">Bank A/C:</span>
-                                                      <span className="text-slate-800 font-semibold">
-                                                        ••••{claim.coordinatorBankDetails.accountNumberLast4}
-                                                        {claim.coordinatorBankDetails.ifscCode ? ` (${claim.coordinatorBankDetails.ifscCode})` : ''}
-                                                      </span>
-                                                    </div>
-                                                  )}
-                                                  {isReimbursed && claim.settlementTransactionId && (
-                                                    <div className="flex items-center justify-between gap-3">
-                                                      <span className="text-emerald-600">Bank UTR:</span>
-                                                      <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
-                                                    </div>
-                                                  )}
-                                                </div>
-                                              )}
-                                            </div>
-                                          )}
-                                          {isRejected && rejectReason && (
-                                            <div className="mt-1.5 space-y-1.5">
-                                              <button
-                                                type="button"
-                                                onClick={toggleReason}
-                                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors cursor-pointer"
-                                              >
-                                                <span>{isReasonOpen ? 'Hide Reason' : 'View Reason'}</span>
-                                                {isReasonOpen ? (
-                                                  <ChevronUp className="w-3 h-3" />
-                                                ) : (
-                                                  <ChevronDown className="w-3 h-3" />
-                                                )}
-                                              </button>
-                                              {isReasonOpen && (
-                                                <div className="px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 max-w-xl">
-                                                  <strong>Rejection Reason:</strong> {rejectReason}
-                                                </div>
-                                              )}
-                                            </div>
-                                          )}
-                                        </div>
-                                      </div>
-
-                                      <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                                        <div className="text-right">
-                                          <p className="text-lg font-extrabold text-slate-900 font-mono leading-none">
-                                            {claimAmountLabel}
-                                          </p>
-                                          {isReimbursed && claim.settlementTransactionId && (
-                                            <p className="text-[9.5px] font-mono text-emerald-600 mt-1">
-                                              UTR: {claim.settlementTransactionId}
-                                            </p>
-                                          )}
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5">
-                                          {isPreApproved && (
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                setUploadingBillForRequest(claim);
-                                                setFileClaimModalOpen(true);
-                                              }}
-                                              className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
-                                            >
-                                              <Plus className="w-3.5 h-3.5" />
-                                              <span>Upload Bill</span>
-                                            </button>
-                                          )}
-
-                                          {hasBill && (
-                                            <button
-                                              type="button"
-                                              onClick={() => setInspectingClaim(claim)}
-                                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer shadow-2xs flex items-center gap-1 whitespace-nowrap"
-                                              title="Inspect attached receipt"
-                                            >
-                                              <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                              <span>Receipt</span>
-                                            </button>
-                                          )}
-
-                                          {isRejected && (
-                                            <button
-                                              type="button"
-                                              disabled={deletingClaimId === claimIdKey}
-                                              onClick={() => handleDeleteRejectedClaim(claim)}
-                                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-200 hover:border-red-200 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
-                                              title="Permanently delete rejected claim"
-                                            >
-                                              <Trash2 className="w-3.5 h-3.5" />
-                                              <span>{deletingClaimId === claimIdKey ? 'Deleting...' : 'Delete'}</span>
-                                            </button>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    {/* Mobile Phone Layout (block sm:hidden) — clean & compact */}
-                                    <div className="block sm:hidden space-y-2">
-                                      {/* Top row: tags + amount */}
-                                      <div className="flex items-center justify-between gap-2">
-                                        <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold whitespace-nowrap">
-                                            {claim.category}
-                                          </span>
-                                          <span
-                                            className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase whitespace-nowrap ${statusClass}`}
-                                          >
-                                            {statusLabel}
-                                          </span>
-                                        </div>
-                                        <span className="text-[15px] font-extrabold text-slate-900 font-mono flex-shrink-0">
-                                          {claimAmountLabel}
-                                        </span>
-                                      </div>
-
-                                      {/* Full-width title (never collides with date) */}
-                                      <h4 className="text-[13.5px] font-bold text-slate-900 leading-snug break-words">
-                                        {claim.title}
-                                      </h4>
-
-                                      {/* Compact inline meta line */}
-                                      <p className="text-[11px] text-slate-500 font-mono truncate">
-                                        {claimEventName} • {claimDateLabel}
-                                      </p>
-
-                                      {/* Rejection reason dropdown drawer */}
-                                      {isRejected && rejectReason && isReasonOpen && (
-                                        <div className="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200/80 text-[11px] text-red-700 leading-snug">
-                                          <span className="font-bold">Rejection Reason:</span> {rejectReason}
-                                        </div>
-                                      )}
-
-                                      {/* Expanded payout info drawer */}
-                                      {hasSettlementInfo && isClaimInfoOpen && (
-                                        <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] font-mono space-y-1">
-                                          {claim.coordinatorUpiId && (
-                                            <div className="flex items-center justify-between gap-2">
-                                              <span className="text-slate-500">UPI:</span>
-                                              <span className="text-[#FF6B00] font-semibold truncate">{claim.coordinatorUpiId}</span>
-                                            </div>
-                                          )}
-                                          {claim.coordinatorBankDetails?.accountNumberLast4 && (
-                                            <div className="flex items-center justify-between gap-2">
-                                              <span className="text-slate-500">A/C:</span>
-                                              <span className="text-slate-800 font-semibold">
-                                                ••••{claim.coordinatorBankDetails.accountNumberLast4}
-                                                {claim.coordinatorBankDetails.ifscCode ? ` (${claim.coordinatorBankDetails.ifscCode})` : ''}
-                                              </span>
-                                            </div>
-                                          )}
-                                          {isReimbursed && claim.settlementTransactionId && (
-                                            <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
-                                              <span className="text-emerald-600 font-medium">UTR:</span>
-                                              <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
-                                            </div>
-                                          )}
-                                        </div>
-                                      )}
-
-                                      {/* Compact action bar */}
-                                      {(hasSettlementInfo || (isRejected && rejectReason) || isPreApproved || hasBill || isRejected) && (
-                                        <div className="flex items-center justify-between gap-2 pt-1.5">
-                                          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
-                                            {isRejected && rejectReason && (
-                                              <button
-                                                type="button"
-                                                onClick={toggleReason}
-                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors cursor-pointer whitespace-nowrap"
-                                              >
-                                                <span>{isReasonOpen ? 'Hide Reason' : 'View Reason'}</span>
-                                                {isReasonOpen ? (
-                                                  <ChevronUp className="w-3 h-3" />
-                                                ) : (
-                                                  <ChevronDown className="w-3 h-3" />
-                                                )}
-                                              </button>
-                                            )}
-                                            {hasSettlementInfo && (
-                                              <button
-                                                type="button"
-                                                onClick={toggleClaimInfo}
-                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer whitespace-nowrap"
-                                              >
-                                                <Eye className="w-3 h-3 text-[#FF6B00]" />
-                                                <span>{isClaimInfoOpen ? 'Hide Payout' : 'Payout Info'}</span>
-                                              </button>
-                                            )}
-                                          </div>
-
-                                          <div className="flex items-center gap-1.5 flex-shrink-0">
-                                            {isPreApproved && (
-                                              <button
-                                                type="button"
-                                                onClick={() => {
-                                                  setUploadingBillForRequest(claim);
-                                                  setFileClaimModalOpen(true);
-                                                }}
-                                                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap shadow-xs"
-                                              >
-                                                <Plus className="w-3.5 h-3.5" />
-                                                <span>Upload Bill</span>
-                                              </button>
-                                            )}
-
-                                            {hasBill && (
-                                              <button
-                                                type="button"
-                                                onClick={() => setInspectingClaim(claim)}
-                                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
-                                              >
-                                                <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
-                                                <span>Receipt</span>
-                                              </button>
-                                            )}
-
-                                            {isRejected && (
-                                              <button
-                                                type="button"
-                                                disabled={deletingClaimId === claimIdKey}
-                                                onClick={() => handleDeleteRejectedClaim(claim)}
-                                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-red-50 text-red-600 border border-red-200/90 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
-                                              >
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                                <span>{deletingClaimId === claimIdKey ? 'Deleting...' : 'Delete'}</span>
-                                              </button>
-                                            )}
-                                          </div>
-                                        </div>
+                              {/* Search, Event & Status Filters */}
+                              {(coordinatorClaims.length > 0 || assignedCoordinatorEvents.length > 1) && (
+                                <div className="space-y-2.5">
+                                  <div className="flex flex-col sm:flex-row gap-2">
+                                    {assignedCoordinatorEvents.length > 1 && (
+                                      <select
+                                        value={selectedCoordEventId || (currentCoordEvent?._id || currentCoordEvent?.id || '')}
+                                        onChange={(e) => setSelectedCoordEventId(e.target.value)}
+                                        aria-label="Filter claims by event"
+                                        className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#FF6B00] cursor-pointer sm:max-w-[220px] truncate"
+                                      >
+                                        {assignedCoordinatorEvents.map((ev) => (
+                                          <option key={ev._id || ev.id} value={ev._id || ev.id}>
+                                            {ev.title}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    )}
+                                    <div className="relative flex-1">
+                                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                      <input
+                                        type="text"
+                                        value={coordClaimSearch}
+                                        onChange={(e) => setCoordClaimSearch(e.target.value)}
+                                        placeholder="Search claims by title, event, category, or amount..."
+                                        className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#FF6B00] transition-colors"
+                                      />
+                                      {coordClaimSearch && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setCoordClaimSearch('')}
+                                          className="p-1 rounded-md text-slate-400 hover:text-slate-700 absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                                          title="Clear search"
+                                        >
+                                          <X className="w-3.5 h-3.5" />
+                                        </button>
                                       )}
                                     </div>
                                   </div>
-                                );
-                              })}
+
+                                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                                    {claimFilterOptions.map((opt) => {
+                                      const isActive = coordClaimStatusFilter === opt.id;
+                                      return (
+                                        <button
+                                          key={opt.id}
+                                          type="button"
+                                          onClick={() => setCoordClaimStatusFilter(opt.id)}
+                                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors cursor-pointer ${isActive
+                                            ? 'bg-[#FF6B00] text-white border-[#FF6B00]'
+                                            : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                                            }`}
+                                        >
+                                          {opt.label}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              {coordinatorClaims.length === 0 ? (
+                                <div className="p-10 text-center rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+                                  <Receipt className="w-9 h-9 text-slate-300 mx-auto" />
+                                  <h4 className="text-sm font-bold text-slate-800">No expense claims filed yet</h4>
+                                </div>
+                              ) : filteredClaims.length === 0 ? (
+                                <div className="p-8 text-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 space-y-2">
+                                  <Search className="w-7 h-7 text-slate-300 mx-auto" />
+                                  <p className="text-xs font-semibold text-slate-700">No matching claims found</p>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setCoordClaimSearch('');
+                                      setCoordClaimStatusFilter('all');
+                                    }}
+                                    className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                                  >
+                                    Clear filters
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="space-y-3">
+                                  {filteredClaims.map((claim) => {
+                                    const isPreStage = claim.requestStage === 'pre_approval';
+                                    const isPrePending = isPreStage && claim.preApprovalStatus === 'pending';
+                                    const isPreApproved = isPreStage && claim.preApprovalStatus === 'approved';
+                                    const isPreRejected = isPreStage && claim.preApprovalStatus === 'rejected';
+                                    const isReimbursed = !isPreStage && (claim.paymentStatus === 'paid' || claim.approvalStatus === 'reimbursed');
+                                    const isApproved = !isPreStage && !isReimbursed && claim.approvalStatus === 'approved';
+                                    const isRejected = isPreRejected || claim.approvalStatus === 'rejected';
+                                    const rejectReason = isPreRejected
+                                      ? (claim.preApprovalRejectionReason || claim.rejectionReason)
+                                      : claim.rejectionReason;
+                                    const statusLabel = isPrePending
+                                      ? 'Awaiting Buy Approval'
+                                      : isPreApproved
+                                        ? 'Approved to Buy'
+                                        : isPreRejected
+                                          ? 'Purchase Rejected'
+                                          : isReimbursed
+                                            ? '✓ Reimbursed'
+                                            : isApproved
+                                              ? 'Approved'
+                                              : isRejected
+                                                ? 'Bill Rejected'
+                                                : 'Bill Under Review';
+                                    const statusClass = isPreApproved || isReimbursed
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : isApproved
+                                        ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                                        : isRejected
+                                          ? 'bg-red-50 text-red-700 border border-red-200'
+                                          : 'bg-amber-50 text-amber-700 border border-amber-200';
+                                    const hasBill = Boolean(claim.bill?.url);
+                                    const claimIdKey = String(claim._id || claim.id || '');
+                                    const claimEventName = resolveClaimEventName(claim);
+                                    const claimDateLabel = new Date(claim.createdAt || Date.now()).toLocaleDateString();
+                                    const claimAmountLabel = `₹${(claim.approvedAmount || claim.requestedAmount || 0).toLocaleString()}`;
+                                    const hasSettlementInfo = Boolean(
+                                      claim.coordinatorUpiId ||
+                                      claim.coordinatorBankDetails?.accountNumberLast4 ||
+                                      claim.settlementTransactionId
+                                    );
+                                    const isClaimInfoOpen = Boolean(expandedClaimIds[claimIdKey]);
+                                    const isReasonOpen = Boolean(expandedClaimIds[`reason-${claimIdKey}`]);
+                                    const toggleClaimInfo = () =>
+                                      setExpandedClaimIds((prev) => ({
+                                        ...prev,
+                                        [claimIdKey]: !prev[claimIdKey],
+                                      }));
+                                    const toggleReason = () =>
+                                      setExpandedClaimIds((prev) => ({
+                                        ...prev,
+                                        [`reason-${claimIdKey}`]: !prev[`reason-${claimIdKey}`],
+                                      }));
+
+                                    return (
+                                      <div
+                                        key={claim._id || claim.id}
+                                        className={`p-3.5 sm:p-4 rounded-2xl border bg-white shadow-2xs transition-colors ${
+                                          isRejected
+                                            ? 'border-red-200 hover:border-red-300'
+                                            : isPreApproved
+                                              ? 'border-emerald-200 hover:border-emerald-300'
+                                              : 'border-slate-200 hover:border-orange-200'
+                                        }`}
+                                      >
+                                        {/* Desktop & Tablet Layout (sm:flex) */}
+                                        <div className="hidden sm:flex items-center justify-between gap-4">
+                                          <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                                            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-50 to-orange-100/80 border border-orange-200 text-[#FF6B00] flex items-center justify-center flex-shrink-0 mt-0.5">
+                                              <Receipt className="w-5 h-5" />
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                              <div className="flex items-center gap-2 flex-wrap">
+                                                <h4 className="text-[15px] font-black text-slate-900 tracking-tight">{claim.title}</h4>
+                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold whitespace-nowrap">
+                                                  {claim.category}
+                                                </span>
+                                                {isPreStage && (
+                                                  <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-bold whitespace-nowrap">
+                                                    BUY REQUEST
+                                                  </span>
+                                                )}
+                                                <span
+                                                  className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase whitespace-nowrap ${statusClass}`}
+                                                >
+                                                  {statusLabel}
+                                                </span>
+                                              </div>
+                                              <p className="text-xs text-slate-500 mt-1 font-mono">
+                                                {claimEventName} • {isPreStage ? 'Requested on' : 'Filed on'} {claimDateLabel}
+                                              </p>
+                                              {isPreStage && claim.preApprovalNote && (
+                                                <p className="text-[11px] text-slate-600 mt-0.5 italic">
+                                                  Note: {claim.preApprovalNote}
+                                                </p>
+                                              )}
+                                              {hasSettlementInfo && (
+                                                <div className="mt-1 space-y-1">
+                                                  <button
+                                                    type="button"
+                                                    onClick={toggleClaimInfo}
+                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 transition-colors cursor-pointer"
+                                                  >
+                                                    <Eye className="w-3 h-3" />
+                                                    <span>{isClaimInfoOpen ? 'Hide Payout Info' : 'View Payout Info'}</span>
+                                                  </button>
+                                                  {isClaimInfoOpen && (
+                                                    <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono space-y-0.5 max-w-md">
+                                                      {claim.coordinatorUpiId && (
+                                                        <div className="flex items-center justify-between gap-3">
+                                                          <span className="text-slate-500">UPI ID:</span>
+                                                          <span className="text-[#FF6B00] font-semibold">{claim.coordinatorUpiId}</span>
+                                                        </div>
+                                                      )}
+                                                      {claim.coordinatorBankDetails?.accountNumberLast4 && (
+                                                        <div className="flex items-center justify-between gap-3">
+                                                          <span className="text-slate-500">Bank A/C:</span>
+                                                          <span className="text-slate-800 font-semibold">
+                                                            ••••{claim.coordinatorBankDetails.accountNumberLast4}
+                                                            {claim.coordinatorBankDetails.ifscCode ? ` (${claim.coordinatorBankDetails.ifscCode})` : ''}
+                                                          </span>
+                                                        </div>
+                                                      )}
+                                                      {isReimbursed && claim.settlementTransactionId && (
+                                                        <div className="flex items-center justify-between gap-3">
+                                                          <span className="text-emerald-600">Bank UTR:</span>
+                                                          <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
+                                                        </div>
+                                                      )}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              )}
+                                              {isRejected && rejectReason && (
+                                                <div className="mt-1.5 space-y-1.5">
+                                                  <button
+                                                    type="button"
+                                                    onClick={toggleReason}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors cursor-pointer"
+                                                  >
+                                                    <span>{isReasonOpen ? 'Hide Reason' : 'View Reason'}</span>
+                                                    {isReasonOpen ? (
+                                                      <ChevronUp className="w-3 h-3" />
+                                                    ) : (
+                                                      <ChevronDown className="w-3 h-3" />
+                                                    )}
+                                                  </button>
+                                                  {isReasonOpen && (
+                                                    <div className="px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-[11px] text-red-700 max-w-xl">
+                                                      <strong>Rejection Reason:</strong> {rejectReason}
+                                                    </div>
+                                                  )}
+                                                </div>
+                                              )}
+                                            </div>
+                                          </div>
+
+                                          <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                                            <div className="text-right">
+                                              <p className="text-lg font-extrabold text-slate-900 font-mono leading-none">
+                                                {claimAmountLabel}
+                                              </p>
+                                              {isReimbursed && claim.settlementTransactionId && (
+                                                <p className="text-[9.5px] font-mono text-emerald-600 mt-1">
+                                                  UTR: {claim.settlementTransactionId}
+                                                </p>
+                                              )}
+                                            </div>
+
+                                            <div className="flex items-center gap-1.5">
+                                              {isPreApproved && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setUploadingBillForRequest(claim);
+                                                    setFileClaimModalOpen(true);
+                                                  }}
+                                                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
+                                                >
+                                                  <Plus className="w-3.5 h-3.5" />
+                                                  <span>Upload Bill</span>
+                                                </button>
+                                              )}
+
+                                              {hasBill && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setInspectingClaim(claim)}
+                                                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition-colors cursor-pointer shadow-2xs flex items-center gap-1 whitespace-nowrap"
+                                                  title="Inspect attached receipt"
+                                                >
+                                                  <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                                  <span>Receipt</span>
+                                                </button>
+                                              )}
+
+                                              {isRejected && (
+                                                <button
+                                                  type="button"
+                                                  disabled={deletingClaimId === claimIdKey}
+                                                  onClick={() => handleDeleteRejectedClaim(claim)}
+                                                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-red-50 text-slate-500 hover:text-red-600 border border-slate-200 hover:border-red-200 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
+                                                  title="Permanently delete rejected claim"
+                                                >
+                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                  <span>{deletingClaimId === claimIdKey ? 'Deleting...' : 'Delete'}</span>
+                                                </button>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        {/* Mobile Phone Layout (block sm:hidden) — clean & compact */}
+                                        <div className="block sm:hidden space-y-2">
+                                          {/* Top row: tags + amount */}
+                                          <div className="flex items-start justify-between gap-2">
+                                            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold whitespace-nowrap">
+                                                {claim.category}
+                                              </span>
+                                              {isPreStage && (
+                                                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-orange-50 text-[#FF6B00] border border-orange-200 font-bold whitespace-nowrap">
+                                                  BUY REQUEST
+                                                </span>
+                                              )}
+                                              <span
+                                                className={`inline-flex items-center text-[10px] font-mono px-2 py-0.5 rounded-full font-semibold uppercase whitespace-nowrap ${statusClass}`}
+                                              >
+                                                {statusLabel}
+                                              </span>
+                                            </div>
+                                            <span className="text-[15px] font-black text-slate-900 font-mono flex-shrink-0">
+                                              {claimAmountLabel}
+                                            </span>
+                                          </div>
+
+                                          {/* Full-width title (never collides with date) */}
+                                          <h4 className="text-[14px] font-black text-slate-900 tracking-tight leading-snug break-words">
+                                            {claim.title}
+                                          </h4>
+
+                                          {/* Compact inline meta line */}
+                                          <p className="text-[11px] text-slate-500 font-mono truncate">
+                                            {claimEventName} • {claimDateLabel}
+                                          </p>
+
+                                          {/* Rejection reason dropdown drawer */}
+                                          {isRejected && rejectReason && isReasonOpen && (
+                                            <div className="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200/80 text-[11px] text-red-700 leading-snug">
+                                              <span className="font-bold">Rejection Reason:</span> {rejectReason}
+                                            </div>
+                                          )}
+
+                                          {/* Expanded payout info drawer */}
+                                          {hasSettlementInfo && isClaimInfoOpen && (
+                                            <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px] font-mono space-y-1">
+                                              {claim.coordinatorUpiId && (
+                                                <div className="flex items-center justify-between gap-2">
+                                                  <span className="text-slate-500">UPI:</span>
+                                                  <span className="text-[#FF6B00] font-semibold truncate">{claim.coordinatorUpiId}</span>
+                                                </div>
+                                              )}
+                                              {claim.coordinatorBankDetails?.accountNumberLast4 && (
+                                                <div className="flex items-center justify-between gap-2">
+                                                  <span className="text-slate-500">A/C:</span>
+                                                  <span className="text-slate-800 font-semibold">
+                                                    ••••{claim.coordinatorBankDetails.accountNumberLast4}
+                                                    {claim.coordinatorBankDetails.ifscCode ? ` (${claim.coordinatorBankDetails.ifscCode})` : ''}
+                                                  </span>
+                                                </div>
+                                              )}
+                                              {isReimbursed && claim.settlementTransactionId && (
+                                                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
+                                                  <span className="text-emerald-600 font-medium">UTR:</span>
+                                                  <span className="text-emerald-700 font-bold">{claim.settlementTransactionId}</span>
+                                                </div>
+                                              )}
+                                            </div>
+                                          )}
+
+                                          {/* Compact action bar */}
+                                          {(hasSettlementInfo || (isRejected && rejectReason) || isPreApproved || hasBill || isRejected) && (
+                                            <div className="flex items-center justify-between gap-2 pt-1.5">
+                                              <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                                {isRejected && rejectReason && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={toggleReason}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition-colors cursor-pointer whitespace-nowrap"
+                                                  >
+                                                    <span>{isReasonOpen ? 'Hide Reason' : 'View Reason'}</span>
+                                                    {isReasonOpen ? (
+                                                      <ChevronUp className="w-3 h-3" />
+                                                    ) : (
+                                                      <ChevronDown className="w-3 h-3" />
+                                                    )}
+                                                  </button>
+                                                )}
+                                                {hasSettlementInfo && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={toggleClaimInfo}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer whitespace-nowrap"
+                                                  >
+                                                    <Eye className="w-3 h-3 text-[#FF6B00]" />
+                                                    <span>{isClaimInfoOpen ? 'Hide Payout' : 'Payout Info'}</span>
+                                                  </button>
+                                                )}
+                                              </div>
+
+                                              <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                {isPreApproved && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                      setUploadingBillForRequest(claim);
+                                                      setFileClaimModalOpen(true);
+                                                    }}
+                                                    className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#FF6B00] hover:bg-[#EA5E00] text-white transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap shadow-xs"
+                                                  >
+                                                    <Plus className="w-3.5 h-3.5" />
+                                                    <span>Upload Bill</span>
+                                                  </button>
+                                                )}
+
+                                                {hasBill && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => setInspectingClaim(claim)}
+                                                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                                                  >
+                                                    <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                                    <span>Receipt</span>
+                                                  </button>
+                                                )}
+
+                                                {isRejected && (
+                                                  <button
+                                                    type="button"
+                                                    disabled={deletingClaimId === claimIdKey}
+                                                    onClick={() => handleDeleteRejectedClaim(claim)}
+                                                    className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-red-50 text-red-600 border border-red-200/90 transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap disabled:opacity-50"
+                                                  >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                    <span>{deletingClaimId === claimIdKey ? 'Deleting...' : 'Delete'}</span>
+                                                  </button>
+                                                )}
+                                              </div>
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      );
-                    })()}
+                          );
+                        })()}
                       </>
                     )}
                   </div>
@@ -4324,6 +4527,11 @@ export default function StudentDashboard({
           setUpdateFeedback(msg);
           setTimeout(() => setUpdateFeedback(''), 3500);
         }}
+      />
+
+      <IdCardPreviewModal
+        card={previewIdCard}
+        onClose={() => setPreviewIdCard(null)}
       />
 
       <ConfirmDeleteModal

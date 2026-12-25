@@ -14,6 +14,7 @@ import OperationsAgentConsole from './OperationsAgentConsole';
 import PptShortlistReviewPanel from './PptShortlistReviewPanel';
 import TeamPaymentVerificationControls from './TeamPaymentVerificationControls';
 import PaginationControls from './PaginationControls';
+import IdCardPreviewModal from './IdCardPreviewModal';
 import { ThemeMenuItem } from '../global/ThemeToggleButton';
 import { teamMatchesSearch } from '../../utils/teamFilters';
 import {
@@ -72,6 +73,7 @@ import {
   Wallet,
   Lock,
   ClipboardList,
+  IdCard,
 } from 'lucide-react';
 import { updateUserProfile, updateProfilePicture } from '../../api/auth';
 import { fetchMyWalletApi, unlockEventTeamsWithWalletApi } from '../../api/wallet';
@@ -268,6 +270,7 @@ export default function FacultyDashboard({
   const [walletData, setWalletData] = useState({ walletBalance: 0, lockedEvents: [], transactions: [], razorpayConfigured: false });
   const [walletError, setWalletError] = useState('');
   const [walletModalOpen, setWalletModalOpen] = useState(false);
+  const [previewIdCard, setPreviewIdCard] = useState(null);
 
   const refreshWalletData = async () => {
     try {
@@ -2467,37 +2470,80 @@ export default function FacultyDashboard({
                               </p>
                             </div>
 
-                            <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
-                              <span className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                            <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto pt-2.5 border-t border-slate-100 sm:pt-0 sm:border-t-0 flex-wrap">
+                              <span className="text-[10px] font-mono px-2.5 py-1.5 sm:py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold whitespace-nowrap">
                                 {team.registrationNumber || 'REG-CONFIRMED'}
                               </span>
-                              {canSendHallPass && (
+                              {!team.detailsLocked && (team.leaderIdCard?.url || team.leaderId?.idCard?.url) && (
                                 <button
                                   type="button"
-                                  disabled={resendingPassTeamId === teamKey}
-                                  onClick={async () => {
-                                    const tid = team?._id || team?.id;
-                                    if (!tid || resendingPassTeamId) return;
-                                    setResendingPassTeamId(teamKey);
-                                    try {
-                                      const res = await resendTeamHallPassApi(tid);
-                                      setToastNotice(
-                                        `Hall Pass emailed to ${res?.data?.sentTo || 'team leader'} for "${team.teamName || team.name || 'team'}".`
-                                      );
-                                    } catch (err) {
-                                      setToastNotice(err?.message || 'Failed to resend Hall Pass email.');
-                                    } finally {
-                                      setResendingPassTeamId(null);
-                                      setTimeout(() => setToastNotice(''), 4000);
-                                    }
-                                  }}
-                                  title="Resend QR Hall Pass to team leader's email"
-                                  className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                                  onClick={() =>
+                                    setPreviewIdCard({
+                                      url: team.leaderIdCard?.url || team.leaderId?.idCard?.url,
+                                      name: team.leaderId?.name || team.members?.[0]?.name || 'Team Leader',
+                                      role: 'Team Leader',
+                                      usn: team.members?.[0]?.usn || team.members?.[0]?.collegeId || '',
+                                      teamName: team.teamName || team.name || '',
+                                    })
+                                  }
+                                  title="View Team Leader College ID Card"
+                                  className="px-2.5 py-1.5 sm:py-1 rounded-lg bg-white hover:bg-orange-50 text-slate-700 hover:text-[#FF6B00] border border-slate-200 hover:border-orange-200 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                                 >
-                                  <Mail className="w-3.5 h-3.5" />
-                                  <span>{resendingPassTeamId === teamKey ? 'Sending...' : 'Resend Pass'}</span>
+                                  <IdCard className="w-3.5 h-3.5 text-[#FF6B00]" />
+                                  <span>Leader ID</span>
                                 </button>
                               )}
+                              {canSendHallPass && (() => {
+                                const resendCount = Number(team.hallPassResendCount || 0);
+                                const resendLimit = Number(team.hallPassResendLimit || 3);
+                                const atResendLimit = resendCount >= resendLimit;
+                                return (
+                                  <button
+                                    type="button"
+                                    disabled={resendingPassTeamId === teamKey || atResendLimit}
+                                    onClick={async () => {
+                                      const tid = team?._id || team?.id;
+                                      if (!tid || resendingPassTeamId) return;
+                                      setResendingPassTeamId(teamKey);
+                                      try {
+                                        const res = await resendTeamHallPassApi(tid);
+                                        const nextCount = res?.data?.resendCount ?? (resendCount + 1);
+                                        const limit = res?.data?.resendLimit ?? resendLimit;
+                                        setTeams((prev) =>
+                                          prev.map((t) =>
+                                            String(t._id || t.id) === String(tid)
+                                              ? { ...t, hallPassResendCount: nextCount, hallPassResendLimit: limit }
+                                              : t
+                                          )
+                                        );
+                                        setToastNotice(
+                                          `Hall Pass emailed to ${res?.data?.sentTo || 'team leader'} (${nextCount}/${limit}) for "${team.teamName || team.name || 'team'}".`
+                                        );
+                                      } catch (err) {
+                                        setToastNotice(err?.message || 'Failed to resend Hall Pass email.');
+                                      } finally {
+                                        setResendingPassTeamId(null);
+                                        setTimeout(() => setToastNotice(''), 4000);
+                                      }
+                                    }}
+                                    title={
+                                      atResendLimit
+                                        ? `Resend limit reached (${resendCount}/${resendLimit}). Ask an admin to increase the limit.`
+                                        : `Resend QR Hall Pass to team leader (${resendCount}/${resendLimit} used)`
+                                    }
+                                    className="px-2.5 py-1.5 sm:py-1 rounded-lg bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                                  >
+                                    <Mail className="w-3.5 h-3.5" />
+                                    <span>
+                                      {resendingPassTeamId === teamKey
+                                        ? 'Sending...'
+                                        : atResendLimit
+                                          ? `Limit (${resendCount}/${resendLimit})`
+                                          : `Resend Pass (${resendCount}/${resendLimit})`}
+                                    </span>
+                                  </button>
+                                );
+                              })()}
                               <button
                                 type="button"
                                 onClick={() =>
@@ -2506,7 +2552,7 @@ export default function FacultyDashboard({
                                     [teamKey]: !prev[teamKey],
                                   }))
                                 }
-                                className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                                className="px-2.5 py-1.5 sm:py-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                               >
                                 <span>{isExpanded ? 'Hide Details' : 'Team Details'}</span>
                                 {isExpanded ? (
@@ -2519,7 +2565,7 @@ export default function FacultyDashboard({
                                 <button
                                   type="button"
                                   onClick={() => setWalletModalOpen(true)}
-                                  className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                                  className="px-2.5 py-1.5 sm:py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-[#FF6B00] border border-orange-200 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                                 >
                                   <Lock className="w-3.5 h-3.5" />
                                   <span>Unlock</span>
@@ -2528,7 +2574,7 @@ export default function FacultyDashboard({
                                 <button
                                   type="button"
                                   onClick={() => setInspectingTeam(team)}
-                                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300 text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                  className="px-2.5 py-1.5 sm:py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border border-slate-300 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
                                 >
                                   <Eye className="w-3.5 h-3.5 text-[#FF6B00]" />
                                   <span>Inspect</span>
@@ -2568,27 +2614,55 @@ export default function FacultyDashboard({
                                 </div>
                               ) : (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                                  {team.members?.map((m, mIdx) => (
+                                  {team.members?.map((m, mIdx) => {
+                                    const isLead =
+                                      mIdx === 0 ||
+                                      Boolean(m.role?.includes('Leader') || m.role?.includes('Lead'));
+                                    const memberCardUrl =
+                                      m.idCardUrl ||
+                                      m.userId?.idCard?.url ||
+                                      (isLead ? (team.leaderIdCard?.url || team.leaderId?.idCard?.url) : '');
+                                    return (
                                     <div
                                       key={mIdx}
-                                      className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between"
+                                      className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between gap-2"
                                     >
                                       <div>
                                         <div className="flex items-center justify-between gap-1 mb-1">
                                           <span className="text-xs font-bold text-slate-900 truncate">{m.name}</span>
                                           <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-orange-100 text-[#FF6B00] font-semibold whitespace-nowrap">
-                                            {m.role?.includes('Leader') || m.role?.includes('Lead')
-                                              ? 'Lead'
-                                              : 'Member'}
+                                            {isLead ? 'Lead' : 'Member'}
                                           </span>
                                         </div>
                                         <p className="text-[10px] font-mono text-slate-500">{m.usn || m.collegeId}</p>
                                       </div>
-                                      <p className="text-[10px] text-slate-400 mt-2 truncate">
-                                        {m.department || 'AIML'} • {m.role || 'Teammate'}
-                                      </p>
+                                      <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-slate-200/70">
+                                        <p className="text-[10px] text-slate-400 truncate">
+                                          {m.department || 'Campus'} • {m.role || 'Teammate'}
+                                        </p>
+                                        {memberCardUrl && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setPreviewIdCard({
+                                                url: memberCardUrl,
+                                                name: m.name,
+                                                role: isLead ? 'Team Leader' : 'Member',
+                                                usn: m.usn || m.collegeId || '',
+                                                teamName: team.teamName || team.name || '',
+                                              })
+                                            }
+                                            className="px-2 py-0.5 rounded-md bg-orange-50 hover:bg-[#FF6B00] text-[#FF6B00] hover:text-white border border-orange-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors flex-shrink-0"
+                                            title="View College ID Card"
+                                          >
+                                            <IdCard className="w-3 h-3" />
+                                            <span>ID</span>
+                                          </button>
+                                        )}
+                                      </div>
                                     </div>
-                                  ))}
+                                    );
+                                  })}
                                 </div>
                               )}
 
@@ -4977,6 +5051,10 @@ export default function FacultyDashboard({
           setToastNotice(msg);
           setTimeout(() => setToastNotice(''), 4000);
         }}
+      />
+      <IdCardPreviewModal
+        card={previewIdCard}
+        onClose={() => setPreviewIdCard(null)}
       />
       <ConfirmDeleteModal
         isOpen={Boolean(expensePendingDelete)}
