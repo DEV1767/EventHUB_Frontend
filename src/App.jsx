@@ -287,10 +287,31 @@ export default function App() {
     if (!maintenanceState.checked || maintenanceState.active) return undefined;
     let isMounted = true;
 
+    const isTransientWakeError = (err) => {
+      const code = Number(err?.statusCode || 0);
+      if (err?.data?.code === 'MAINTENANCE') return false;
+      return !code || code === 502 || code === 503 || code === 504;
+    };
+
+    const fetchEventsWithWakeRetry = async () => {
+      const delaysMs = [2500, 4000, 6000];
+      for (let attempt = 0; attempt <= delaysMs.length; attempt++) {
+        try {
+          return await fetchAllEvents({ limit: 50 });
+        } catch (err) {
+          if (!isMounted || !isTransientWakeError(err) || attempt === delaysMs.length) {
+            throw err;
+          }
+          await new Promise((resolve) => setTimeout(resolve, delaysMs[attempt]));
+          if (!isMounted) throw err;
+        }
+      }
+    };
+
     const loadBackendData = async () => {
       setIsLoadingBackend(true);
       try {
-        const eventsRes = await fetchAllEvents({ limit: 50 });
+        const eventsRes = await fetchEventsWithWakeRetry();
         if (isMounted && eventsRes?.data?.events) {
           setEvents(eventsRes.data.events);
         }
