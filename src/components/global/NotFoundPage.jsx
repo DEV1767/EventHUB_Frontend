@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { ArrowLeft, Compass, Flashlight, LayoutDashboard } from 'lucide-react';
+import { ArrowLeft, Compass, Flashlight, LayoutDashboard, Moon, Sun } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 import './NotFoundPage.css';
 
 const TOTAL_CLUES = 4;
@@ -11,7 +12,9 @@ export default function NotFoundPage({
   isDashboardPrimary = false,
 }) {
   const rootRef = useRef(null);
+  const title404Ref = useRef(null);
   const flickerRef = useRef(null);
+  const recenterLightRef = useRef(null);
   const clueRefs = useRef([]);
   const eyesAnchorRef = useRef(null);
   const pupilLeftRef = useRef(null);
@@ -21,7 +24,9 @@ export default function NotFoundPage({
   const lightsOnRef = useRef(false);
   const toastTimerRef = useRef(null);
 
-  const [lightsOn, setLightsOn] = useState(false);
+  const { isDark, toggleTheme } = useTheme();
+  const lightsOn = !isDark;
+
   const [clueCount, setClueCount] = useState(0);
   const [discoveredIds, setDiscoveredIds] = useState(() => new Set());
   const [toastMsg, setToastMsg] = useState('');
@@ -42,11 +47,36 @@ export default function NotFoundPage({
     const prevTitle = document.title;
     document.title = '404 — Stage Lights Out | EventHub';
 
-    let targetX = window.innerWidth / 2;
-    let targetY = window.innerHeight / 2;
+    const get404Center = () => {
+      const el = title404Ref.current;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        }
+      }
+      return { x: window.innerWidth / 2, y: window.innerHeight * 0.34 };
+    };
+
+    const initialPos = get404Center();
+    let targetX = initialPos.x;
+    let targetY = initialPos.y;
     let currentX = targetX;
     let currentY = targetY;
     let rafId = null;
+
+    recenterLightRef.current = () => {
+      const pos = get404Center();
+      targetX = pos.x;
+      targetY = pos.y;
+      currentX = pos.x;
+      currentY = pos.y;
+      const root = rootRef.current;
+      if (root) {
+        root.style.setProperty('--mouse-x', `${currentX.toFixed(1)}px`);
+        root.style.setProperty('--mouse-y', `${currentY.toFixed(1)}px`);
+      }
+    };
 
     const updateCatEyes = (pointerX, pointerY) => {
       const anchor = eyesAnchorRef.current;
@@ -55,8 +85,8 @@ export default function NotFoundPage({
       if (!anchor || !pL || !pR) return;
 
       const rect = anchor.getBoundingClientRect();
-      const eyeCenterX = rect.left + 38;
-      const eyeCenterY = rect.top + 46;
+      const eyeCenterX = rect.left + rect.width * (38 / 136);
+      const eyeCenterY = rect.top + rect.height * (46 / 84);
       const angle = Math.atan2(pointerY - eyeCenterY, pointerX - eyeCenterX);
       const maxOffset = 2.1;
       const dx = Math.cos(angle) * maxOffset;
@@ -162,15 +192,15 @@ export default function NotFoundPage({
   }, [showToast]);
 
   const handleToggleLights = () => {
-    setLightsOn((prev) => {
-      const next = !prev;
-      if (next && flickerRef.current) {
-        flickerRef.current.classList.remove('is-flickering');
-        void flickerRef.current.offsetWidth;
-        flickerRef.current.classList.add('is-flickering');
-      }
-      return next;
-    });
+    const switchingToLight = isDark;
+    if (switchingToLight && flickerRef.current) {
+      flickerRef.current.classList.remove('is-flickering');
+      void flickerRef.current.offsetWidth;
+      flickerRef.current.classList.add('is-flickering');
+    } else if (!switchingToLight && recenterLightRef.current) {
+      recenterLightRef.current();
+    }
+    toggleTheme();
   };
 
   const handleGoBack = () => {
@@ -203,9 +233,9 @@ export default function NotFoundPage({
           STAGE_GRID: 40PX &bull; PASS_STATUS: NOT FOUND
         </div>
 
-        {/* Dangling Stage Power Cord SVG */}
-        <div className="absolute top-0 left-[22%] sm:left-[28%] eh-cord-sway pointer-events-none">
-          <svg width="56" height="148" viewBox="0 0 56 148" fill="none" xmlns="http://www.w3.org/2000/svg">
+        {/* Dangling Stage Power Cord SVG — centered cleanly between top pills */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 eh-cord-sway pointer-events-none">
+          <svg className="w-10 h-[76px] sm:w-[56px] sm:h-[148px]" viewBox="0 0 56 148" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M28 0 C28 45, 22 74, 28 110" stroke="#52525b" strokeWidth="4" strokeLinecap="round" />
             <rect x="19" y="108" width="18" height="22" rx="4" fill="#27272a" stroke="#ff6b00" strokeWidth="1.5" />
             <circle cx="28" cy="119" r="2.2" fill="#ff8a33" />
@@ -214,37 +244,30 @@ export default function NotFoundPage({
           </svg>
         </div>
 
-        {/* Giant 404 Typography — pinned strictly above vertical center */}
-        <div
-          className="fixed inset-x-0 bottom-[50vh] pb-5 sm:pb-7 flex items-end justify-center pointer-events-none select-none"
-        >
-          <h1 className="eh-giant-404 eh-notfound-font-display font-extrabold m-0">404</h1>
-        </div>
-
         {/* CLUE 1: Top-Left Sticky Note */}
         <div
           ref={(el) => { clueRefs.current[0] = el; }}
-          className={`eh-sticky-note ${discoveredIds.has('1') ? 'discovered' : ''} absolute top-[13%] left-[3%] sm:top-[18%] sm:left-[7%] w-36 sm:w-52 p-2.5 sm:p-3.5 rounded-sm -rotate-6 bg-amber-200 text-slate-900 pointer-events-none`}
+          className={`eh-sticky-note ${discoveredIds.has('1') ? 'discovered' : ''} absolute top-[12.5%] left-[3.5%] sm:top-[18%] sm:left-[7%] w-[42vw] max-w-[152px] sm:max-w-none sm:w-52 p-2.5 sm:p-3.5 rounded-sm -rotate-3 sm:-rotate-6 bg-amber-200 text-slate-900 pointer-events-none`}
         >
-          <div className="w-10 sm:w-12 h-3 sm:h-3.5 bg-white/55 mx-auto -mt-4 sm:-mt-5 mb-1.5 sm:mb-2 rotate-2 rounded-sm" />
-          <p className="eh-notfound-font-hand text-base sm:text-2xl leading-tight font-bold">
-            Registration desk closed? Nah, wrong link...
+          <div className="w-9 sm:w-12 h-2.5 sm:h-3.5 bg-white/55 mx-auto -mt-3.5 sm:-mt-5 mb-1.5 sm:mb-2 rotate-2 rounded-sm" />
+          <p className="eh-notfound-font-hand text-[15px] sm:text-2xl leading-[1.15] font-bold">
+            Wrong link, not closed!
           </p>
-          <p className="eh-notfound-font-mono text-[9px] sm:text-[9.5px] text-slate-700 mt-1 sm:mt-1.5">— Event Coordinator</p>
+          <p className="eh-notfound-font-mono text-[8.5px] sm:text-[9.5px] text-slate-700 mt-1 sm:mt-1.5">— Coordinator</p>
         </div>
 
         {/* CLUE 2: Bottom-Left Chalk / Blueprint Scribble */}
         <div
           ref={(el) => { clueRefs.current[1] = el; }}
-          className="absolute bottom-[14%] left-[3%] sm:bottom-[21%] sm:left-[9%] rotate-2 pointer-events-none max-w-[165px] sm:max-w-none"
+          className="absolute bottom-[11%] left-[3.5%] sm:bottom-[21%] sm:left-[9%] rotate-1 sm:rotate-2 pointer-events-none max-w-[44vw] sm:max-w-none"
         >
-          <div className="eh-chalk-clue rounded-lg px-2.5 py-2 sm:px-4 sm:py-2.5">
-            <p className="eh-notfound-font-hand text-lg sm:text-3xl leading-tight font-bold">
+          <div className="eh-chalk-clue rounded-lg px-2.5 py-1.5 sm:px-4 sm:py-2.5">
+            <p className="eh-notfound-font-hand text-[15px] sm:text-3xl leading-[1.15] font-bold">
               Last seen:{' '}
-              <span className="underline decoration-wavy decoration-emerald-400">QR Pass 200 OK</span>
+              <span className="underline decoration-wavy decoration-emerald-400">QR 200 OK</span>
             </p>
-            <p className="eh-notfound-font-mono text-[8.5px] sm:text-[9.5px] opacity-80 mt-0.5">
-              GATE: MAIN_AUDI &bull; 03:14:15 UTC
+            <p className="eh-notfound-font-mono text-[7.5px] sm:text-[9.5px] opacity-80 mt-0.5 leading-tight">
+              GATE: MAIN_AUDI
             </p>
           </div>
         </div>
@@ -252,26 +275,26 @@ export default function NotFoundPage({
         {/* CLUE 3: Top-Right Sticky Note */}
         <div
           ref={(el) => { clueRefs.current[2] = el; }}
-          className={`eh-sticky-note ${discoveredIds.has('3') ? 'discovered' : ''} absolute top-[14%] right-[3%] sm:top-[22%] sm:right-[8%] w-36 sm:w-52 p-2.5 sm:p-3.5 rounded-sm rotate-3 bg-orange-200 text-slate-900 pointer-events-none`}
+          className={`eh-sticky-note ${discoveredIds.has('3') ? 'discovered' : ''} absolute top-[13%] right-[3.5%] sm:top-[22%] sm:right-[8%] w-[42vw] max-w-[152px] sm:max-w-none sm:w-52 p-2.5 sm:p-3.5 rounded-sm rotate-2 sm:rotate-3 bg-orange-200 text-slate-900 pointer-events-none`}
         >
-          <div className="w-10 sm:w-12 h-3 sm:h-3.5 bg-white/55 mx-auto -mt-4 sm:-mt-5 mb-1.5 sm:mb-2 -rotate-2 rounded-sm" />
-          <p className="eh-notfound-font-hand text-base sm:text-2xl leading-tight font-bold">
-            404: This event went for chai break ☕
+          <div className="w-9 sm:w-12 h-2.5 sm:h-3.5 bg-white/55 mx-auto -mt-3.5 sm:-mt-5 mb-1.5 sm:mb-2 -rotate-2 rounded-sm" />
+          <p className="eh-notfound-font-hand text-[15px] sm:text-2xl leading-[1.15] font-bold">
+            Gone for chai break ☕
           </p>
-          <p className="eh-notfound-font-mono text-[9px] sm:text-[9.5px] text-slate-700 mt-1 sm:mt-1.5">BRB — check Live Events</p>
+          <p className="eh-notfound-font-mono text-[8.5px] sm:text-[9.5px] text-slate-700 mt-1 sm:mt-1.5">BRB — Live Events</p>
         </div>
 
         {/* CLUE 4: Bottom-Right Sleeping Cat + Stage Note */}
         <div
           ref={(el) => { clueRefs.current[3] = el; }}
-          className="absolute bottom-[9%] right-[3%] sm:bottom-[15%] sm:right-[9%] flex flex-col items-end pointer-events-none"
+          className="absolute bottom-[10%] right-[3.5%] sm:bottom-[15%] sm:right-[9%] flex flex-col items-end pointer-events-none"
         >
-          <div className="mb-1 mr-1 sm:mr-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-emerald-200 text-slate-900 -rotate-2 shadow-sm">
-            <p className="eh-notfound-font-hand text-sm sm:text-xl font-bold leading-none">
-              Checked behind the stage banner?
+          <div className="mb-1 mr-0.5 sm:mr-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg bg-emerald-200 text-slate-900 -rotate-2 shadow-sm max-w-[42vw] sm:max-w-none">
+            <p className="eh-notfound-font-hand text-[13px] sm:text-xl font-bold leading-none whitespace-nowrap">
+              Behind the banner?
             </p>
           </div>
-          <svg width="136" height="84" viewBox="0 0 136 84" fill="none" xmlns="http://www.w3.org/2000/svg" className="drop-shadow-md">
+          <svg viewBox="0 0 136 84" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-[104px] h-[64px] sm:w-[136px] sm:h-[84px] drop-shadow-md">
             <path d="M112 66 C130 66, 132 45, 118 40 C108 36, 106 48, 114 52" stroke="#52525b" strokeWidth="8" strokeLinecap="round" />
             <ellipse cx="74" cy="58" rx="44" ry="22" fill="#3f3f46" />
             <path d="M65 37 C68 43, 68 48, 65 52" stroke="#27272a" strokeWidth="3" strokeLinecap="round" />
@@ -293,12 +316,20 @@ export default function NotFoundPage({
       <div className="eh-flashlight-overlay" />
       <div className="eh-flashlight-halo" />
 
-      {/* LAYER 2.5: Glowing Cat Eyes (Above Darkness Overlay) */}
+      {/* LAYER 2.2: Giant 404 with permanent warm stage spotlight in dark mode */}
+      <div
+        className="eh-404-wrap fixed inset-x-0 bottom-[56vh] sm:bottom-[50vh] pb-2 sm:pb-7 flex items-end justify-center pointer-events-none select-none"
+      >
+        <div className="eh-404-spotlight" aria-hidden="true" />
+        <h1 ref={title404Ref} className="eh-giant-404 eh-notfound-font-display font-extrabold m-0">404</h1>
+      </div>
+
+      {/* LAYER 2.5: Glowing Cat Eyes (Above Darkness Overlay — exact match to cat SVG size) */}
       <div
         ref={eyesAnchorRef}
-        className="fixed bottom-[9%] right-[3%] sm:bottom-[15%] sm:right-[9%] w-[136px] h-[84px] z-30 pointer-events-none"
+        className="fixed bottom-[10%] right-[3.5%] sm:bottom-[15%] sm:right-[9%] w-[104px] h-[64px] sm:w-[136px] sm:h-[84px] z-30 pointer-events-none"
       >
-        <svg width="136" height="84" viewBox="0 0 136 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 136 84" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
           <g className="eh-cat-eye-glow">
             <ellipse cx="30" cy="46" rx="4.5" ry="4.5" fill="#ff9e44" />
             <circle ref={pupilLeftRef} cx="30" cy="46" r="2.1" fill="#09090b" />
@@ -329,95 +360,80 @@ export default function NotFoundPage({
         </button>
       </div>
 
-      {/* LAYER 3: Top-Right Stage Lights Breaker Switch */}
+      {/* LAYER 3: Top-Right Small Light / Dark Toggle Icon (synced with site theme) */}
       <div className="fixed top-4 right-4 sm:top-5 sm:right-5 z-40">
         <button
           type="button"
           onClick={handleToggleLights}
-          aria-label="Toggle Stage Lights"
-          aria-pressed={lightsOn}
-          className="eh-nf-pill group flex items-center gap-2.5 sm:gap-3 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-500/60"
+          aria-label={lightsOn ? 'Switch to dark mode' : 'Switch to light mode'}
+          aria-pressed={isDark}
+          title={lightsOn ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+          className="eh-nf-pill w-9 h-9 rounded-full flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-orange-500/60 hover:scale-105 transition-transform"
         >
-          <span
-            className={`w-2.5 h-2.5 rounded-full transition-all duration-300 ${lightsOn
-              ? 'bg-emerald-500 shadow-[0_0_8px_#10b981]'
-              : 'bg-[#ff6b00] shadow-[0_0_8px_#ff6b00]'
-              }`}
-          />
-          <div className="text-left">
-            <div className="eh-notfound-font-mono text-[9.5px] uppercase tracking-wider opacity-60 leading-none">
-              Stage Breaker
-            </div>
-            <div className="eh-notfound-font-mono text-[11px] sm:text-xs font-bold tracking-wide mt-0.5">
-              {lightsOn ? 'LIGHTS: ON' : 'LIGHTS: OFF'}
-            </div>
-          </div>
-          <div
-            className={`w-9 sm:w-10 h-5 rounded-full p-0.5 transition-colors duration-300 flex items-center ${lightsOn ? 'bg-emerald-500' : 'bg-zinc-700'
-              }`}
-          >
-            <div
-              className={`w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-300 ${lightsOn ? 'translate-x-4 sm:translate-x-5' : 'translate-x-0'
-                }`}
-            />
-          </div>
+          {lightsOn ? (
+            <Moon size={16} strokeWidth={2.2} />
+          ) : (
+            <Sun size={16} strokeWidth={2.2} style={{ color: '#ff8a33' }} />
+          )}
         </button>
       </div>
 
       {/* Center Foreground Content — pinned strictly below vertical center */}
-      <main className="fixed inset-x-0 top-[51vh] z-30 flex flex-col items-center px-6 text-center pointer-events-none">
+      <main className="fixed inset-x-0 top-[46.5vh] sm:top-[51vh] z-30 flex flex-col items-center px-5 sm:px-6 text-center pointer-events-none">
         <div className="max-w-lg pointer-events-auto">
-          <h2 className="eh-nf-title eh-notfound-font-display text-xl sm:text-3xl font-extrabold tracking-tight">
+          <h2 className="eh-nf-title eh-notfound-font-display text-[19px] sm:text-3xl font-extrabold tracking-tight leading-snug">
             {lightsOn
               ? "Well, that's awkward."
-              : 'Looks like the stage lights went out on this page.'}
+              : 'Stage lights went out here.'}
           </h2>
-          <p className="eh-nf-subtitle mt-2.5 sm:mt-3 text-xs sm:text-base leading-relaxed font-medium">
+          <p className="eh-nf-subtitle mt-2 sm:mt-3 text-[12.5px] sm:text-base leading-relaxed font-medium max-w-[300px] sm:max-w-none mx-auto">
             {lightsOn
-              ? "Even with the auditorium lights on, this EventHub page isn't here."
-              : 'Move your cursor to search the venue, or flip the stage breaker.'}
+              ? "Even with the lights on, this EventHub page isn't here."
+              : 'Move to search the dark, or tap the Sun icon to turn on lights.'}
           </p>
 
-          <div className="mt-5 sm:mt-7 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-4 sm:mt-7 flex flex-nowrap items-center justify-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => onGoHome?.(isDashboardPrimary ? 'dashboard' : 'events-section')}
-              className="eh-nf-btn-primary px-6 py-3 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
+              className="eh-nf-btn-primary px-4 py-2.5 sm:px-6 sm:py-3 rounded-xl font-bold text-[13px] sm:text-base flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
             >
-              {isDashboardPrimary ? <LayoutDashboard size={17} /> : <Compass size={17} />}
+              {isDashboardPrimary ? <LayoutDashboard size={15} className="sm:w-[17px] sm:h-[17px]" /> : <Compass size={15} className="sm:w-[17px] sm:h-[17px]" />}
               <span>{primaryLabel}</span>
             </button>
 
             <button
               type="button"
               onClick={handleGoBack}
-              className="eh-nf-btn-secondary px-6 py-3 rounded-xl font-bold text-sm sm:text-base flex items-center gap-2 cursor-pointer"
+              className="eh-nf-btn-secondary px-4 py-2.5 sm:px-6 sm:py-3 rounded-xl font-bold text-[13px] sm:text-base flex items-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap"
             >
-              <ArrowLeft size={17} />
+              <ArrowLeft size={15} className="sm:w-[17px] sm:h-[17px]" />
               <span>Go Back</span>
             </button>
           </div>
         </div>
       </main>
 
-      {/* Bottom-Left Clues Discovered Counter */}
-      <div className="fixed bottom-4 left-4 sm:bottom-5 sm:left-5 z-40">
-        <div
-          ref={counterBadgeRef}
-          className="eh-nf-pill flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl eh-notfound-font-mono text-[11px] sm:text-xs transition-transform duration-200"
-        >
-          <Flashlight size={14} style={{ color: '#ff6b00' }} />
-          {clueCount >= TOTAL_CLUES ? (
-            <span>
-              All <strong>4 / 4</strong> clues found! 🎉
-            </span>
-          ) : (
-            <span>
-              Clues found: <strong>{clueCount}</strong> / {TOTAL_CLUES}
-            </span>
-          )}
+      {/* Bottom-Left Clues Discovered Counter (shown in dark flashlight mode) */}
+      {!lightsOn && (
+        <div className="fixed bottom-3.5 left-3.5 sm:bottom-5 sm:left-5 z-40">
+          <div
+            ref={counterBadgeRef}
+            className="eh-nf-pill flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-full eh-notfound-font-mono text-[10.5px] sm:text-xs transition-transform duration-200"
+          >
+            <Flashlight size={14} style={{ color: '#ff6b00' }} />
+            {clueCount >= TOTAL_CLUES ? (
+              <span>
+                All <strong>4 / 4</strong> clues found! 🎉
+              </span>
+            ) : (
+              <span>
+                Clues found: <strong>{clueCount}</strong> / {TOTAL_CLUES}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Inline Toast Notification */}
       {toastMsg && (
