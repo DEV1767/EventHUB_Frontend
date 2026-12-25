@@ -29,7 +29,7 @@ const PITCH_METRICS = [
   {
     badge: '₹0 UPFRONT',
     title: 'Free to Launch',
-    sub: 'Start at zero cost & test your luck for bonus free teams',
+    sub: 'Start at zero upfront cost — pay only on paid registrations',
     icon: Wallet,
   },
   {
@@ -120,8 +120,8 @@ export default function HostGuidePage({
   const steps = [
     {
       step: '01',
-      title: 'Launch Free & Test Your Luck',
-      desc: 'Sign up with your college email at ₹0 upfront. Test your luck on our pricing card to unlock surprise free team registrations for your event.',
+      title: 'Launch Free in Minutes',
+      desc: 'Sign up with your college email at ₹0 upfront. Pay only a simple wallet fee on paid team registrations (4% < ₹1,500 · 2% ₹1,500+).',
       icon: Building2,
     },
     {
@@ -172,8 +172,8 @@ export default function HostGuidePage({
     },
     {
       icon: Wallet,
-      title: 'Lucky Bonus Free Teams',
-      desc: 'Test your luck on the pricing card to unlock surprise free teams per event, then pay only a small wallet fee (4% < ₹1,500 · 2% ₹1,500+) beyond that.',
+      title: 'Simple Tiered Pricing',
+      desc: '₹0 upfront to publish. Pay only a small wallet fee on paid teams (4% < ₹1,500 · 2% ₹1,500+) with no fixed subscription.',
     },
   ];
 
@@ -270,7 +270,7 @@ export default function HostGuidePage({
                 onClick={() => scrollToEl('subscriptions-section')}
                 className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-3.5 rounded-full bg-[#0D1017] hover:bg-black text-white text-sm sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer"
               >
-                Test Your Luck · Pricing
+                View Pricing
               </button>
             </div>
           </div>
@@ -525,12 +525,12 @@ export default function HostGuidePage({
               </h3>
 
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
-                Test your luck for bonus free teams, collect registration fees directly through your UPI QR &amp; Share QR, delegate coordinators &amp; mentors, and let the AI assistant answer participant questions 24/7.
+                Launch with ₹0 upfront, collect registration fees directly through your UPI QR &amp; Share QR, delegate coordinators &amp; mentors, and let the AI assistant answer participant questions 24/7.
               </p>
 
               <div className="flex flex-wrap gap-2.5 pt-1 text-xs sm:text-sm text-slate-100 font-medium">
                 {[
-                  'Bonus free teams included',
+                  '₹0 upfront · 4% / 2% wallet fee',
                   'Direct UPI QR Scan & Share collections',
                   'Custom college plans available',
                 ].map((item) => (
