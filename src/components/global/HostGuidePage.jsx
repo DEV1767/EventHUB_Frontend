@@ -173,7 +173,7 @@ export default function HostGuidePage({
     {
       icon: Wallet,
       title: 'Lucky Bonus Free Teams',
-      desc: 'Test your luck on the pricing card to unlock surprise free teams per event, then pay only a small wallet fee (5% < ₹1,500 · 2.5% ₹1,500+) beyond that.',
+      desc: 'Test your luck on the pricing card to unlock surprise free teams per event, then pay only a small wallet fee (4% < ₹1,500 · 2% ₹1,500+) beyond that.',
     },
   ];
 

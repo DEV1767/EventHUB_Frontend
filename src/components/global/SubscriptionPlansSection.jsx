@@ -162,12 +162,12 @@ export default function SubscriptionPlansSection({ user = null, onSelectPlan, on
                 <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5]">
                   <div>
                     <div className="text-[11px] font-bold text-[#6B7280] uppercase">Fee &lt; ₹1,500</div>
-                    <div className="text-xl font-black text-[#FF6B00] mt-0.5">5%</div>
+                    <div className="text-xl font-black text-[#FF6B00] mt-0.5">4%</div>
                     <div className="text-[11px] text-[#4B5563]">per extra paid team</div>
                   </div>
                   <div className="border-l border-orange-200 pl-3">
                     <div className="text-[11px] font-bold text-[#6B7280] uppercase">Fee ₹1,500+</div>
-                    <div className="text-xl font-black text-[#111827] mt-0.5">2.5%</div>
+                    <div className="text-xl font-black text-[#111827] mt-0.5">2%</div>
                     <div className="text-[11px] text-[#4B5563]">lower rate for big events</div>
                   </div>
                 </div>
