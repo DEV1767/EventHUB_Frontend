@@ -125,7 +125,7 @@ export default function SubscriptionPlansSection({ onSelectPlan, onBookCustomCal
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 max-w-5xl mx-auto items-stretch">
           {/* Pay-As-You-Go Card */}
           <div className="bg-white rounded-2xl sm:rounded-3xl border-2 border-[#FF6B00] p-5 sm:p-8 flex flex-col justify-between shadow-snow-lg relative transition-all">
-            <div className="absolute -top-3 right-6 bg-[#FF6B00] text-white text-[10px] font-black uppercase tracking-wider px-3 py-0.5 rounded-full shadow-orange-glow">
+            <div className="absolute -top-3 right-4 sm:right-6 bg-[#FF6B00] text-white text-[10px] font-black uppercase tracking-wider px-3 py-0.5 rounded-full shadow-orange-glow">
               Default Hosting Plan
             </div>
 
@@ -154,16 +154,16 @@ export default function SubscriptionPlansSection({ onSelectPlan, onBookCustomCal
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5]">
-                <div>
-                  <div className="text-[11px] font-bold text-[#6B7280] uppercase">Fee &lt; ₹1,500</div>
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5]">
+                <div className="min-w-0">
+                  <div className="text-[10px] sm:text-[11px] font-bold text-[#6B7280] uppercase">Fee &lt; ₹1,500</div>
                   <div className="text-2xl font-black text-[#FF6B00] mt-0.5">4%</div>
-                  <div className="text-[11px] text-[#4B5563]">per paid team</div>
+                  <div className="text-[10.5px] sm:text-[11px] text-[#4B5563]">per paid team</div>
                 </div>
-                <div className="border-l border-orange-200 pl-3">
-                  <div className="text-[11px] font-bold text-[#6B7280] uppercase">Fee ₹1,500+</div>
+                <div className="border-l border-orange-200 pl-2.5 sm:pl-3 min-w-0">
+                  <div className="text-[10px] sm:text-[11px] font-bold text-[#6B7280] uppercase">Fee ₹1,500+</div>
                   <div className="text-2xl font-black text-[#111827] mt-0.5">2%</div>
-                  <div className="text-[11px] text-[#4B5563]">lower rate for big events</div>
+                  <div className="text-[10.5px] sm:text-[11px] text-[#4B5563] leading-snug">lower rate for big events</div>
                 </div>
               </div>
 
@@ -215,7 +215,7 @@ export default function SubscriptionPlansSection({ onSelectPlan, onBookCustomCal
                 </div>
 
                 <div className="flex items-baseline gap-2 mt-2">
-                  <span className="text-3xl sm:text-4xl font-black text-[#111827] tracking-tight">
+                  <span className="text-2xl sm:text-4xl font-black text-[#111827] tracking-tight leading-tight">
                     Campus-Wide Access
                   </span>
                 </div>
@@ -262,29 +262,45 @@ export default function SubscriptionPlansSection({ onSelectPlan, onBookCustomCal
 
         {/* 3. Live Interactive Fee Calculator */}
         <div className="max-w-5xl mx-auto bg-white rounded-2xl sm:rounded-3xl border border-orange-200/80 shadow-snow-md p-5 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF6B00]">
-                <Calculator size={14} />
-                <span>Live Fee Calculator</span>
-              </div>
-              <h3 className="text-lg sm:text-2xl font-black text-[#111827] mt-1">
-                See exactly what you keep
-              </h3>
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF6B00]">
+              <Calculator size={14} />
+              <span>Live Fee Calculator</span>
             </div>
-            <span className="inline-flex items-center self-start sm:self-auto px-3 py-1 rounded-full bg-[#FFF7ED] border border-[#FFEDD5] text-xs font-bold text-[#FF6B00]">
-              Active rate: {calc.rate}% {calc.safeFee === 0 ? '(Free event)' : calc.safeFee >= TIER_THRESHOLD ? '(₹1,500+ tier)' : '(< ₹1,500 tier)'}
-            </span>
+            <h3 className="text-lg sm:text-2xl font-black text-[#111827] mt-1">
+              See exactly what you keep
+            </h3>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
             {/* Inputs */}
             <div className="space-y-5">
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="calc-fee" className="text-xs sm:text-sm font-bold text-[#111827]">
-                    Registration Fee per Team (₹)
-                  </label>
+                <label htmlFor="calc-fee" className="block text-xs sm:text-sm font-bold text-[#111827]">
+                  Registration Fee per Team (₹)
+                </label>
+                <div className="flex items-start gap-2.5 sm:gap-3">
+                  <div className="flex-1 min-w-0 space-y-1.5 pt-2">
+                    <input
+                      type="range"
+                      min={0}
+                      max={3000}
+                      step={50}
+                      value={Math.min(3000, teamFee)}
+                      onChange={(e) => setTeamFee(Number(e.target.value))}
+                      className="w-full accent-[#FF6B00] cursor-pointer block"
+                    />
+                    <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-medium text-[#6B7280] whitespace-nowrap">
+                      <span>
+                        ₹0<span className="hidden sm:inline"> (Free)</span>
+                      </span>
+                      <span>
+                        <span className="sm:hidden">₹1.5k (2%)</span>
+                        <span className="hidden sm:inline">₹1,500 (drops to 2%)</span>
+                      </span>
+                      <span>₹3,000+</span>
+                    </div>
+                  </div>
                   <input
                     id="calc-fee"
                     type="number"
@@ -292,30 +308,38 @@ export default function SubscriptionPlansSection({ onSelectPlan, onBookCustomCal
                     max={10000}
                     value={teamFee}
                     onChange={(e) => setTeamFee(Math.max(0, Math.min(10000, Number(e.target.value) || 0)))}
-                    className="w-28 px-3 py-1.5 rounded-lg border border-orange-200 bg-[#FFF7ED]/60 text-right text-sm font-extrabold text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#FF6B00]/30"
+                    className="w-20 sm:w-28 flex-shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg border border-orange-200 bg-[#FFF7ED]/60 text-right text-sm font-extrabold text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#FF6B00]/30 tabular-nums"
                   />
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={3000}
-                  step={50}
-                  value={Math.min(3000, teamFee)}
-                  onChange={(e) => setTeamFee(Number(e.target.value))}
-                  className="w-full accent-[#FF6B00] cursor-pointer"
-                />
-                <div className="flex justify-between text-[11px] font-medium text-[#6B7280]">
-                  <span>₹0 (Free)</span>
-                  <span>₹1,500 (drops to 2%)</span>
-                  <span>₹3,000+</span>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between gap-3">
-                  <label htmlFor="calc-teams" className="text-xs sm:text-sm font-bold text-[#111827]">
-                    Number of Registered Teams
-                  </label>
+                <label htmlFor="calc-teams" className="block text-xs sm:text-sm font-bold text-[#111827]">
+                  Number of Registered Teams
+                </label>
+                <div className="flex items-start gap-2.5 sm:gap-3">
+                  <div className="flex-1 min-w-0 space-y-1.5 pt-2">
+                    <input
+                      type="range"
+                      min={10}
+                      max={500}
+                      step={5}
+                      value={Math.min(500, Math.max(10, teamCount))}
+                      onChange={(e) => setTeamCount(Number(e.target.value))}
+                      className="w-full accent-[#FF6B00] cursor-pointer block"
+                    />
+                    <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-medium text-[#6B7280] whitespace-nowrap">
+                      <span>
+                        10<span className="hidden sm:inline"> teams</span>
+                      </span>
+                      <span>
+                        250<span className="hidden sm:inline"> teams</span>
+                      </span>
+                      <span>
+                        500+<span className="hidden sm:inline"> teams</span>
+                      </span>
+                    </div>
+                  </div>
                   <input
                     id="calc-teams"
                     type="number"
@@ -323,46 +347,45 @@ export default function SubscriptionPlansSection({ onSelectPlan, onBookCustomCal
                     max={1000}
                     value={teamCount}
                     onChange={(e) => setTeamCount(Math.max(1, Math.min(1000, Number(e.target.value) || 1)))}
-                    className="w-28 px-3 py-1.5 rounded-lg border border-orange-200 bg-[#FFF7ED]/60 text-right text-sm font-extrabold text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#FF6B00]/30"
+                    className="w-20 sm:w-28 flex-shrink-0 px-2.5 sm:px-3 py-1.5 rounded-lg border border-orange-200 bg-[#FFF7ED]/60 text-right text-sm font-extrabold text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#FF6B00]/30 tabular-nums"
                   />
-                </div>
-                <input
-                  type="range"
-                  min={10}
-                  max={500}
-                  step={5}
-                  value={Math.min(500, Math.max(10, teamCount))}
-                  onChange={(e) => setTeamCount(Number(e.target.value))}
-                  className="w-full accent-[#FF6B00] cursor-pointer"
-                />
-                <div className="flex justify-between text-[11px] font-medium text-[#6B7280]">
-                  <span>10 teams</span>
-                  <span>250 teams</span>
-                  <span>500+ teams</span>
                 </div>
               </div>
             </div>
 
             {/* Live Breakdown */}
-            <div className="rounded-2xl bg-[#111114] border border-[#27272A] text-white p-5 sm:p-6 space-y-4">
-              <div className="grid grid-cols-3 gap-3 text-center">
+            <div className="rounded-2xl bg-[#111114] border border-[#27272A] text-white p-4 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2 flex-wrap pb-3 border-b border-[#27272A]">
+                <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-zinc-300">
+                  Payout Breakdown
+                </span>
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#FF6B00]/15 border border-[#FF6B00]/40 text-[10.5px] sm:text-[11px] font-bold text-[#FF8A33] whitespace-nowrap">
+                  Active rate: {calc.rate}% {calc.safeFee === 0 ? '(Free event)' : calc.safeFee >= TIER_THRESHOLD ? '(₹1,500+ tier)' : '(< ₹1,500 tier)'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 text-center">
                 <div className="rounded-xl bg-[#18181B] border border-[#27272A] p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Collected</div>
-                  <div className="text-sm sm:text-lg font-black text-white mt-1 break-all">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 whitespace-nowrap">
+                    Collected
+                  </div>
+                  <div className="text-base sm:text-lg font-black text-white mt-1 whitespace-nowrap tabular-nums">
                     {formatInr(calc.gross)}
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#FF6B00]/15 border border-[#FF6B00]/40 p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#FF8A33]">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#FF8A33] whitespace-nowrap">
                     EventHub ({calc.rate}%)
                   </div>
-                  <div className="text-sm sm:text-lg font-black text-[#FF8A33] mt-1 break-all">
+                  <div className="text-base sm:text-lg font-black text-[#FF8A33] mt-1 whitespace-nowrap tabular-nums">
                     {formatInr(calc.platformFee)}
                   </div>
                 </div>
-                <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/40 p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">You Keep</div>
-                  <div className="text-sm sm:text-lg font-black text-emerald-400 mt-1 break-all">
+                <div className="col-span-2 sm:col-span-1 order-first sm:order-last rounded-xl bg-emerald-500/15 border border-emerald-500/40 p-3">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 whitespace-nowrap">
+                    You Keep
+                  </div>
+                  <div className="text-2xl sm:text-lg font-black text-emerald-400 mt-1 whitespace-nowrap tabular-nums">
                     {formatInr(calc.organiserKeeps)}
                   </div>
                 </div>
@@ -402,19 +425,21 @@ export default function SubscriptionPlansSection({ onSelectPlan, onBookCustomCal
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {HOW_IT_WORKS.map((item) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.step}
-                  className="bg-white rounded-2xl border border-orange-200/70 p-5 space-y-3 shadow-snow hover:border-[#FF6B00]/50 transition-colors"
+                  className="bg-white rounded-2xl border border-orange-200/70 p-4 sm:p-5 space-y-2.5 sm:space-y-3 shadow-snow hover:border-[#FF6B00]/50 transition-colors"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-[#FFF7ED] text-[#FF6B00] border border-[#FFEDD5] flex items-center justify-center">
-                      <Icon size={18} />
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFF7ED] text-[#FF6B00] border border-[#FFEDD5] flex items-center justify-center flex-shrink-0">
+                      <Icon size={17} />
                     </div>
-                    <span className="text-xs font-black text-[#FF6B00]/60">{item.step}</span>
+                    <span className="text-xs font-mono font-black text-[#FF6B00] bg-[#FFF7ED] px-2.5 py-0.5 rounded-full border border-[#FFEDD5]">
+                      Step {item.step}
+                    </span>
                   </div>
                   <div className="space-y-1">
                     <h4 className="text-sm font-extrabold text-[#111827]">{item.title}</h4>

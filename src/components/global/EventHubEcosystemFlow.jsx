@@ -159,13 +159,19 @@ export default function EventHubEcosystemFlow() {
       {/* Static Demo Input Bar */}
       <div
         aria-hidden="true"
-        className="mt-2.5 pt-2 border-t border-gray-100 flex items-center gap-2 select-none pointer-events-none"
+        className="mt-2.5 pt-2 border-t border-gray-100 select-none pointer-events-none space-y-1.5"
       >
-        <div className="flex-1 min-w-0 bg-[#F8F9FA] text-[11px] sm:text-xs text-[#6B7280] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-gray-200 truncate">
-          Ask EventHub AI anything...
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0 bg-[#F8F9FA] text-[11px] sm:text-xs text-[#9CA3AF] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-dashed border-gray-200 truncate">
+            Ask EventHub AI anything...
+          </div>
+          <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gray-100 border border-gray-200 text-gray-400 flex items-center justify-center shrink-0">
+            <ArrowUp className="w-3.5 h-3.5" />
+          </div>
         </div>
-        <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#111827] text-white flex items-center justify-center shrink-0 opacity-90">
-          <ArrowUp className="w-3.5 h-3.5" />
+        <div className="flex items-center justify-between text-[9.5px] font-semibold text-[#9CA3AF] px-0.5">
+          <span>Interactive Preview · Demo</span>
+          <span className="uppercase tracking-wider">Static sample</span>
         </div>
       </div>
     </div>
@@ -181,58 +187,43 @@ export default function EventHubEcosystemFlow() {
       </div>
 
       <div className="rounded-3xl bg-white/75 backdrop-blur-md border border-orange-200/70 shadow-snow p-3 sm:p-5 lg:p-6">
-        {/* PHONE VIEW (< lg): Left Icon Tiles + Animated Curved Lines + Live Card Side-by-Side */}
-        <div className="flex lg:hidden items-center">
-          {/* 4 Compact Icon Tiles */}
-          <div className="flex flex-col justify-between gap-6 w-12 flex-shrink-0 z-10">
+        {/* PHONE VIEW (< lg): 2x2 Portal Chips Stacked Above Full-Width Live AI Card */}
+        <div className="flex flex-col gap-3 lg:hidden">
+          <div className="grid grid-cols-2 gap-2">
             {LEFT_NODES.map((node) => {
               const Icon = node.icon;
               return (
                 <div
                   key={node.id}
-                  title={node.title}
-                  className="w-12 h-12 rounded-2xl bg-white border border-gray-200/80 shadow-sm flex items-center justify-center"
+                  className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-white border border-gray-200/80 shadow-2xs min-w-0"
                 >
                   <div
-                    className={`w-8 h-8 rounded-xl ${node.badgeBg} flex items-center justify-center text-white`}
+                    className={`w-7 h-7 rounded-lg ${node.badgeBg} flex items-center justify-center text-white shrink-0`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <Icon className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-[#111827] truncate leading-tight">
+                      {node.title}
+                    </p>
+                    <p className="text-[9.5px] text-[#6B7280] truncate leading-tight mt-0.5">
+                      {node.subtitle}
+                    </p>
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* Mobile S-Curved Animated Connectors */}
-          <div className="w-8 xs:w-10 h-[264px] flex-shrink-0 relative">
-            <svg
-              viewBox="0 0 40 264"
-              fill="none"
-              className="w-full h-full overflow-visible"
-            >
-              {LEFT_NODES.map((node, idx) => (
-                <g key={node.id}>
-                  <path
-                    d={node.mobilePath}
-                    stroke={node.stroke}
-                    strokeWidth="1.6"
-                    strokeDasharray="3.5 3.5"
-                    strokeOpacity="0.55"
-                  />
-                  <circle r="2.8" fill={node.stroke}>
-                    <animateMotion
-                      dur={`${2.2 + idx * 0.35}s`}
-                      repeatCount="indefinite"
-                      path={node.mobilePath}
-                    />
-                  </circle>
-                </g>
-              ))}
-            </svg>
+          <div className="flex items-center justify-center gap-2 -my-1" aria-hidden="true">
+            <span className="h-px flex-1 border-t border-dashed border-orange-300/70" />
+            <span className="text-[9.5px] font-bold uppercase tracking-wider text-[#FF6B00] bg-orange-50 border border-orange-200/70 px-2 py-0.5 rounded-full">
+              Synced Live
+            </span>
+            <span className="h-px flex-1 border-t border-dashed border-orange-300/70" />
           </div>
 
-          {/* Right Live AI Card */}
-          <div className="flex-1 min-w-0 z-10">{liveAiCard}</div>
+          <div className="w-full min-w-0">{liveAiCard}</div>
         </div>
 
         {/* DESKTOP VIEW (>= lg): Full Labels + S-Curves + Live AI Card */}

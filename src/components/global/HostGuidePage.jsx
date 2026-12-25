@@ -21,9 +21,7 @@ import {
 } from 'lucide-react';
 import GlobalNavBar from './GlobalNavBar';
 import EventHubEcosystemFlow from './EventHubEcosystemFlow';
-import SubscriptionPlansSection from './SubscriptionPlansSection';
 import GlobalWatermarkFooter from './GlobalWatermarkFooter';
-import BookCallModal from './BookCallModal';
 
 const PITCH_METRICS = [
   {
@@ -116,7 +114,6 @@ export default function HostGuidePage({
   onLogout,
 }) {
   const [activeRoleTab, setActiveRoleTab] = useState('faculty');
-  const [bookCallModalOpen, setBookCallModalOpen] = useState(false);
 
   const steps = [
     {
@@ -200,13 +197,6 @@ export default function HostGuidePage({
     onBackHome?.(sectionId);
   };
 
-  const scrollToEl = (id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
   const activeShowcase = ROLE_SHOWCASE[activeRoleTab];
 
   return (
@@ -261,23 +251,25 @@ export default function HostGuidePage({
                 <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
               </button>
 
-              {!user && (
+              <div className={`${!user ? 'grid grid-cols-2' : 'flex'} sm:flex gap-2.5 sm:gap-3`}>
+                {!user && (
+                  <button
+                    type="button"
+                    onClick={() => handleStartHosting('signin')}
+                    className="w-full sm:w-auto px-3 sm:px-7 py-2.5 sm:py-3.5 rounded-full bg-white hover:bg-orange-50 border border-orange-200 text-[#111827] text-xs sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer whitespace-nowrap"
+                  >
+                    Organiser Login
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => handleStartHosting('signin')}
-                  className="w-full sm:w-auto px-6 sm:px-7 py-3 sm:py-3.5 rounded-full bg-white hover:bg-orange-50 border border-orange-200 text-[#111827] text-sm sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer"
+                  onClick={() => onOpenPricing?.()}
+                  className="w-full sm:w-auto px-3 sm:px-8 py-2.5 sm:py-3.5 rounded-full bg-transparent hover:bg-orange-50 border border-orange-200 text-[#111827] text-xs sm:text-base font-bold transition-all text-center cursor-pointer whitespace-nowrap"
                 >
-                  Organiser Login
+                  View Pricing
                 </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => (onOpenPricing ? onOpenPricing() : scrollToEl('subscriptions-section'))}
-                className="w-full sm:w-auto px-6 sm:px-8 py-3 sm:py-3.5 rounded-full bg-[#0D1017] hover:bg-black text-white text-sm sm:text-base font-bold shadow-snow transition-all text-center cursor-pointer"
-              >
-                View Pricing
-              </button>
+              </div>
             </div>
           </div>
 
@@ -290,11 +282,11 @@ export default function HostGuidePage({
                   key={m.title}
                   className="rounded-2xl p-3.5 sm:p-5 transition-all flex flex-col justify-between gap-2.5 sm:gap-3 bg-white/95 text-[#111827] border border-orange-200/70 shadow-snow hover:border-orange-300 hover:-translate-y-0.5"
                 >
-                  <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center bg-[#FFF7ED] text-[#FF6B00] border border-[#FFEDD5] flex-shrink-0">
                       <Icon size={16} />
                     </div>
-                    <span className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200/60">
+                    <span className="self-start sm:self-auto text-[9px] sm:text-[10px] font-black uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full bg-orange-50 text-[#FF6B00] border border-orange-200/60 whitespace-nowrap">
                       {m.badge}
                     </span>
                   </div>
@@ -378,36 +370,36 @@ export default function HostGuidePage({
         id="hosting-workflow"
         className="py-14 sm:py-20 bg-gradient-to-b from-white via-[#FFF9F2] to-[#FFF4E8] border-b border-orange-200/50"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <div className="max-w-3xl space-y-3">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-12">
+          <div className="max-w-5xl space-y-3">
             <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#FF6B00]">
               How Hosting Works
             </span>
             <h2 className="text-2xl sm:text-5xl font-extrabold text-[#111827] tracking-tight">
               From idea to live check-in in 4 steps
             </h2>
-            <p className="text-sm sm:text-base text-[#6B7280] font-medium">
+            <p className="text-sm sm:text-base text-[#6B7280] font-medium max-w-2xl">
               Whether you are running a 50-seat coding workshop or an inter-college national hackathon, your entire workflow lives in one console.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
             {steps.map((item) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.step}
-                  className="bg-white rounded-3xl border border-[#E5E7EB] p-6 sm:p-8 shadow-snow hover:shadow-snow-md hover:border-orange-200 transition-all space-y-4"
+                  className="bg-white rounded-2xl sm:rounded-3xl border border-[#E5E7EB] p-5 sm:p-8 shadow-snow hover:shadow-snow-md hover:border-orange-200 transition-all space-y-3 sm:space-y-4"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="w-12 h-12 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5] text-[#FF6B00] flex items-center justify-center">
-                      <Icon size={22} />
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#FFF7ED] border border-[#FFEDD5] text-[#FF6B00] flex items-center justify-center flex-shrink-0">
+                      <Icon size={20} className="sm:w-[22px] sm:h-[22px]" />
                     </div>
-                    <span className="text-sm font-mono font-black text-[#FF6B00] bg-[#FFF7ED] px-3 py-1 rounded-full border border-[#FFEDD5]">
+                    <span className="text-xs sm:text-sm font-mono font-black text-[#FF6B00] bg-[#FFF7ED] px-3 py-1 rounded-full border border-[#FFEDD5]">
                       Step {item.step}
                     </span>
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-bold text-[#111827]">
+                  <h3 className="text-lg sm:text-2xl font-bold text-[#111827] leading-snug">
                     {item.title}
                   </h3>
                   <p className="text-sm sm:text-base text-[#6B7280] leading-relaxed">
@@ -423,7 +415,7 @@ export default function HostGuidePage({
             id="role-showcase"
             className="rounded-2xl sm:rounded-3xl bg-[#0D1017] text-white p-5 sm:p-10 border border-white/10 shadow-snow-xl space-y-5 sm:space-y-6"
           >
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-4 sm:pb-5">
+            <div className="flex flex-col items-start gap-3.5 sm:gap-4 border-b border-white/10 pb-4 sm:pb-5">
               <div>
                 <div className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#FF8A33]">
                   Built For Every Stakeholder
@@ -433,22 +425,23 @@ export default function HostGuidePage({
                 </h3>
               </div>
 
-              <div className="flex flex-wrap sm:inline-flex gap-1.5 bg-white/5 p-1.5 rounded-2xl border border-white/10 w-full sm:w-auto">
+              <div className="grid grid-cols-3 sm:inline-flex gap-1 sm:gap-1.5 bg-white/5 p-1 sm:p-1.5 rounded-xl sm:rounded-2xl border border-white/10 w-full sm:w-auto">
                 {[
-                  { id: 'faculty', label: 'Event Organiser' },
-                  { id: 'coordinator', label: 'Student Coordinator' },
-                  { id: 'student', label: 'Student & Team Lead' },
+                  { id: 'faculty', label: 'Event Organiser', shortLabel: 'Organiser' },
+                  { id: 'coordinator', label: 'Student Coordinator', shortLabel: 'Coordinator' },
+                  { id: 'student', label: 'Student & Team Lead', shortLabel: 'Student' },
                 ].map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveRoleTab(tab.id)}
-                    className={`flex-1 sm:flex-none text-center px-3 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${activeRoleTab === tab.id
+                    className={`text-center px-2 sm:px-3.5 py-2 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${activeRoleTab === tab.id
                       ? 'bg-[#FF6B00] text-white shadow-orange-glow'
                       : 'text-slate-300 hover:text-white hover:bg-white/5'
                       }`}
                   >
-                    {tab.label}
+                    <span className="sm:hidden">{tab.shortLabel}</span>
+                    <span className="hidden sm:inline">{tab.label}</span>
                   </button>
                 ))}
               </div>
@@ -502,25 +495,18 @@ export default function HostGuidePage({
         </div>
       </section>
 
-      {/* Subscription Plans */}
-      <SubscriptionPlansSection
-        user={user}
-        onSelectPlan={() => handleStartHosting('signup')}
-        onBookCustomCall={() => setBookCallModalOpen(true)}
-      />
-
       {/* Ready to Launch CTA */}
       <section
         id="contact-host"
         className="py-10 sm:py-20 bg-gradient-to-b from-white via-[#FFF8F0] to-[#FFF3E6] border-t border-orange-200/50"
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0D1017] via-[#131924] to-[#0D1017] text-white p-6 sm:p-12 shadow-snow-xl border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
+          <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#0D1017] via-[#131924] to-[#0D1017] text-white p-5 sm:p-12 shadow-snow-xl border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 sm:gap-8">
             <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#FF6B00]/18 blur-3xl pointer-events-none" />
             <div className="absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-amber-500/10 blur-3xl pointer-events-none" />
 
-            <div className="relative z-10 space-y-4 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-[11px] font-bold uppercase tracking-wider text-[#FF8A33]">
+            <div className="relative z-10 space-y-3.5 sm:space-y-4 max-w-2xl">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-[#FF8A33]">
                 <MessageSquare size={13} />
                 <span>Ready To Launch On Campus</span>
               </div>
@@ -530,11 +516,11 @@ export default function HostGuidePage({
                 <span className="text-[#FF8A33]">under 5 minutes.</span>
               </h3>
 
-              <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-normal">
+              <p className="text-[13px] sm:text-base text-slate-300 leading-relaxed font-normal">
                 Launch with ₹0 upfront, collect registration fees directly through your UPI QR &amp; Share QR, delegate coordinators &amp; mentors, and let the AI assistant answer participant questions 24/7.
               </p>
 
-              <div className="flex flex-wrap gap-2.5 pt-1 text-xs sm:text-sm text-slate-100 font-medium">
+              <div className="flex flex-wrap gap-2 sm:gap-2.5 pt-1 text-[11px] sm:text-sm text-slate-100 font-medium">
                 {[
                   '₹0 upfront · 4% / 2% wallet fee',
                   'Direct UPI QR Scan & Share collections',
@@ -542,9 +528,9 @@ export default function HostGuidePage({
                 ].map((item) => (
                   <span
                     key={item}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10"
+                    className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-white/5 border border-white/10"
                   >
-                    <CheckCircle2 size={14} className="text-[#FF8A33] flex-shrink-0" />
+                    <CheckCircle2 size={13} className="text-[#FF8A33] flex-shrink-0 sm:w-[14px] sm:h-[14px]" />
                     <span>{item}</span>
                   </span>
                 ))}
@@ -563,7 +549,7 @@ export default function HostGuidePage({
               <button
                 type="button"
                 onClick={() => onBackHome?.('events-section')}
-                className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-semibold transition-all cursor-pointer text-center"
+                className="px-6 py-3 rounded-xl bg-transparent hover:bg-white/10 border border-white/40 text-white text-sm font-semibold transition-all cursor-pointer text-center"
               >
                 Browse Live Events
               </button>
@@ -571,14 +557,6 @@ export default function HostGuidePage({
           </div>
         </div>
       </section>
-
-      <BookCallModal
-        isOpen={bookCallModalOpen}
-        onClose={() => setBookCallModalOpen(false)}
-        user={user}
-        mode="custom_event"
-        sourcePage="host_page"
-      />
 
       <GlobalWatermarkFooter onOpenInfoPage={onOpenInfoPage} />
     </div>
